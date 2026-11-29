@@ -63,4 +63,4 @@ poetry run python -m sonda lista
 ```powershell
 poetry run python -m sonda outliers
 ```
-O `outliers` sem `--canal` lê a lista de acompanhamento (`config/lista_acompanhamento.json`); com `--canal UC...` (pode repetir), lê só os canais indicados. A chave da Data API fica em `config/segredos/chave_data_api.txt` (fora do Git).
+O `outliers` sem `--canal` lê a lista de acompanhamento (guardada em `dados/sonda.db`, SQLite, fora do Git; o usuário não abre o arquivo, só usa o comando `lista`); com `--canal UC...` (pode repetir), lê só os canais indicados. A chave da Data API fica em `config/segredos/chave_data_api.txt` (fora do Git).

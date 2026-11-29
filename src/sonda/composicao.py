@@ -4,14 +4,14 @@ from pathlib import Path
 
 from sonda.aplicacao.portas import FonteCanais, FonteVideos, RepositorioLista
 from sonda.infraestrutura.config import Configuracao, carregar_configuracao
-from sonda.infraestrutura.lista_json import RepositorioListaJson
+from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.segredos import ler_chave
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
 from sonda.infraestrutura.youtube.transporte import TransporteGoogle
 
 RAIZ_DO_PROJETO = Path(__file__).resolve().parents[2]
 CAMINHO_CONFIG = RAIZ_DO_PROJETO / "config" / "sonda.toml"
-CAMINHO_LISTA = RAIZ_DO_PROJETO / "config" / "lista_acompanhamento.json"
+CAMINHO_BANCO = RAIZ_DO_PROJETO / "dados" / "sonda.db"
 CAMINHO_CHAVE = RAIZ_DO_PROJETO / "config" / "segredos" / "chave_data_api.txt"
 
 
@@ -20,7 +20,7 @@ def configuracao() -> Configuracao:
 
 
 def repositorio_lista() -> RepositorioLista:
-    return RepositorioListaJson(CAMINHO_LISTA)
+    return RepositorioListaSqlite(CAMINHO_BANCO)
 
 
 def fonte_de_videos() -> FonteVideos:

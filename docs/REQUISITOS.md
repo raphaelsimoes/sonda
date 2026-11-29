@@ -30,7 +30,7 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 - Fluxo em duas etapas: [DECIDIDO]
   1. **Descoberta por palavras-chave** (o canal ainda não tem lista): busca por termos configuráveis gera uma lista de **canais candidatos**.
   2. **Lista de acompanhamento (watchlist):** eu aprovo, canal a canal, quais candidatos entram (ou não). Só os da lista são lidos a fundo.
-  - Implementada em 28/11/2026: `lista`, `lista adicionar UC...` (valida o canal na Data API, 1 unidade) e `lista remover UC...`; canal repetido não gasta cota. Enquanto o `descobrir` não existe, os canais entram à mão. Hoje fica em JSON; migra para o SQLite (seção 7). [PADRÃO]
+  - Implementada em 28/11/2026: `lista`, `lista adicionar UC...` (valida o canal na Data API, 1 unidade) e `lista remover UC...`; canal repetido não gasta cota. Enquanto o `descobrir` não existe, os canais entram à mão. Desde 29/11/2026 fica no SQLite (`dados/sonda.db`), atrás da mesma porta; o JSON antigo foi abandonado (o arquivo nem existia no disco, então não houve dados a migrar). [PADRÃO]
   - O `descobrir` nunca lê o histórico inteiro de um canal: só triagem (seção 11). A leitura completa, pela playlist de uploads (~9 unidades para 200 vídeos), é só para quem entrou na lista. A busca (`search.list`) é a única chamada cara e só existe na descoberta. [PADRÃO]
 - Idiomas: português e inglês, com palavras-chave por idioma e relatórios que permitem separar ou juntar os dois. [DECIDIDO]
 - Dados por vídeo: título, data, duração, views, likes, comentários, canal, inscritos do canal, tipo (longo ou Short). [PADRÃO]
@@ -61,7 +61,7 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 ## 7. Armazenamento
 - **Nada de arquivo editado à mão.** O público final inclui criadores que não programam. Tudo o que o usuário decide fica no SQLite (um arquivo) e é gerido por comandos agora e por botões na fase 2: lista de acompanhamento, candidatos e decisões (aprovado, rejeitado, adiado), palavras-chave por idioma e limiares. [DECIDIDO em 29/11/2026]
 - Valores padrão de fábrica (limiares iniciais, palavras-chave de exemplo) ficam em arquivo no código; o usuário os altera pelo app, nunca no arquivo. [PADRÃO]
-- A lista de acompanhamento, hoje em `config/lista_acompanhamento.json`, migra para o SQLite. Os casos de uso dependem de uma porta (`Protocol`), então só a infraestrutura muda. O JSON pode sobrar como exportação opcional para backup. [PADRÃO, 29/11/2026]
+- A lista de acompanhamento passou do JSON para o SQLite em 29/11/2026 (`dados/sonda.db`, tabela `lista_acompanhamento`, em `infraestrutura/lista_sqlite.py`). Os casos de uso dependem de uma porta (`Protocol`), então só a infraestrutura mudou. Exportar a lista em JSON, para backup, continua opcional e fica para depois. [PADRÃO, 29/11/2026]
 - Segredos: arquivo em `config/segredos/`, fora do Git (`.gitignore`), **criado e gravado pelo próprio app** na primeira configuração (seção 12); o usuário nunca o abre. Para o meu uso e a validação, o arquivo basta. Ao abrir para outros criadores, avaliar solução mais robusta (por exemplo o Gerenciador de Credenciais do Windows via `keyring`, a conferir no Python 3.14). [DECIDIDO em 29/11/2026]
 
 ## 8. Fora do escopo (por ora)
