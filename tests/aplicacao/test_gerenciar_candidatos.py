@@ -37,7 +37,12 @@ class RepositorioListaFalso:
         self.canais = list(canais)
 
 
-def _item(canal_id: str, razao: float = 5.0, video_id: str = "v1") -> ItemTriagem:
+def _item(
+    canal_id: str,
+    razao: float = 5.0,
+    video_id: str = "v1",
+    termos: tuple[str, ...] = ("x",),
+) -> ItemTriagem:
     video = Video(
         id=video_id,
         canal_id=canal_id,
@@ -47,7 +52,7 @@ def _item(canal_id: str, razao: float = 5.0, video_id: str = "v1") -> ItemTriage
         titulo=f"Título {video_id}",
         canal_nome=f"Canal {canal_id}",
     )
-    return ItemTriagem(video=video, inscritos=1000, razao=razao)
+    return ItemTriagem(video=video, inscritos=1000, razao=razao, termos=termos)
 
 
 def _candidato(
@@ -70,15 +75,14 @@ def _candidato(
 def _registrar(
     candidatos: RepositorioCandidatosFalso,
     itens: list[ItemTriagem],
-    termos: list[str] | None = None,
     lista: RepositorioListaFalso | None = None,
 ) -> list[Candidato]:
-    return registrar_triagem(candidatos, lista or RepositorioListaFalso(), itens, termos or ["x"])
+    return registrar_triagem(candidatos, lista or RepositorioListaFalso(), itens)
 
 
 def test_canal_novo_vira_candidato_pendente_com_o_video_que_disparou() -> None:
     repositorio = RepositorioCandidatosFalso()
-    registrados = _registrar(repositorio, [_item("UCa", 7.5, "vA")], ["lovecraft", "cthulhu"])
+    registrados = _registrar(repositorio, [_item("UCa", 7.5, "vA", ("lovecraft", "cthulhu"))])
     esperado = Candidato(
         canal=Canal("UCa", "Canal UCa"),
         video_id="vA",
@@ -108,7 +112,7 @@ def test_canal_rejeitado_ou_aprovado_nao_reaparece_nem_muda(decisao: Decisao) ->
 
 def test_candidato_pendente_que_reaparece_junta_os_termos_sem_duplicar() -> None:
     repositorio = RepositorioCandidatosFalso([_candidato("UCa", termos=("lovecraft", "cthulhu"))])
-    _registrar(repositorio, [_item("UCa")], ["cthulhu", "necronomicon"])
+    _registrar(repositorio, [_item("UCa", termos=("cthulhu", "necronomicon"))])
     assert repositorio.candidatos[0].termos == ("lovecraft", "cthulhu", "necronomicon")
 
 
@@ -126,7 +130,7 @@ def test_razao_menor_mantem_o_video_que_disparou() -> None:
 
 def test_candidato_adiado_que_reaparece_continua_adiado() -> None:
     repositorio = RepositorioCandidatosFalso([_candidato("UCa", Decisao.ADIADO)])
-    _registrar(repositorio, [_item("UCa")], ["novo"])
+    _registrar(repositorio, [_item("UCa", termos=("novo",))])
     assert repositorio.candidatos[0].decisao is Decisao.ADIADO
     assert repositorio.candidatos[0].termos == ("lovecraft", "novo")
 

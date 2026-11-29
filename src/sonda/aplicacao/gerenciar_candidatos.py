@@ -20,12 +20,12 @@ def registrar_triagem(
     repositorio: RepositorioCandidatos,
     lista: RepositorioLista,
     itens: Sequence[ItemTriagem],
-    termos: Sequence[str],
 ) -> list[Candidato]:
     """Guarda os canais da triagem como candidatos e devolve os que entraram ou mudaram.
 
-    Canais da lista e candidatos já aprovados ou rejeitados não reaparecem. Pendentes e
-    adiados juntam os termos novos e trocam o vídeo que disparou o filtro se a razão for maior.
+    Cada item traz os termos em que o canal apareceu. Canais da lista e candidatos já
+    aprovados ou rejeitados não reaparecem. Pendentes e adiados juntam os termos novos
+    e trocam o vídeo que disparou o filtro se a razão for maior.
     """
     na_lista = {canal.id for canal in lista.carregar()}
     candidatos = {candidato.canal.id: candidato for candidato in repositorio.carregar()}
@@ -36,9 +36,9 @@ def registrar_triagem(
         if canal_id in na_lista or (existente and existente.decisao not in _REAPARECEM):
             continue
         if existente is None:
-            candidato = _novo(item, termos)
+            candidato = _novo(item)
         else:
-            candidato = _atualizado(existente, item, termos)
+            candidato = _atualizado(existente, item)
         candidatos[canal_id] = candidato
         registrados.append(candidato)
     repositorio.salvar(list(candidatos.values()))
@@ -82,18 +82,18 @@ def decidir(
     return candidato
 
 
-def _novo(item: ItemTriagem, termos: Sequence[str]) -> Candidato:
+def _novo(item: ItemTriagem) -> Candidato:
     return Candidato(
         canal=Canal(item.video.canal_id, item.video.canal_nome),
         video_id=item.video.id,
         video_titulo=item.video.titulo,
         razao=item.razao,
-        termos=tuple(dict.fromkeys(termos)),
+        termos=tuple(dict.fromkeys(item.termos)),
     )
 
 
-def _atualizado(existente: Candidato, item: ItemTriagem, termos: Sequence[str]) -> Candidato:
-    juntos = tuple(dict.fromkeys([*existente.termos, *termos]))
+def _atualizado(existente: Candidato, item: ItemTriagem) -> Candidato:
+    juntos = tuple(dict.fromkeys([*existente.termos, *item.termos]))
     if item.razao <= existente.razao:
         return replace(existente, termos=juntos)
     return replace(

@@ -96,3 +96,71 @@ def test_canal_sem_inscritos_aparece_uma_vez_mesmo_com_varios_videos() -> None:
     videos = [_video("v1", "A", 5000), _video("v2", "A", 6000, tipo=TipoVideo.SHORT)]
     triagem = _triar(videos, {"A": None})
     assert triagem.sem_inscritos == [Canal(id="A", nome="Canal A")]
+
+
+# --- termos em que o canal apareceu (ideia 4) ---------------------------------
+
+
+def test_o_item_leva_os_termos_em_que_o_canal_apareceu() -> None:
+    triagem = triar(
+        [_video("v1", "A", 5000)],
+        {"A": 1000},
+        IDADE_MINIMA,
+        AGORA,
+        termos_por_canal={"A": ("lovecraft", "cthulhu")},
+    )
+    assert triagem.longos[0].termos == ("lovecraft", "cthulhu")
+
+
+def test_sem_mapa_de_termos_o_item_fica_sem_termos() -> None:
+    assert _triar([_video("v1", "A", 5000)], {"A": 1000}).longos[0].termos == ()
+
+
+def test_na_mesma_razao_quem_apareceu_em_mais_termos_vem_primeiro() -> None:
+    videos = [_video("a", "A", 5000), _video("b", "B", 5000)]
+    triagem = triar(
+        videos,
+        {"A": 1000, "B": 1000},
+        IDADE_MINIMA,
+        AGORA,
+        termos_por_canal={"A": ("x",), "B": ("x", "y", "z")},
+    )
+    assert [item.video.id for item in triagem.longos] == ["b", "a"]
+
+
+def test_a_razao_continua_valendo_mais_que_o_numero_de_termos() -> None:
+    videos = [_video("a", "A", 9000), _video("b", "B", 5000)]
+    triagem = triar(
+        videos,
+        {"A": 1000, "B": 1000},
+        IDADE_MINIMA,
+        AGORA,
+        termos_por_canal={"A": ("x",), "B": ("x", "y", "z")},
+    )
+    assert [item.video.id for item in triagem.longos] == ["a", "b"]
+
+
+def test_minimo_de_termos_corta_o_ruido_de_quem_apareceu_pouco() -> None:
+    videos = [_video("a", "A", 9000), _video("b", "B", 5000), _video("c", "C", 7000)]
+    triagem = triar(
+        videos,
+        {"A": 1000, "B": 1000, "C": None},
+        IDADE_MINIMA,
+        AGORA,
+        termos_por_canal={"A": ("x",), "B": ("x", "y"), "C": ("x",)},
+        minimo_termos=2,
+    )
+    assert [item.video.id for item in triagem.longos] == ["b"]
+    assert triagem.sem_inscritos == []
+
+
+def test_minimo_de_termos_um_nao_filtra_ninguem() -> None:
+    triagem = triar(
+        [_video("a", "A", 9000)],
+        {"A": 1000},
+        IDADE_MINIMA,
+        AGORA,
+        termos_por_canal={},
+        minimo_termos=1,
+    )
+    assert [item.video.id for item in triagem.longos] == ["a"]

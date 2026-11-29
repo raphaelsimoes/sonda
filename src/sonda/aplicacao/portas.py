@@ -6,9 +6,10 @@ A infraestrutura implementa estes Protocols; os testes usam versões falsas.
 from collections.abc import Sequence
 from typing import Protocol
 
+from sonda.dominio.aparicoes import Achado
 from sonda.dominio.candidatos import Candidato
 from sonda.dominio.modelos import Canal, Video
-from sonda.dominio.palavras import Palavra
+from sonda.dominio.palavras import Idioma, Palavra
 
 
 class FonteVideos(Protocol):
@@ -17,6 +18,10 @@ class FonteVideos(Protocol):
 
 class FonteCanais(Protocol):
     def canal(self, canal_id: str) -> Canal: ...
+
+
+class FonteBusca(Protocol):
+    def buscar(self, termo: str, idioma: Idioma) -> list[Achado]: ...
 
 
 class FonteCandidatos(Protocol):
