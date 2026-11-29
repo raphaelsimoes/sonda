@@ -8,10 +8,6 @@ from sonda.infraestrutura.config import ErroDeConfiguracao, carregar_configuraca
 CONFIG_DO_PROJETO = Path(__file__).parents[2] / "config" / "sonda.toml"
 
 TOML_VALIDO = """
-[descoberta]
-palavras_pt = ["lovecraft", "horror cósmico"]
-palavras_en = ["cosmic horror"]
-
 [outliers]
 razao_minima = 3
 idade_minima_dias = 14
@@ -31,12 +27,6 @@ def test_le_os_limiares(tmp_path: Path) -> None:
     assert config.limiares == Limiares(
         razao_minima=3.0, idade_minima_dias=14, videos_minimos_canal=10, vizinhos=20
     )
-
-
-def test_le_as_palavras_chave_por_idioma(tmp_path: Path) -> None:
-    config = carregar_configuracao(_escrever(tmp_path, TOML_VALIDO))
-    assert config.palavras_pt == ["lovecraft", "horror cósmico"]
-    assert config.palavras_en == ["cosmic horror"]
 
 
 def test_arquivo_inexistente_explica_o_caminho(tmp_path: Path) -> None:

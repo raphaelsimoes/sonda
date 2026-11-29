@@ -7,6 +7,7 @@ from sonda import composicao
 from sonda.apresentacao.cli import SUBCOMANDOS, criar_parser, main
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.outliers import Limiares
+from sonda.dominio.palavras import Idioma, Palavra
 from sonda.dominio.tipo_video import TipoVideo
 from sonda.infraestrutura.config import Configuracao
 from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
@@ -71,20 +72,39 @@ class _FonteCanaisFalsa:
         return Canal(canal_id, "Arquivo Proibido")
 
 
+class _RepositorioPalavrasFalso:
+    def __init__(self) -> None:
+        self.palavras: list[Palavra] = []
+
+    def carregar(self) -> list[Palavra]:
+        return list(self.palavras)
+
+    def salvar(self, palavras: list[Palavra]) -> None:
+        self.palavras = list(palavras)
+
+
 @pytest.fixture
 def repositorio() -> _RepositorioFalso:
     return _RepositorioFalso()
 
 
 @pytest.fixture
+def palavras() -> _RepositorioPalavrasFalso:
+    return _RepositorioPalavrasFalso()
+
+
+@pytest.fixture
 def ambiente_falso(
-    monkeypatch: pytest.MonkeyPatch, repositorio: _RepositorioFalso
+    monkeypatch: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    palavras: _RepositorioPalavrasFalso,
 ) -> pytest.MonkeyPatch:
-    config = Configuracao(Limiares(3.0, 14, 10, 20), palavras_pt=[], palavras_en=[])
+    config = Configuracao(Limiares(3.0, 14, 10, 20))
     monkeypatch.setattr(composicao, "configuracao", lambda: config)
     monkeypatch.setattr(composicao, "fonte_de_videos", lambda: _FonteFalsa())
     monkeypatch.setattr(composicao, "fonte_de_canais", lambda: _FonteCanaisFalsa())
     monkeypatch.setattr(composicao, "repositorio_lista", lambda: repositorio)
+    monkeypatch.setattr(composicao, "repositorio_palavras", lambda: palavras)
     return monkeypatch
 
 
@@ -170,3 +190,76 @@ def test_lista_remover(
     assert main(["lista", "remover", "UCx"]) == 0
     assert "Arquivo Proibido" in capsys.readouterr().out
     assert repositorio.canais == []
+
+
+# --- sonda palavras ---------------------------------------------------------
+
+
+def test_palavras_vazio_explica_como_adicionar(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["palavras"]) == 0
+    assert "palavras adicionar" in capsys.readouterr().out
+
+
+def test_palavras_adicionar_e_mostrar_com_o_idioma(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["palavras", "adicionar", "horror cósmico", "--idioma", "pt"]) == 0
+    assert "horror cósmico" in capsys.readouterr().out
+    assert main(["palavras", "adicionar", "cosmic horror", "--idioma", "en"]) == 0
+    capsys.readouterr()
+    assert main(["palavras"]) == 0
+    saida = capsys.readouterr().out
+    assert "[pt] horror cósmico" in saida
+    assert "[en] cosmic horror" in saida
+
+
+def test_palavras_mostrar_pode_filtrar_por_idioma(
+    ambiente_falso: pytest.MonkeyPatch,
+    palavras: _RepositorioPalavrasFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    palavras.palavras = [Palavra("lovecraft", Idioma.PT), Palavra("cosmic horror", Idioma.EN)]
+    assert main(["palavras", "--idioma", "en"]) == 0
+    saida = capsys.readouterr().out
+    assert "cosmic horror" in saida
+    assert "lovecraft" not in saida
+
+
+def test_palavras_adicionar_exige_o_idioma(ambiente_falso: pytest.MonkeyPatch) -> None:
+    with pytest.raises(SystemExit) as saida:
+        main(["palavras", "adicionar", "lovecraft"])
+    assert saida.value.code == 2
+
+
+def test_palavras_adicionar_repetida_e_termo_vazio_sao_erros(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["palavras", "adicionar", "lovecraft", "--idioma", "pt"])
+    assert main(["palavras", "adicionar", "LOVECRAFT", "--idioma", "pt"]) == 1
+    assert "já está cadastrada" in capsys.readouterr().err
+    assert main(["palavras", "adicionar", "  ", "--idioma", "pt"]) == 1
+    assert "vazio" in capsys.readouterr().err
+
+
+def test_palavras_remover(
+    ambiente_falso: pytest.MonkeyPatch,
+    palavras: _RepositorioPalavrasFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    palavras.palavras = [Palavra("lovecraft", Idioma.PT)]
+    assert main(["palavras", "remover", "lovecraft", "--idioma", "pt"]) == 0
+    assert "lovecraft" in capsys.readouterr().out
+    assert palavras.palavras == []
+    assert main(["palavras", "remover", "lovecraft", "--idioma", "pt"]) == 1
+    assert "não está cadastrada" in capsys.readouterr().err
+
+
+def test_idioma_invalido_explica_as_opcoes_em_portugues(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as saida:
+        main(["palavras", "adicionar", "lovecraft", "--idioma", "fr"])
+    assert saida.value.code == 2
+    assert "use pt ou en" in capsys.readouterr().err

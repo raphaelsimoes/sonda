@@ -1,10 +1,8 @@
 # Configuração da Sonda. Sem segredos aqui: eles ficam em config/segredos/.
 # Valores marcados [PADRÃO] são sugestões ajustáveis (docs/REQUISITOS.md).
 
-[descoberta]
-# Lista inicial ainda em aberto (REQUISITOS, seção 11).
-palavras_pt = []
-palavras_en = []
+# As palavras-chave da descoberta não ficam aqui: são cadastradas pelo app
+# (comando "palavras") e guardadas em dados/sonda.db.
 
 [outliers]
 razao_minima = 3.0          # views ÷ mediana dos vizinhos no tempo [PADRÃO]

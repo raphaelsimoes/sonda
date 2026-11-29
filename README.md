@@ -11,7 +11,7 @@ Estado (28/11/2026): **`outliers` e `lista` funcionam com dados reais da Data AP
 ## Estrutura
 - `docs/`: requisitos e decisões da ferramenta.
 - `src/sonda/`: código Python em camadas (apresentação, aplicação, infraestrutura, com o domínio transversal). Ver `docs/REQUISITOS.md`, seção 10.
-- `config/`: configuração de exemplo (palavras-chave, limiares). Segredos ficam em `config/segredos/`, fora do Git.
+- `config/`: valores de fábrica (limiares). As palavras-chave e a lista de acompanhamento ficam no banco e são geridas pelos comandos `palavras` e `lista`. Segredos ficam em `config/segredos/`, fora do Git.
 - `tests/`: testes.
 
 ## Requisitos de ambiente

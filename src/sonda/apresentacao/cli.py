@@ -8,18 +8,26 @@ from datetime import UTC, datetime
 from sonda import composicao
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.gerenciar_lista import adicionar_canal, listar_canais, remover_canal
+from sonda.aplicacao.gerenciar_palavras import (
+    adicionar_palavra,
+    listar_palavras,
+    remover_palavra,
+)
 from sonda.dominio.erros import ErroSonda
 from sonda.dominio.modelos import Canal, Outlier
+from sonda.dominio.palavras import Idioma, Palavra
 
 SUBCOMANDOS: dict[str, str] = {
     "canal": "Coleta as métricas do meu canal (Analytics API).",
     "descobrir": "Busca canais candidatos por palavras-chave.",
     "lista": "Mostra e edita a lista de acompanhamento.",
+    "palavras": "Mostra e edita as palavras-chave da descoberta.",
     "outliers": "Calcula os outliers dos canais da lista.",
     "relatorio": "Gera os relatórios .md e .csv.",
 }
 
 COMO_ADICIONAR = "poetry run python -m sonda lista adicionar UC..."
+COMO_ADICIONAR_PALAVRA = 'poetry run python -m sonda palavras adicionar "termo" --idioma pt'
 
 
 def _ainda_nao_implementado(args: argparse.Namespace) -> int:
@@ -77,6 +85,27 @@ def _descrever(canal: Canal) -> str:
     return f"{canal.id}  {canal.nome}"
 
 
+def _palavras(args: argparse.Namespace) -> int:
+    repositorio = composicao.repositorio_palavras()
+    if args.acao == "adicionar":
+        palavra = adicionar_palavra(repositorio, args.termo, args.idioma)
+        print(f"Adicionada: {_descrever_palavra(palavra)}")
+    elif args.acao == "remover":
+        palavra = remover_palavra(repositorio, args.termo, args.idioma)
+        print(f"Removida: {_descrever_palavra(palavra)}")
+    else:
+        palavras = listar_palavras(repositorio, args.filtro_idioma)
+        if not palavras:
+            print(f"Nenhuma palavra cadastrada. Adicione com: {COMO_ADICIONAR_PALAVRA}")
+        for palavra in palavras:
+            print(_descrever_palavra(palavra))
+    return 0
+
+
+def _descrever_palavra(palavra: Palavra) -> str:
+    return f"[{palavra.idioma}] {palavra.termo}"
+
+
 def criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sonda",
@@ -95,6 +124,7 @@ def criar_parser() -> argparse.ArgumentParser:
     )
     outliers.set_defaults(executar=_outliers)
     _configurar_lista(subparsers.choices["lista"])
+    _configurar_palavras(subparsers.choices["palavras"])
     return parser
 
 
@@ -107,6 +137,31 @@ def _configurar_lista(lista: argparse.ArgumentParser) -> None:
     }.items():
         subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
         subparser.add_argument("canal_id", help="ID do canal (UC...).")
+
+
+def _idioma(texto: str) -> Idioma:
+    try:
+        return Idioma(texto.strip().lower())
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{texto}' não é um idioma: use pt ou en.") from None
+
+
+def _configurar_palavras(palavras: argparse.ArgumentParser) -> None:
+    palavras.set_defaults(executar=_palavras)
+    palavras.add_argument(
+        "--idioma",
+        dest="filtro_idioma",
+        type=_idioma,
+        help="Mostra só as palavras desse idioma (pt ou en).",
+    )
+    acoes = palavras.add_subparsers(dest="acao", metavar="acao")
+    for acao, ajuda in {
+        "adicionar": "Cadastra uma palavra-chave.",
+        "remover": "Tira uma palavra-chave.",
+    }.items():
+        subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
+        subparser.add_argument("termo", help="Palavra ou expressão, entre aspas se tiver espaço.")
+        subparser.add_argument("--idioma", type=_idioma, required=True, help="pt ou en.")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

@@ -16,8 +16,6 @@ class ErroDeConfiguracao(ErroSonda):
 @dataclass(frozen=True)
 class Configuracao:
     limiares: Limiares
-    palavras_pt: list[str]
-    palavras_en: list[str]
 
 
 def carregar_configuracao(caminho: Path) -> Configuracao:
@@ -29,8 +27,6 @@ def carregar_configuracao(caminho: Path) -> Configuracao:
             videos_minimos_canal=_valor(dados, "outliers", "videos_minimos_canal", int),
             vizinhos=_valor(dados, "outliers", "vizinhos", int),
         ),
-        palavras_pt=_valor(dados, "descoberta", "palavras_pt", list),
-        palavras_en=_valor(dados, "descoberta", "palavras_en", list),
     )
 
 

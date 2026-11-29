@@ -8,6 +8,7 @@ from typing import Protocol
 
 from sonda.dominio.candidatos import Candidato
 from sonda.dominio.modelos import Canal, Video
+from sonda.dominio.palavras import Palavra
 
 
 class FonteVideos(Protocol):
@@ -28,6 +29,12 @@ class RepositorioCandidatos(Protocol):
     def carregar(self) -> list[Candidato]: ...
 
     def salvar(self, candidatos: list[Candidato]) -> None: ...
+
+
+class RepositorioPalavras(Protocol):
+    def carregar(self) -> list[Palavra]: ...
+
+    def salvar(self, palavras: list[Palavra]) -> None: ...
 
 
 class RepositorioLista(Protocol):
