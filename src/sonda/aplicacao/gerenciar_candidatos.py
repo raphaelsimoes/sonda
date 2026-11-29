@@ -1,7 +1,7 @@
 """Casos de uso: guardar os candidatos da descoberta e registrar a decisão sobre cada um."""
 
 from collections.abc import Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from sonda.aplicacao.portas import RepositorioCandidatos, RepositorioLista
 from sonda.dominio.candidatos import Candidato, Decisao
@@ -14,6 +14,13 @@ _REAPARECEM = (Decisao.PENDENTE, Decisao.ADIADO)
 
 class CandidatoDesconhecido(ErroSonda):
     """O canal não está entre os candidatos."""
+
+
+@dataclass(frozen=True)
+class ResultadoDecisao:
+    candidato: Candidato
+    entrou_na_lista: bool
+    saiu_da_lista: bool
 
 
 def registrar_triagem(
@@ -66,8 +73,14 @@ def decidir(
     lista: RepositorioLista,
     canal_id: str,
     decisao: Decisao,
-) -> Candidato:
-    """Registra aprovar, rejeitar ou adiar. Aprovar põe o canal na lista, sem chamar a API."""
+) -> ResultadoDecisao:
+    """Registra aprovar, rejeitar ou adiar, e acerta a lista de acompanhamento junto.
+
+    - Aprovar põe o canal na lista, sem chamar a API.
+    - Rejeitar descarta o canal para sempre: ele não volta como candidato.
+    - Adiar deixa a decisão para depois: o canal continua na fila de candidatos.
+    Rejeitar e adiar tiram da lista o canal que estiver nela (desfazem uma aprovação).
+    """
     if decisao is Decisao.PENDENTE:
         raise ValueError("Decisão inválida: 'pendente' é o estado antes de decidir.")
     candidatos = repositorio.carregar()
@@ -78,8 +91,8 @@ def decidir(
     candidatos[posicao] = candidato
     repositorio.salvar(candidatos)
     if decisao is Decisao.APROVADO:
-        _incluir_na_lista(lista, candidato)
-    return candidato
+        return ResultadoDecisao(candidato, _incluir_na_lista(lista, candidato), False)
+    return ResultadoDecisao(candidato, False, _retirar_da_lista(lista, candidato))
 
 
 def _novo(item: ItemTriagem) -> Candidato:
@@ -105,7 +118,20 @@ def _atualizado(existente: Candidato, item: ItemTriagem) -> Candidato:
     )
 
 
-def _incluir_na_lista(lista: RepositorioLista, candidato: Candidato) -> None:
+def _incluir_na_lista(lista: RepositorioLista, candidato: Candidato) -> bool:
+    """Põe o canal no fim da lista; devolve False se ele já estava."""
     canais = lista.carregar()
-    if all(canal.id != candidato.canal.id for canal in canais):
-        lista.salvar([*canais, candidato.canal])
+    if any(canal.id == candidato.canal.id for canal in canais):
+        return False
+    lista.salvar([*canais, candidato.canal])
+    return True
+
+
+def _retirar_da_lista(lista: RepositorioLista, candidato: Candidato) -> bool:
+    """Tira o canal da lista; devolve False se ele não estava nela."""
+    canais = lista.carregar()
+    restantes = [canal for canal in canais if canal.id != candidato.canal.id]
+    if len(restantes) == len(canais):
+        return False
+    lista.salvar(restantes)
+    return True

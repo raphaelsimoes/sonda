@@ -3,7 +3,7 @@
 import argparse
 import re
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from sonda import composicao
@@ -13,10 +13,17 @@ from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta, descobrir_
 from sonda.aplicacao.gerar_relatorio import gerar_relatorio_outliers
 from sonda.aplicacao.gerenciar_candidatos import (
     CandidatoDesconhecido,
+    ResultadoDecisao,
     candidatos_para_decidir,
     decidir,
 )
-from sonda.aplicacao.gerenciar_lista import adicionar_canal, listar_canais, remover_canal
+from sonda.aplicacao.gerenciar_lista import (
+    CanalForaDaLista,
+    CanalJaNaLista,
+    adicionar_canal,
+    listar_canais,
+    remover_canal,
+)
 from sonda.aplicacao.gerenciar_palavras import (
     PalavraForaDaLista,
     adicionar_palavra,
@@ -27,7 +34,7 @@ from sonda.aplicacao.planejar_busca import PlanoBusca, planejar_busca
 from sonda.aplicacao.portas import RepositorioCandidatos, RepositorioPalavras
 from sonda.aplicacao.sugerir_palavras import cadastrar_sugestoes, sugerir_palavras
 from sonda.dominio.candidatos import Candidato, Decisao
-from sonda.dominio.erros import ErroSonda
+from sonda.dominio.erros import CanalNaoEncontrado, ErroSonda
 from sonda.dominio.janelas import Janela, janelas_recentes
 from sonda.dominio.modelos import Canal, Outlier
 from sonda.dominio.palavras import Idioma, Palavra
@@ -114,17 +121,50 @@ def _linha(outlier: Outlier) -> str:
 def _lista(args: argparse.Namespace) -> int:
     repositorio = composicao.repositorio_lista()
     if args.acao == "adicionar":
-        canal = adicionar_canal(repositorio, composicao.fonte_de_canais(), args.canal_id)
-        print(f"Adicionado: {_descrever(canal)}")
-    elif args.acao == "remover":
-        print(f"Removido: {_descrever(remover_canal(repositorio, args.canal_id))}")
-    else:
-        canais = listar_canais(repositorio)
-        if not canais:
-            print(f"A lista está vazia. Adicione canais com: {COMO_ADICIONAR}")
-        for canal in canais:
-            print(_descrever(canal))
+        fonte = composicao.fonte_de_canais()
+        return _para_cada_canal(
+            args.canal_ids,
+            lambda canal_id: adicionar_canal(repositorio, fonte, canal_id),
+            "Adicionado",
+            (CanalJaNaLista, CanalNaoEncontrado),
+        )
+    if args.acao == "remover":
+        return _para_cada_canal(
+            args.canal_ids,
+            lambda canal_id: remover_canal(repositorio, canal_id),
+            "Removido",
+            (CanalForaDaLista,),
+        )
+    canais = listar_canais(repositorio)
+    if not canais:
+        print(f"A lista está vazia. Adicione canais com: {COMO_ADICIONAR}")
+    for canal in canais:
+        print(_descrever(canal))
     return 0
+
+
+def _para_cada_canal(
+    canal_ids: Sequence[str],
+    operacao: Callable[[str], Canal],
+    rotulo: str,
+    erros_por_canal: tuple[type[ErroSonda], ...],
+) -> int:
+    """Aplica a operação a cada ID por conta própria: um que falha não impede os outros.
+
+    Os erros próprios de um canal são listados ao fim; qualquer outro erro (como a cota
+    acabar) interrompe tudo, porque os próximos falhariam do mesmo jeito.
+    """
+    falhas: list[str] = []
+    for canal_id in dict.fromkeys(canal_ids):
+        try:
+            canal = operacao(canal_id)
+        except erros_por_canal as erro:
+            falhas.append(str(erro))
+            continue
+        print(f"{rotulo}: {_descrever(canal)}")
+    for falha in falhas:
+        print(falha, file=sys.stderr)
+    return 1 if falhas else 0
 
 
 def _descrever(canal: Canal) -> str:
@@ -220,7 +260,7 @@ def _resumo_do_resultado(resultado: ResultadoDescoberta) -> str:
         ordenados = sorted(resultado.registrados, key=lambda c: c.razao, reverse=True)
         linhas.append(f"{len(ordenados)} candidato(s) novo(s) ou atualizado(s):\n")
         linhas.extend(_linha_candidato(candidato) for candidato in ordenados)
-        linhas.append(f"\nDecida com: {COMO_DECIDIR}")
+        linhas.append(f"\n{_como_decidir()}")
     else:
         linhas.append("Nenhum candidato novo.")
     if resultado.sem_inscritos:
@@ -229,11 +269,39 @@ def _resumo_do_resultado(resultado: ResultadoDescoberta) -> str:
     return "\n".join(linhas)
 
 
+# (decisão, rótulo no passado, o que o comando faz). A diferença entre rejeitar e adiar precisa
+# ficar clara: rejeitar é para sempre; adiar só empurra a decisão para depois.
 DECISOES: dict[str, tuple[Decisao, str, str]] = {
-    "aprovar": (Decisao.APROVADO, "Aprovado", "entrou na lista de acompanhamento"),
-    "rejeitar": (Decisao.REJEITADO, "Rejeitado", "não volta como candidato"),
-    "adiar": (Decisao.ADIADO, "Adiado", "volta na próxima fila de decisão"),
+    "aprovar": (Decisao.APROVADO, "Aprovado", "o canal entra na lista de acompanhamento"),
+    "rejeitar": (
+        Decisao.REJEITADO,
+        "Rejeitado",
+        "descarta o canal para sempre; ele nunca mais volta como candidato",
+    ),
+    "adiar": (
+        Decisao.ADIADO,
+        "Adiado",
+        "deixa para decidir depois; o canal continua na fila de candidatos",
+    ),
 }
+
+
+def _como_decidir() -> str:
+    legenda = [f"  {acao:<9}{explicacao}" for acao, (_, _, explicacao) in DECISOES.items()]
+    return "\n".join([f"Decida com: {COMO_DECIDIR}", *legenda])
+
+
+def _efeito(acao: str, resultado: ResultadoDecisao) -> str:
+    """O que aconteceu de fato, para a mensagem depois de decidir."""
+    if acao == "aprovar":
+        if resultado.entrou_na_lista:
+            return "entrou na lista de acompanhamento"
+        return "já estava na lista de acompanhamento"
+    if acao == "rejeitar":
+        efeito = "descartado para sempre: não volta como candidato"
+    else:
+        efeito = "fica para decidir depois: continua na fila de candidatos"
+    return f"{efeito}; saiu da lista de acompanhamento" if resultado.saiu_da_lista else efeito
 
 
 def _candidatos(args: argparse.Namespace) -> int:
@@ -246,22 +314,22 @@ def _candidatos(args: argparse.Namespace) -> int:
     for candidato in a_decidir:
         print(_linha_candidato(candidato))
     if a_decidir:
-        print(f"\nDecida com: {COMO_DECIDIR}")
+        print(f"\n{_como_decidir()}")
     return 0
 
 
 def _decidir_varios(repositorio: RepositorioCandidatos, acao: str, canal_ids: Sequence[str]) -> int:
     """Cada ID é decidido por conta própria: um desconhecido não impede os outros."""
-    decisao, rotulo, consequencia = DECISOES[acao]
+    decisao, rotulo, _ = DECISOES[acao]
     lista = composicao.repositorio_lista()
     desconhecidos: list[str] = []
     for canal_id in dict.fromkeys(canal_ids):
         try:
-            candidato = decidir(repositorio, lista, canal_id, decisao)
+            resultado = decidir(repositorio, lista, canal_id, decisao)
         except CandidatoDesconhecido:
             desconhecidos.append(canal_id)
             continue
-        print(f"{rotulo}: {_descrever(candidato.canal)} ({consequencia})")
+        print(f"{rotulo}: {_descrever(resultado.candidato.canal)} ({_efeito(acao, resultado)})")
     if desconhecidos:
         ids = ", ".join(desconhecidos)
         print(f"Não estão entre os candidatos (nada foi feito com eles): {ids}", file=sys.stderr)
@@ -398,7 +466,9 @@ def _configurar_lista(lista: argparse.ArgumentParser) -> None:
         "remover": "Tira o canal da lista.",
     }.items():
         subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
-        subparser.add_argument("canal_id", help="ID do canal (UC...).")
+        subparser.add_argument(
+            "canal_ids", nargs="+", metavar="UC...", help="Um ou mais IDs de canal (UC...)."
+        )
 
 
 def _inteiro_positivo(texto: str) -> int:
@@ -441,8 +511,8 @@ def _configurar_descobrir(descobrir: argparse.ArgumentParser) -> None:
 def _configurar_candidatos(candidatos: argparse.ArgumentParser) -> None:
     candidatos.set_defaults(executar=_candidatos)
     acoes = candidatos.add_subparsers(dest="acao", metavar="acao")
-    for acao, (_, rotulo, consequencia) in DECISOES.items():
-        ajuda = f"{rotulo}: {consequencia}."
+    for acao, (_, _, explicacao) in DECISOES.items():
+        ajuda = f"{acao.capitalize()}: {explicacao}."
         subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
         subparser.add_argument(
             "canal_ids", nargs="+", metavar="UC...", help="Um ou mais IDs de canal (UC...)."

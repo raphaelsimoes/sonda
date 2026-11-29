@@ -80,7 +80,13 @@ poetry run python -m sonda candidatos
 ```powershell
 poetry run python -m sonda candidatos aprovar UCxxxxxxxxxxxxxxxxxxxxxx UCyyyyyyyyyyyyyyyyyyyyyy
 ```
-(`aprovar`, `rejeitar` e `adiar` aceitam um ou vários IDs na mesma linha.)
+`aprovar`, `rejeitar` e `adiar` aceitam um ou vários IDs na mesma linha, e cada um faz uma coisa diferente:
+
+- **aprovar**: o canal entra na lista de acompanhamento;
+- **rejeitar**: descarta o canal **para sempre** (ele nunca mais volta como candidato);
+- **adiar**: deixa para **decidir depois** (o canal continua na fila de candidatos).
+
+`rejeitar` e `adiar` também tiram da lista um canal que você tenha aprovado por engano. `lista adicionar` e `lista remover` também aceitam vários IDs de uma vez.
 Depois da primeira busca real, confira no Google Cloud Console (APIs e serviços, YouTube Data API v3, cotas) se "Search Queries per day" subiu 1.
 
 Achar palavras novas para a busca (bola de neve): o comando lê os títulos dos outliers da lista, mostra as palavras que mais se repetem e pergunta quais cadastrar (digite os números; Enter = nenhuma):

@@ -215,6 +215,96 @@ def test_lista_remover(
     assert repositorio.canais == []
 
 
+def test_lista_adicionar_varios_de_uma_vez(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["lista", "adicionar", "UCx", "UCy"]) == 0
+    assert capsys.readouterr().out.count("Adicionado:") == 2
+    assert [canal.id for canal in repositorio.canais] == ["UCx", "UCy"]
+
+
+def test_lista_adicionar_id_repetido_na_mesma_linha_vale_uma_vez(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["lista", "adicionar", "UCx", "UCx"]) == 0
+    assert capsys.readouterr().out.count("Adicionado:") == 1
+    assert [canal.id for canal in repositorio.canais] == ["UCx"]
+
+
+def test_lista_adicionar_um_que_ja_esta_na_lista_nao_impede_os_outros(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repositorio.canais = [Canal("UCx", "Arquivo Proibido")]
+    assert main(["lista", "adicionar", "UCx", "UCy"]) == 1
+    saida = capsys.readouterr()
+    assert "UCx" in saida.err and "já está na lista" in saida.err
+    assert "UCy" in saida.out
+    assert [canal.id for canal in repositorio.canais] == ["UCx", "UCy"]
+
+
+def test_lista_adicionar_canal_que_a_api_nao_acha_nao_impede_os_outros(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    class FonteSemUm:
+        def canal(self, canal_id: str) -> Canal:
+            if canal_id == "UCsumiu":
+                raise CanalNaoEncontrado("Canal não encontrado na Data API: UCsumiu")
+            return Canal(canal_id, "Arquivo Proibido")
+
+    ambiente_falso.setattr(composicao, "fonte_de_canais", lambda: FonteSemUm())
+    assert main(["lista", "adicionar", "UCx", "UCsumiu", "UCy"]) == 1
+    assert "UCsumiu" in capsys.readouterr().err
+    assert [canal.id for canal in repositorio.canais] == ["UCx", "UCy"]
+
+
+def test_lista_remover_varios_de_uma_vez(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repositorio.canais = [Canal("UCx", "A"), Canal("UCy", "B"), Canal("UCz", "C")]
+    assert main(["lista", "remover", "UCx", "UCz"]) == 0
+    assert capsys.readouterr().out.count("Removido:") == 2
+    assert [canal.id for canal in repositorio.canais] == ["UCy"]
+
+
+def test_lista_remover_um_fora_da_lista_nao_impede_os_outros(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repositorio.canais = [Canal("UCx", "A"), Canal("UCy", "B")]
+    assert main(["lista", "remover", "UCx", "UCq", "UCy"]) == 1
+    saida = capsys.readouterr()
+    assert "UCq" in saida.err and "não está na lista" in saida.err
+    assert repositorio.canais == []
+
+
+def test_lista_remover_id_repetido_na_mesma_linha_vale_uma_vez(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repositorio.canais = [Canal("UCx", "A")]
+    assert main(["lista", "remover", "UCx", "UCx"]) == 0
+    assert capsys.readouterr().out.count("Removido:") == 1
+
+
+@pytest.mark.parametrize("acao", ["adicionar", "remover"])
+def test_lista_sem_nenhum_id_e_erro_de_uso(ambiente_falso: pytest.MonkeyPatch, acao: str) -> None:
+    with pytest.raises(SystemExit) as saida:
+        main(["lista", acao])
+    assert saida.value.code == 2
+
+
 # --- sonda palavras ---------------------------------------------------------
 
 
@@ -418,6 +508,87 @@ def test_candidatos_sem_nenhum_id_e_erro_de_uso(ambiente_falso: pytest.MonkeyPat
     with pytest.raises(SystemExit) as saida:
         main(["candidatos", "aprovar"])
     assert saida.value.code == 2
+
+
+def test_candidatos_a_fila_explica_a_diferenca_entre_aprovar_rejeitar_e_adiar(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0)]
+    assert main(["candidatos"]) == 0
+    saida = capsys.readouterr().out
+    assert "aprovar" in saida and "entra na lista de acompanhamento" in saida
+    assert "rejeitar" in saida and "para sempre" in saida
+    assert "adiar" in saida and "decidir depois" in saida
+
+
+@pytest.mark.parametrize(
+    ("acao", "trecho"), [("rejeitar", "para sempre"), ("adiar", "decidir depois")]
+)
+def test_candidatos_cada_decisao_diz_na_mensagem_o_que_aconteceu(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    capsys: pytest.CaptureFixture[str],
+    acao: str,
+    trecho: str,
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0)]
+    assert main(["candidatos", acao, "UCa"]) == 0
+    saida = capsys.readouterr().out
+    assert trecho in saida
+    assert "saiu da lista" not in saida
+
+
+@pytest.mark.parametrize(
+    ("acao", "decisao"), [("rejeitar", Decisao.REJEITADO), ("adiar", Decisao.ADIADO)]
+)
+def test_candidatos_rejeitar_ou_adiar_canal_aprovado_tira_da_lista_e_avisa(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+    acao: str,
+    decisao: Decisao,
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0, Decisao.APROVADO)]
+    repositorio.canais = [Canal("UCa", "Canal UCa"), Canal("UCz", "Z")]
+    assert main(["candidatos", acao, "UCa"]) == 0
+    assert "saiu da lista de acompanhamento" in capsys.readouterr().out
+    assert candidatos.candidatos[0].decisao is decisao
+    assert repositorio.canais == [Canal("UCz", "Z")]
+
+
+def test_candidatos_aprovar_canal_que_ja_estava_na_lista_diz_isso(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0)]
+    repositorio.canais = [Canal("UCa", "Canal UCa")]
+    assert main(["candidatos", "aprovar", "UCa"]) == 0
+    assert "já estava na lista de acompanhamento" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("acao", "trecho"),
+    [
+        ("aprovar", "entra na lista de acompanhamento"),
+        ("rejeitar", "para sempre"),
+        ("adiar", "decidir depois"),
+    ],
+)
+def test_candidatos_a_ajuda_de_cada_decisao_explica_o_que_ela_faz(
+    ambiente_falso: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    acao: str,
+    trecho: str,
+) -> None:
+    with pytest.raises(SystemExit) as saida:
+        main(["candidatos", acao, "--help"])
+    assert saida.value.code == 0
+    assert trecho in " ".join(capsys.readouterr().out.split())
 
 
 # --- sonda descobrir ----------------------------------------------------------

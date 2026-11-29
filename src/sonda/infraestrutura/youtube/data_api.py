@@ -5,7 +5,7 @@ from collections.abc import Iterator, Sequence
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
-from sonda.dominio.erros import ErroSonda
+from sonda.dominio.erros import CanalNaoEncontrado
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.tipo_video import classificar_tipo
 
@@ -52,10 +52,6 @@ def converter_video(item: dict[str, Any]) -> Video | None:
 def _em_lotes(ids: Sequence[str]) -> Iterator[Sequence[str]]:
     for inicio in range(0, len(ids), ITENS_POR_CHAMADA):
         yield ids[inicio : inicio + ITENS_POR_CHAMADA]
-
-
-class CanalNaoEncontrado(ErroSonda):
-    """O canal pedido não existe ou não é público."""
 
 
 class TransporteDataApi(Protocol):

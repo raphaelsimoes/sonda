@@ -3,3 +3,7 @@
 
 class ErroSonda(Exception):
     """Erro previsto (configuração, chave, canal, cota), com mensagem pronta para o usuário."""
+
+
+class CanalNaoEncontrado(ErroSonda):
+    """O canal pedido não existe ou não é público."""

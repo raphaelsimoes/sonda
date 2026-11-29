@@ -150,25 +150,57 @@ def test_para_decidir_traz_pendentes_e_adiados_pela_maior_razao() -> None:
 def test_aprovar_marca_e_poe_o_canal_na_lista_sem_chamar_a_api() -> None:
     candidatos = RepositorioCandidatosFalso([_candidato("UCa")])
     lista = RepositorioListaFalso([Canal("UCz", "Z")])
-    candidato = decidir(candidatos, lista, "UCa", Decisao.APROVADO)
-    assert candidato.decisao is Decisao.APROVADO
+    resultado = decidir(candidatos, lista, "UCa", Decisao.APROVADO)
+    assert resultado.candidato.decisao is Decisao.APROVADO
+    assert resultado.entrou_na_lista and not resultado.saiu_da_lista
     assert candidatos.candidatos[0].decisao is Decisao.APROVADO
     assert lista.canais == [Canal("UCz", "Z"), Canal("UCa", "Canal UCa")]
 
 
 def test_aprovar_canal_que_ja_esta_na_lista_nao_duplica() -> None:
     lista = RepositorioListaFalso([Canal("UCa", "Canal UCa")])
-    decidir(RepositorioCandidatosFalso([_candidato("UCa")]), lista, "UCa", Decisao.APROVADO)
+    resultado = decidir(
+        RepositorioCandidatosFalso([_candidato("UCa")]), lista, "UCa", Decisao.APROVADO
+    )
     assert lista.canais == [Canal("UCa", "Canal UCa")]
+    assert not resultado.entrou_na_lista
 
 
 @pytest.mark.parametrize("decisao", [Decisao.REJEITADO, Decisao.ADIADO])
-def test_rejeitar_ou_adiar_so_muda_a_decisao(decisao: Decisao) -> None:
+def test_rejeitar_ou_adiar_canal_fora_da_lista_so_muda_a_decisao(decisao: Decisao) -> None:
     candidatos = RepositorioCandidatosFalso([_candidato("UCa")])
-    lista = RepositorioListaFalso()
-    decidir(candidatos, lista, "UCa", decisao)
+    lista = RepositorioListaFalso([Canal("UCz", "Z")])
+    resultado = decidir(candidatos, lista, "UCa", decisao)
     assert candidatos.candidatos[0].decisao is decisao
-    assert lista.canais == []
+    assert lista.canais == [Canal("UCz", "Z")]
+    assert not resultado.entrou_na_lista and not resultado.saiu_da_lista
+
+
+@pytest.mark.parametrize("decisao", [Decisao.REJEITADO, Decisao.ADIADO])
+def test_rejeitar_ou_adiar_canal_aprovado_tira_da_lista_so_ele(decisao: Decisao) -> None:
+    aprovado = _candidato("UCa", Decisao.APROVADO)
+    candidatos = RepositorioCandidatosFalso([aprovado])
+    lista = RepositorioListaFalso([Canal("UCz", "Z"), Canal("UCa", "Canal UCa")])
+    resultado = decidir(candidatos, lista, "UCa", decisao)
+    assert resultado.saiu_da_lista and not resultado.entrou_na_lista
+    assert resultado.candidato.decisao is decisao
+    assert candidatos.candidatos[0].decisao is decisao
+    assert lista.canais == [Canal("UCz", "Z")]
+
+
+def test_adiar_canal_aprovado_faz_ele_voltar_para_a_fila_de_decisao() -> None:
+    candidatos = RepositorioCandidatosFalso([_candidato("UCa", Decisao.APROVADO)])
+    lista = RepositorioListaFalso([Canal("UCa", "Canal UCa")])
+    decidir(candidatos, lista, "UCa", Decisao.ADIADO)
+    assert [c.canal.id for c in candidatos_para_decidir(candidatos)] == ["UCa"]
+
+
+def test_rejeitar_canal_aprovado_tira_ele_da_fila_e_dos_conhecidos_para_sempre() -> None:
+    candidatos = RepositorioCandidatosFalso([_candidato("UCa", Decisao.APROVADO)])
+    lista = RepositorioListaFalso([Canal("UCa", "Canal UCa")])
+    decidir(candidatos, lista, "UCa", Decisao.REJEITADO)
+    assert candidatos_para_decidir(candidatos) == []
+    assert "UCa" in canais_conhecidos(candidatos, lista)
 
 
 def test_decidir_canal_desconhecido_explica_qual_e() -> None:
