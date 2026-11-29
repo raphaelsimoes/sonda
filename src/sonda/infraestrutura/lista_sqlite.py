@@ -1,11 +1,11 @@
 """Lista de acompanhamento no SQLite (dados/sonda.db)."""
 
 import sqlite3
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import AbstractContextManager
 from pathlib import Path
 
 from sonda.dominio.modelos import Canal
+from sonda.infraestrutura.banco import transacao
 
 _CRIAR_TABELA = """
 CREATE TABLE IF NOT EXISTS lista_acompanhamento (
@@ -37,11 +37,5 @@ class RepositorioListaSqlite:
                 [(canal.id, canal.nome) for canal in canais],
             )
 
-    @contextmanager
-    def _transacao(self) -> Iterator[sqlite3.Connection]:
-        """Confirma ao sair com sucesso, desfaz em erro e sempre fecha a conexão."""
-        self._caminho.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self._caminho)) as conexao:
-            with conexao:
-                conexao.execute(_CRIAR_TABELA)
-                yield conexao
+    def _transacao(self) -> AbstractContextManager[sqlite3.Connection]:
+        return transacao(self._caminho, _CRIAR_TABELA)

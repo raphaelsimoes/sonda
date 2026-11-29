@@ -55,3 +55,23 @@ def test_sem_videos_nao_gasta_cota_com_canais() -> None:
     triagem = triar_candidatos(fonte, [], idade_minima_dias=14, agora=AGORA)
     assert triagem.longos == []
     assert fonte.canais_consultados == []
+
+
+def test_canais_ignorados_nao_sao_consultados_nem_entram_no_ranking() -> None:
+    fonte = FonteCandidatosFalsa(
+        [_video("v1", "A", 2000), _video("v2", "B", 9000)], {"A": 1000, "B": 1000}
+    )
+    triagem = triar_candidatos(
+        fonte, ["v1", "v2"], idade_minima_dias=14, agora=AGORA, canais_ignorados={"A"}
+    )
+    assert fonte.canais_consultados == [["B"]]
+    assert [item.video.id for item in triagem.longos] == ["v2"]
+
+
+def test_se_todos_os_canais_sao_ignorados_nao_gasta_cota_com_canais() -> None:
+    fonte = FonteCandidatosFalsa([_video("v1", "A", 2000)], {"A": 1000})
+    triagem = triar_candidatos(
+        fonte, ["v1"], idade_minima_dias=14, agora=AGORA, canais_ignorados={"A"}
+    )
+    assert triagem.longos == []
+    assert fonte.canais_consultados == []

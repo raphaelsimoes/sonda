@@ -2,7 +2,13 @@
 
 from pathlib import Path
 
-from sonda.aplicacao.portas import FonteCanais, FonteVideos, RepositorioLista
+from sonda.aplicacao.portas import (
+    FonteCanais,
+    FonteVideos,
+    RepositorioCandidatos,
+    RepositorioLista,
+)
+from sonda.infraestrutura.candidatos_sqlite import RepositorioCandidatosSqlite
 from sonda.infraestrutura.config import Configuracao, carregar_configuracao
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.segredos import ler_chave
@@ -21,6 +27,10 @@ def configuracao() -> Configuracao:
 
 def repositorio_lista() -> RepositorioLista:
     return RepositorioListaSqlite(CAMINHO_BANCO)
+
+
+def repositorio_candidatos() -> RepositorioCandidatos:
+    return RepositorioCandidatosSqlite(CAMINHO_BANCO)
 
 
 def fonte_de_videos() -> FonteVideos:

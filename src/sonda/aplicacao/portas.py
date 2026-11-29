@@ -6,6 +6,7 @@ A infraestrutura implementa estes Protocols; os testes usam versões falsas.
 from collections.abc import Sequence
 from typing import Protocol
 
+from sonda.dominio.candidatos import Candidato
 from sonda.dominio.modelos import Canal, Video
 
 
@@ -21,6 +22,12 @@ class FonteCandidatos(Protocol):
     def videos_por_ids(self, ids: Sequence[str]) -> list[Video]: ...
 
     def inscritos_dos_canais(self, canal_ids: Sequence[str]) -> dict[str, int | None]: ...
+
+
+class RepositorioCandidatos(Protocol):
+    def carregar(self) -> list[Candidato]: ...
+
+    def salvar(self, candidatos: list[Candidato]) -> None: ...
 
 
 class RepositorioLista(Protocol):
