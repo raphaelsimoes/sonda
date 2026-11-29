@@ -23,7 +23,7 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 - Por vídeo: views, tempo de exibição, retenção média e curva de retenção (primeiros 60 s e até 1:30), impressões e CTR da miniatura, inscritos ganhos, fontes de tráfego. [CONFERIR nomes e disponibilidade das métricas na Analytics API; Shorts à parte]
 - Janelas de comparação: 24 h, 7 dias, 28 dias e vida toda. [PADRÃO]
 - Comparar com as metas do item 14 (views médias > ~1.500, retenção média > 40%) e com a média do próprio canal. [PADRÃO]
-- Distinguir vídeo longo de Short. [PADRÃO]
+- Distinguir vídeo longo de Short pelo tipo oficial da Analytics API (dimensão `creatorContentType`, valor `SHORTS`; conferido na documentação em 28/11/2026). [PADRÃO]
 - Login: o app OAuth em modo Testing derruba o refresh token a cada 7 dias (fonte de fórum). A ferramenta deve detectar token expirado e explicar como refazer o login, sem travar. [CONFERIR]
 
 ## 4. Módulo B: Outliers do nicho
@@ -32,6 +32,8 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
   2. **Lista de acompanhamento (watchlist):** eu aprovo, canal a canal, quais candidatos entram (ou não). Só os da lista são lidos a fundo.
 - Idiomas: português e inglês, com palavras-chave por idioma e relatórios que permitem separar ou juntar os dois. [DECIDIDO]
 - Dados por vídeo: título, data, duração, views, likes, comentários, canal, inscritos do canal, tipo (longo ou Short). [PADRÃO]
+- Tipo (longo ou Short) nos canais do nicho: a Data API não informa o tipo nem a proporção da tela, então o domínio marca "provável Short" pela duração e data: até 14/10/2024, <= 60 s; a partir de 15/10/2024, <= 180 s (regra oficial: Shorts de até 3 min, verticais ou quadrados, desde 15/10/2024). Risco aceito: vídeo horizontal curto marcado como Short. [PADRÃO, aprovado em 28/11/2026]
+- Nunca misturar Short e longo na mesma mediana: desde 31/03/2025, as views de Shorts contam cada reprodução e repetição, sem tempo mínimo (Data API, Revision History). [PADRÃO]
 - Outlier = views ÷ mediana de views do canal (excluindo o próprio vídeo), com idade mínima do vídeo e tamanho mínimo do canal; limiares ajustáveis. Valores iniciais sugeridos: razão >= 3, vídeo com >= 14 dias, canal com >= 10 vídeos. [PADRÃO]
 - Classificação do formato (ranking, mistério, lore, adaptação etc.): primeiro manual ou por regras simples a partir do título; análise assistida pelo Claude a partir do relatório. [PADRÃO]
 - Cota: a busca por palavras-chave é cara em cota; mostrar a estimativa de gasto antes de rodar, registrar o consumo do dia e parar antes de estourar. Preferir listar uploads do canal (barato) à busca. [CONFERIR valores atuais da cota]
