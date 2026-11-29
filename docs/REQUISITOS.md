@@ -36,7 +36,10 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 - Nunca misturar Short e longo na mesma mediana: desde 31/03/2025, as views de Shorts contam cada reprodução e repetição, sem tempo mínimo (Data API, Revision History). [PADRÃO]
 - Outlier = views ÷ mediana de views do canal (excluindo o próprio vídeo), com idade mínima do vídeo e tamanho mínimo do canal; limiares ajustáveis. Valores iniciais sugeridos: razão >= 3, vídeo com >= 14 dias, canal com >= 10 vídeos. [PADRÃO]
 - Classificação do formato (ranking, mistério, lore, adaptação etc.): primeiro manual ou por regras simples a partir do título; análise assistida pelo Claude a partir do relatório. [PADRÃO]
-- Cota: a busca por palavras-chave é cara em cota; mostrar a estimativa de gasto antes de rodar, registrar o consumo do dia e parar antes de estourar. Preferir listar uploads do canal (barato) à busca. [CONFERIR valores atuais da cota]
+- Cota: a busca por palavras-chave é cara em cota; mostrar a estimativa de gasto antes de rodar, registrar o consumo do dia e parar antes de estourar. Preferir listar uploads do canal (barato) à busca.
+  - Conferido na documentação oficial em 28/11/2026: `channels.list`, `playlistItems.list` e `videos.list` custam 1 unidade cada (até 50 itens por chamada); cota padrão de 10.000 unidades/dia. Ler um canal de 200 vídeos custa ~9 unidades.
+  - `search.list`: desde 01/06/2026 tem cota própria (1 unidade por chamada, limite de 100 buscas/dia), mas as páginas da documentação se contradizem. [CONFERIR no Google Cloud Console antes do `descobrir`]
+  - Transmissões ao vivo e agendadas (`liveBroadcastContent` diferente de `none`) ficam fora da coleta. [PADRÃO]
 - Cache local para não repetir chamadas já feitas. [PADRÃO]
 
 ## 5. Saídas

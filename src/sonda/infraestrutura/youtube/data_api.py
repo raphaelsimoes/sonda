@@ -1,0 +1,99 @@
+"""Fonte de vídeos pela YouTube Data API v3 (chave de API, sem login)."""
+
+import re
+from collections.abc import Iterator
+from datetime import datetime, timedelta
+from typing import Any, Protocol
+
+from sonda.dominio.modelos import Video
+from sonda.dominio.tipo_video import classificar_tipo
+
+ITENS_POR_CHAMADA = 50  # máximo da API em playlistItems.list e videos.list
+
+_DURACAO_ISO = re.compile(
+    r"^P(?:(?P<dias>\d+)D)?"
+    r"(?:T(?:(?P<horas>\d+)H)?(?:(?P<minutos>\d+)M)?(?:(?P<segundos>\d+)S)?)?$"
+)
+
+
+def converter_duracao(iso: str) -> timedelta:
+    """Converte a duração ISO 8601 da API (ex.: PT12M3S) em timedelta."""
+    encontrado = _DURACAO_ISO.match(iso)
+    if encontrado is None:
+        raise ValueError(f"Duração fora do formato ISO 8601: {iso!r}")
+    partes = {nome: int(valor or 0) for nome, valor in encontrado.groupdict().items()}
+    return timedelta(
+        days=partes["dias"],
+        hours=partes["horas"],
+        minutes=partes["minutos"],
+        seconds=partes["segundos"],
+    )
+
+
+def converter_video(item: dict[str, Any]) -> Video | None:
+    """Converte um item de videos.list em Video; transmissões ao vivo ou agendadas ficam de fora."""
+    snippet = item["snippet"]
+    if snippet["liveBroadcastContent"] != "none":
+        return None
+    publicado_em = datetime.fromisoformat(snippet["publishedAt"])
+    duracao = converter_duracao(item["contentDetails"]["duration"])
+    return Video(
+        id=item["id"],
+        canal_id=snippet["channelId"],
+        views=int(item["statistics"]["viewCount"]),
+        publicado_em=publicado_em,
+        tipo=classificar_tipo(duracao, publicado_em),
+    )
+
+
+class CanalNaoEncontrado(Exception):
+    """O canal pedido não existe ou não é público."""
+
+
+class TransporteDataApi(Protocol):
+    """Faz uma chamada `<recurso>.list` na Data API e devolve o JSON da resposta."""
+
+    def listar(self, recurso: str, **parametros: Any) -> dict[str, Any]: ...
+
+
+class FonteDataApi:
+    """Implementa a porta FonteVideos lendo os uploads do canal (sem search.list)."""
+
+    def __init__(self, transporte: TransporteDataApi) -> None:
+        self._transporte = transporte
+
+    def videos_do_canal(self, canal_id: str) -> list[Video]:
+        ids = list(self._ids_dos_uploads(self._playlist_de_uploads(canal_id)))
+        videos: list[Video] = []
+        for inicio in range(0, len(ids), ITENS_POR_CHAMADA):
+            videos.extend(self._detalhes(ids[inicio : inicio + ITENS_POR_CHAMADA]))
+        return videos
+
+    def _playlist_de_uploads(self, canal_id: str) -> str:
+        resposta = self._transporte.listar("channels", part="contentDetails", id=canal_id)
+        if not resposta.get("items"):
+            raise CanalNaoEncontrado(f"Canal não encontrado na Data API: {canal_id}")
+        return resposta["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+
+    def _ids_dos_uploads(self, playlist_id: str) -> Iterator[str]:
+        parametros: dict[str, Any] = {
+            "part": "contentDetails",
+            "playlistId": playlist_id,
+            "maxResults": ITENS_POR_CHAMADA,
+        }
+        while True:
+            resposta = self._transporte.listar("playlistItems", **parametros)
+            for item in resposta["items"]:
+                yield item["contentDetails"]["videoId"]
+            if "nextPageToken" not in resposta:
+                return
+            parametros["pageToken"] = resposta["nextPageToken"]
+
+    def _detalhes(self, ids: list[str]) -> Iterator[Video]:
+        resposta = self._transporte.listar(
+            "videos", part="snippet,contentDetails,statistics", id=",".join(ids)
+        )
+        for item in resposta["items"]:
+            video = converter_video(item)
+            if video is not None:
+                yield video
