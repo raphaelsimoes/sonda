@@ -1,5 +1,7 @@
+import re
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +14,7 @@ from sonda.dominio.outliers import Limiares
 from sonda.dominio.palavras import Idioma, Palavra
 from sonda.dominio.tipo_video import TipoVideo
 from sonda.infraestrutura.config import Configuracao, CotaConfig
+from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
 
 
@@ -627,3 +630,72 @@ def test_minimo_de_termos_corta_quem_apareceu_em_um_termo_so(
     assert main([*args, "--sim"]) == 0
     assert "Nenhum candidato novo" in capsys.readouterr().out
     assert candidatos.candidatos == []
+
+
+# --- sonda relatorio --------------------------------------------------------
+
+
+@pytest.fixture
+def pasta_de_relatorios(
+    ambiente_falso: pytest.MonkeyPatch, tmp_path: Path
+) -> Path:
+    pasta = tmp_path / "relatorios"
+    ambiente_falso.setattr(
+        composicao, "gravador_de_relatorios", lambda: GravadorRelatoriosArquivos(pasta)
+    )
+    ambiente_falso.setattr(composicao, "agora", lambda: AGORA_FIXA)
+    return pasta
+
+
+def test_relatorio_sem_canais_e_com_lista_vazia_explica_como_adicionar(
+    pasta_de_relatorios: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["relatorio"]) == 1
+    assert "lista adicionar" in capsys.readouterr().err
+    assert not pasta_de_relatorios.exists()
+
+
+def test_relatorio_grava_md_e_csv_e_mostra_os_caminhos(
+    pasta_de_relatorios: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["relatorio", "--canal", "UCa"]) == 0
+    saida = capsys.readouterr().out
+    arquivos = sorted(pasta_de_relatorios.iterdir())
+    assert [arquivo.suffix for arquivo in arquivos] == [".csv", ".md"]
+    assert all(str(arquivo) in saida for arquivo in arquivos)
+    assert "1 outlier" in saida
+    md = next(arquivo for arquivo in arquivos if arquivo.suffix == ".md")
+    assert "https://youtu.be/UCa0" in md.read_text(encoding="utf-8")
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{4}_outliers\.md", md.name)
+
+
+def test_relatorio_sem_canal_usa_a_lista_com_o_nome_dos_canais(
+    pasta_de_relatorios: Path, repositorio: _RepositorioFalso
+) -> None:
+    repositorio.canais = [Canal("UCa", "Arquivo Proibido")]
+    assert main(["relatorio"]) == 0
+    md = next(arquivo for arquivo in pasta_de_relatorios.iterdir() if arquivo.suffix == ".md")
+    assert "- Arquivo Proibido (UCa)" in md.read_text(encoding="utf-8")
+
+
+def test_relatorio_sem_outlier_gera_o_arquivo_e_avisa(
+    pasta_de_relatorios: Path,
+    ambiente_falso: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    ambiente_falso.setattr(composicao, "fonte_de_videos", lambda: _FonteFalsa(1000))
+    assert main(["relatorio", "--canal", "UCa"]) == 0
+    assert "Nenhum outlier" in capsys.readouterr().out
+    assert len(list(pasta_de_relatorios.iterdir())) == 2
+
+
+def test_relatorio_com_erro_esperado_vira_mensagem_e_nao_grava(
+    pasta_de_relatorios: Path,
+    ambiente_falso: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    erro = CanalNaoEncontrado("Canal não encontrado na Data API: UCsumiu")
+    ambiente_falso.setattr(composicao, "fonte_de_videos", lambda: _FonteFalsa(erro=erro))
+    assert main(["relatorio", "--canal", "UCsumiu"]) == 1
+    assert "UCsumiu" in capsys.readouterr().err
+    assert not pasta_de_relatorios.exists()

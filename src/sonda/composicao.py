@@ -9,6 +9,7 @@ from sonda.aplicacao.portas import (
     FonteCandidatos,
     FonteCanais,
     FonteVideos,
+    GravadorRelatorios,
     RegistroConsumo,
     RepositorioCandidatos,
     RepositorioLista,
@@ -19,6 +20,7 @@ from sonda.infraestrutura.config import Configuracao, carregar_configuracao
 from sonda.infraestrutura.consumo_sqlite import RegistroConsumoSqlite
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
+from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.segredos import ler_chave
 from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
@@ -27,6 +29,7 @@ from sonda.infraestrutura.youtube.transporte import TransporteGoogle
 RAIZ_DO_PROJETO = Path(__file__).resolve().parents[2]
 CAMINHO_CONFIG = RAIZ_DO_PROJETO / "config" / "sonda.toml"
 CAMINHO_BANCO = RAIZ_DO_PROJETO / "dados" / "sonda.db"
+PASTA_RELATORIOS = RAIZ_DO_PROJETO / "relatorios"
 CAMINHO_CHAVE = RAIZ_DO_PROJETO / "config" / "segredos" / "chave_data_api.txt"
 
 
@@ -48,6 +51,10 @@ def repositorio_palavras() -> RepositorioPalavras:
 
 def registro_consumo() -> RegistroConsumo:
     return RegistroConsumoSqlite(CAMINHO_BANCO)
+
+
+def gravador_de_relatorios() -> GravadorRelatorios:
+    return GravadorRelatoriosArquivos(PASTA_RELATORIOS)
 
 
 def agora() -> datetime:

@@ -5,6 +5,7 @@ A infraestrutura implementa estes Protocols; os testes usam versões falsas.
 
 from collections.abc import Sequence
 from datetime import date
+from pathlib import Path
 from typing import Protocol
 
 from sonda.dominio.aparicoes import Achado
@@ -12,6 +13,7 @@ from sonda.dominio.candidatos import Candidato
 from sonda.dominio.janelas import Janela
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.palavras import Idioma, Palavra
+from sonda.dominio.relatorio import RelatorioOutliers
 
 
 class FonteVideos(Protocol):
@@ -24,6 +26,10 @@ class FonteCanais(Protocol):
 
 class FonteBusca(Protocol):
     def buscar(self, termo: str, idioma: Idioma, janela: Janela | None = None) -> list[Achado]: ...
+
+
+class GravadorRelatorios(Protocol):
+    def gravar_outliers(self, relatorio: RelatorioOutliers) -> list[Path]: ...
 
 
 class RegistroConsumo(Protocol):

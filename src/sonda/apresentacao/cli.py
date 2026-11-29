@@ -9,6 +9,7 @@ from sonda import composicao
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
 from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta, descobrir_candidatos
+from sonda.aplicacao.gerar_relatorio import gerar_relatorio_outliers
 from sonda.aplicacao.gerenciar_candidatos import (
     CandidatoDesconhecido,
     candidatos_para_decidir,
@@ -68,6 +69,32 @@ def _outliers(args: argparse.Namespace) -> int:
         print("Nenhum outlier encontrado.")
     for outlier in outliers:
         print(_linha(outlier))
+    return 0
+
+
+def _relatorio(args: argparse.Namespace) -> int:
+    canais = [Canal(canal_id, canal_id) for canal_id in args.canal]
+    canais = canais or listar_canais(composicao.repositorio_lista())
+    if not canais:
+        print(
+            f"A lista de acompanhamento está vazia. Adicione canais com: {COMO_ADICIONAR}",
+            file=sys.stderr,
+        )
+        return 1
+    resultado = gerar_relatorio_outliers(
+        composicao.fonte_de_videos(),
+        composicao.gravador_de_relatorios(),
+        canais,
+        composicao.configuracao().limiares,
+        composicao.agora().astimezone(),
+    )
+    if resultado.quantidade == 0:
+        print("Nenhum outlier encontrado; o relatório foi gerado mesmo assim.")
+    else:
+        rotulo = "1 outlier" if resultado.quantidade == 1 else f"{resultado.quantidade} outliers"
+        print(f"Relatório gerado ({rotulo}).")
+    for caminho in resultado.caminhos:
+        print(f"  {caminho}")
     return 0
 
 
@@ -284,6 +311,14 @@ def criar_parser() -> argparse.ArgumentParser:
         help="ID do canal (UC...); pode repetir. Sem ele, usa a lista de acompanhamento.",
     )
     outliers.set_defaults(executar=_outliers)
+    relatorio = subparsers.choices["relatorio"]
+    relatorio.add_argument(
+        "--canal",
+        action="append",
+        default=[],
+        help="ID do canal (UC...); pode repetir. Sem ele, usa a lista de acompanhamento.",
+    )
+    relatorio.set_defaults(executar=_relatorio)
     _configurar_lista(subparsers.choices["lista"])
     _configurar_palavras(subparsers.choices["palavras"])
     _configurar_candidatos(subparsers.choices["candidatos"])
