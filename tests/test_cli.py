@@ -699,3 +699,165 @@ def test_relatorio_com_erro_esperado_vira_mensagem_e_nao_grava(
     assert main(["relatorio", "--canal", "UCsumiu"]) == 1
     assert "UCsumiu" in capsys.readouterr().err
     assert not pasta_de_relatorios.exists()
+
+
+# --- sonda palavras sugerir ---------------------------------------------------
+
+TITULOS_DOS_DESTAQUES = [
+    "Ranking dos melhores contos de terror cósmico",
+    "Ranking dos piores filmes de terror cósmico",
+]
+
+
+class _FonteComDestaques:
+    """Canal com 10 vídeos comuns e um destaque (9 vezes as views) para cada título."""
+
+    def __init__(self, titulos: list[str]) -> None:
+        self._titulos = titulos
+
+    def videos_do_canal(self, canal_id: str) -> Sequence[Video]:
+        def video(id: str, titulo: str, views: int) -> Video:
+            return Video(
+                id=id,
+                canal_id=canal_id,
+                views=views,
+                publicado_em=AGORA_FIXA - timedelta(days=60),
+                tipo=TipoVideo.LONGO,
+                titulo=titulo,
+                canal_nome="Arquivo Proibido",
+            )
+
+        comuns = [video(f"base{i}", f"Assunto {i}", 1000) for i in range(10)]
+        destaques = [video(f"top{i}", t, 9000) for i, t in enumerate(self._titulos)]
+        return comuns + destaques
+
+
+@pytest.fixture
+def ambiente_de_sugestoes(
+    ambiente_falso: pytest.MonkeyPatch, repositorio: _RepositorioFalso
+) -> pytest.MonkeyPatch:
+    repositorio.canais = [Canal("UCa", "Arquivo Proibido")]
+    ambiente_falso.setattr(composicao, "agora", lambda: AGORA_FIXA)
+    ambiente_falso.setattr(
+        composicao, "fonte_de_videos", lambda: _FonteComDestaques(TITULOS_DOS_DESTAQUES)
+    )
+    return ambiente_falso
+
+
+def test_sugerir_com_lista_vazia_explica_como_adicionar(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["palavras", "sugerir"]) == 1
+    assert "lista adicionar" in capsys.readouterr().err
+
+
+def test_sugerir_mostra_a_lista_numerada_com_idioma_e_contagem(
+    ambiente_de_sugestoes: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _responder(ambiente_de_sugestoes, "")
+    assert main(["palavras", "sugerir"]) == 0
+    saida = capsys.readouterr().out
+    assert "1. terror cósmico" in saida
+    assert "2. ranking" in saida
+    assert "[pt]" in saida
+    assert "2 títulos" in saida
+
+
+def test_sugerir_cadastra_os_numeros_escolhidos(
+    ambiente_de_sugestoes: pytest.MonkeyPatch,
+    palavras: _RepositorioPalavrasFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _responder(ambiente_de_sugestoes, "2")
+    assert main(["palavras", "sugerir"]) == 0
+    assert palavras.palavras == [Palavra("ranking", Idioma.PT)]
+    assert "Cadastrada: [pt] ranking" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("resposta", ["1 2", "1,2", " 1 , 2 "])
+def test_sugerir_aceita_varios_numeros_separados_por_espaco_ou_virgula(
+    ambiente_de_sugestoes: pytest.MonkeyPatch,
+    palavras: _RepositorioPalavrasFalso,
+    resposta: str,
+) -> None:
+    _responder(ambiente_de_sugestoes, resposta)
+    assert main(["palavras", "sugerir"]) == 0
+    assert [p.termo for p in palavras.palavras] == ["terror cósmico", "ranking"]
+
+
+def test_sugerir_enter_sem_numero_nao_cadastra_nada(
+    ambiente_de_sugestoes: pytest.MonkeyPatch,
+    palavras: _RepositorioPalavrasFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _responder(ambiente_de_sugestoes, "")
+    assert main(["palavras", "sugerir"]) == 0
+    assert palavras.palavras == []
+    assert "Nada foi cadastrado" in capsys.readouterr().out
+
+
+def test_sugerir_sem_terminal_para_responder_nao_cadastra_nada(
+    ambiente_de_sugestoes: pytest.MonkeyPatch, palavras: _RepositorioPalavrasFalso
+) -> None:
+    def sem_entrada(_prompt: str = "") -> str:
+        raise EOFError
+
+    ambiente_de_sugestoes.setattr("builtins.input", sem_entrada)
+    assert main(["palavras", "sugerir"]) == 0
+    assert palavras.palavras == []
+
+
+def test_sugerir_avisa_dos_numeros_invalidos_e_cadastra_os_validos(
+    ambiente_de_sugestoes: pytest.MonkeyPatch,
+    palavras: _RepositorioPalavrasFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _responder(ambiente_de_sugestoes, "2 9 abc")
+    assert main(["palavras", "sugerir"]) == 0
+    saida = capsys.readouterr().out
+    assert [p.termo for p in palavras.palavras] == ["ranking"]
+    assert "Ignorados" in saida and "9" in saida and "abc" in saida
+
+
+def test_sugerir_nao_repete_palavra_ja_cadastrada(
+    ambiente_de_sugestoes: pytest.MonkeyPatch,
+    palavras: _RepositorioPalavrasFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    palavras.palavras = [Palavra("ranking", Idioma.PT)]
+    _responder(ambiente_de_sugestoes, "")
+    assert main(["palavras", "sugerir"]) == 0
+    saida = capsys.readouterr().out
+    assert "terror cósmico" in saida
+    assert "2. ranking" not in saida
+
+
+def test_sugerir_sem_sugestao_avisa_e_nao_pergunta(
+    ambiente_de_sugestoes: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def nao_deveria_perguntar(_prompt: str = "") -> str:
+        raise AssertionError("não deveria perguntar")
+
+    ambiente_de_sugestoes.setattr(
+        composicao, "fonte_de_videos", lambda: _FonteComDestaques(["Um título só"])
+    )
+    ambiente_de_sugestoes.setattr("builtins.input", nao_deveria_perguntar)
+    assert main(["palavras", "sugerir"]) == 0
+    assert "Nenhuma sugestão" in capsys.readouterr().out
+
+
+def test_sugerir_minimo_de_titulos_e_ajustavel(
+    ambiente_de_sugestoes: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _responder(ambiente_de_sugestoes, "")
+    assert main(["palavras", "sugerir", "--minimo-titulos", "3"]) == 0
+    assert "Nenhuma sugestão" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("opcao", ["--minimo-titulos", "--maximo"])
+def test_sugerir_numeros_precisam_ser_positivos(
+    ambiente_de_sugestoes: pytest.MonkeyPatch, opcao: str
+) -> None:
+    with pytest.raises(SystemExit) as saida:
+        main(["palavras", "sugerir", opcao, "0"])
+    assert saida.value.code == 2

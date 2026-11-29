@@ -1,6 +1,7 @@
 """Linha de comando da Sonda (fase 1)."""
 
 import argparse
+import re
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
@@ -23,7 +24,8 @@ from sonda.aplicacao.gerenciar_palavras import (
     remover_palavra,
 )
 from sonda.aplicacao.planejar_busca import PlanoBusca, planejar_busca
-from sonda.aplicacao.portas import RepositorioCandidatos
+from sonda.aplicacao.portas import RepositorioCandidatos, RepositorioPalavras
+from sonda.aplicacao.sugerir_palavras import cadastrar_sugestoes, sugerir_palavras
 from sonda.dominio.candidatos import Candidato, Decisao
 from sonda.dominio.erros import ErroSonda
 from sonda.dominio.janelas import Janela, janelas_recentes
@@ -200,12 +202,16 @@ def _buscas(quantidade: int) -> str:
     return f"{quantidade} busca" if quantidade == 1 else f"{quantidade} buscas"
 
 
-def _confirmou() -> bool:
+def _perguntar(pergunta: str) -> str:
+    """Lê uma resposta; sem terminal para responder (entrada fechada), conta como vazia."""
     try:
-        resposta = input("Continuar? [s/N] ")
+        return input(pergunta)
     except EOFError:
-        return False
-    return resposta.strip().casefold() in {"s", "sim"}
+        return ""
+
+
+def _confirmou() -> bool:
+    return _perguntar("Continuar? [s/N] ").strip().casefold() in {"s", "sim"}
 
 
 def _resumo_do_resultado(resultado: ResultadoDescoberta) -> str:
@@ -275,6 +281,8 @@ def _linha_candidato(candidato: Candidato) -> str:
 
 def _palavras(args: argparse.Namespace) -> int:
     repositorio = composicao.repositorio_palavras()
+    if args.acao == "sugerir":
+        return _sugerir_palavras(repositorio, args)
     if args.acao == "adicionar":
         palavra = adicionar_palavra(repositorio, args.termo, args.idioma)
         print(f"Adicionada: {_descrever_palavra(palavra)}")
@@ -288,6 +296,62 @@ def _palavras(args: argparse.Namespace) -> int:
         for palavra in palavras:
             print(_descrever_palavra(palavra))
     return 0
+
+
+def _sugerir_palavras(repositorio: RepositorioPalavras, args: argparse.Namespace) -> int:
+    canais = listar_canais(composicao.repositorio_lista())
+    if not canais:
+        print(
+            f"A lista de acompanhamento está vazia. Adicione canais com: {COMO_ADICIONAR}",
+            file=sys.stderr,
+        )
+        return 1
+    sugestoes = sugerir_palavras(
+        composicao.fonte_de_videos(),
+        canais,
+        repositorio,
+        composicao.configuracao().limiares,
+        composicao.agora(),
+        args.minimo_titulos,
+        args.maximo,
+    )
+    if not sugestoes:
+        print(
+            "Nenhuma sugestão: nenhuma palavra nova apareceu em "
+            f"{_titulos(args.minimo_titulos)} ou mais dos outliers longos da lista."
+        )
+        return 0
+    print(f"Sugestões (palavras que aparecem em {_titulos(args.minimo_titulos)} ou mais dos")
+    print("títulos dos outliers longos da lista; [pt?] = idioma incerto, confira):")
+    for numero, sugestao in enumerate(sugestoes, start=1):
+        idioma = f"[{sugestao.idioma}]" if sugestao.idioma else "[pt?]"
+        print(f"  {numero}. {sugestao.termo}  {idioma}  ({_titulos(sugestao.titulos)})")
+    numeros, ignorados = _ler_numeros(
+        _perguntar("Quais cadastrar? Números separados por espaço (Enter = nenhuma): ")
+    )
+    if not numeros and not ignorados:
+        print("Nada foi cadastrado.")
+        return 0
+    resultado = cadastrar_sugestoes(repositorio, sugestoes, numeros)
+    for palavra in resultado.cadastradas:
+        print(f"Cadastrada: {_descrever_palavra(palavra)}")
+    if resultado.ja_existiam:
+        print(f"Já estavam cadastradas: {', '.join(resultado.ja_existiam)}")
+    descartados = [str(numero) for numero in resultado.invalidos] + ignorados
+    if descartados:
+        print(f"Ignorados (não são números da lista): {', '.join(descartados)}")
+    return 0
+
+
+def _titulos(quantidade: int) -> str:
+    return "1 título" if quantidade == 1 else f"{quantidade} títulos"
+
+
+def _ler_numeros(resposta: str) -> tuple[list[int], list[str]]:
+    """Separa o que foi digitado em números e em pedaços que não são número."""
+    pedacos = [pedaco for pedaco in re.split(r"[,\s]+", resposta.strip()) if pedaco]
+    numeros = [int(pedaco) for pedaco in pedacos if pedaco.isdecimal()]
+    return numeros, [pedaco for pedaco in pedacos if not pedaco.isdecimal()]
 
 
 def _descrever_palavra(palavra: Palavra) -> str:
@@ -408,6 +472,26 @@ def _configurar_palavras(palavras: argparse.ArgumentParser) -> None:
         subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
         subparser.add_argument("termo", help="Palavra ou expressão, entre aspas se tiver espaço.")
         subparser.add_argument("--idioma", type=_idioma, required=True, help="pt ou en.")
+    sugerir = acoes.add_parser(
+        "sugerir",
+        help="Sugere palavras a partir dos títulos dos outliers e cadastra as que você escolher.",
+        description=(
+            "Lê os outliers longos da lista de acompanhamento, mostra as palavras que mais se "
+            "repetem nos títulos e pergunta quais cadastrar."
+        ),
+    )
+    sugerir.add_argument(
+        "--minimo-titulos",
+        type=_inteiro_positivo,
+        default=2,
+        help="Só sugere palavras que aparecem em pelo menos tantos títulos (padrão: 2).",
+    )
+    sugerir.add_argument(
+        "--maximo",
+        type=_inteiro_positivo,
+        default=10,
+        help="Quantas sugestões mostrar, no máximo (padrão: 10).",
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
