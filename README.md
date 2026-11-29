@@ -2,7 +2,7 @@
 
 Ferramenta do Gabinete do Indizível que sonda o canal e o nicho: mostra como cada vídeo do canal está indo e acha vídeos *outliers* (muito acima da média do próprio canal) em português e inglês, para ajudar a escolher o formato do próximo vídeo. Primeira versão do futuro app genérico para qualquer nicho (antes chamado Faro).
 
-Estado (29/11/2026): **`outliers` e `lista` funcionam com dados reais da Data API**; `palavras`, `candidatos` e `descobrir` estão prontos e testados com fontes falsas, o `descobrir` já fez uma busca real (29/11/2026), e falta confirmar o custo por chamada na aba Cotas do Console; `relatorio` (de outliers, em `.md` e `.csv`) e `palavras sugerir` (bola de neve) estão prontos e testados com fontes falsas; `canal` ainda não. 343 testes, desenvolvidos por TDD. Ver `docs/REQUISITOS.md`.
+Estado (29/11/2026): **`outliers` e `lista` funcionam com dados reais da Data API**; `palavras`, `candidatos` e `descobrir` estão prontos e testados com fontes falsas, o `descobrir` já fez uma busca real (29/11/2026), e o Console confirmou o custo de 1 unidade por busca; `relatorio` (de outliers, em `.md` e `.csv`) e `palavras sugerir` (bola de neve) estão prontos e testados com fontes falsas; `canal` ainda não. 343 testes, desenvolvidos por TDD. Ver `docs/REQUISITOS.md`.
 
 ## Módulos
 - **Meu canal:** YouTube Analytics API com login OAuth.
