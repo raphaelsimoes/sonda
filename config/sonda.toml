@@ -7,9 +7,10 @@ palavras_pt = []
 palavras_en = []
 
 [outliers]
-razao_minima = 3.0          # views ÷ mediana do canal [PADRÃO]
+razao_minima = 3.0          # views ÷ mediana dos vizinhos no tempo [PADRÃO]
 idade_minima_dias = 14      # [PADRÃO]
 videos_minimos_canal = 10   # [PADRÃO]
+vizinhos = 20               # compara com os 20 vídeos mais próximos no tempo [PADRÃO]
 
 [metas]
 views_medias = 1500         # pendências, item 14

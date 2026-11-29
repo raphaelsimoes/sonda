@@ -49,7 +49,7 @@ class _FonteFalsa:
 
 @pytest.fixture
 def ambiente_falso(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
-    config = Configuracao(Limiares(3.0, 14, 10), palavras_pt=[], palavras_en=[])
+    config = Configuracao(Limiares(3.0, 14, 10, 20), palavras_pt=[], palavras_en=[])
     monkeypatch.setattr(composicao, "configuracao", lambda: config)
     monkeypatch.setattr(composicao, "fonte_de_videos", lambda: _FonteFalsa())
     return monkeypatch

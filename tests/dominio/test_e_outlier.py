@@ -3,11 +3,11 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from sonda.dominio.modelos import Video
-from sonda.dominio.outliers import Limiares, e_outlier, razao_no_canal
+from sonda.dominio.outliers import Limiares, e_outlier, razao_no_canal, razao_se_outlier
 from sonda.dominio.tipo_video import TipoVideo
 
 AGORA = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
-LIMIARES = Limiares(razao_minima=3.0, idade_minima_dias=14, videos_minimos_canal=10)
+LIMIARES = Limiares(razao_minima=3.0, idade_minima_dias=14, videos_minimos_canal=10, vizinhos=20)
 
 
 def _video(
@@ -96,10 +96,38 @@ def test_razao_no_canal_exclui_o_proprio_video_e_outros_tipos() -> None:
     alvo = _video("alvo", 3000)
     longos = _canal_com(alvo, [1000] * 5 + [2000] * 4)
     shorts = _canal_com(alvo, [10] * 20, tipo=TipoVideo.SHORT)[1:]
-    assert razao_no_canal(alvo, longos + shorts) == pytest.approx(3.0)
+    assert razao_no_canal(alvo, longos + shorts, vizinhos=20) == pytest.approx(3.0)
 
 
 def test_razao_no_canal_sem_outros_do_mesmo_tipo_e_none() -> None:
     alvo = _video("alvo", 3000)
     shorts = _canal_com(alvo, [1000] * 9, tipo=TipoVideo.SHORT)
-    assert razao_no_canal(alvo, shorts) is None
+    assert razao_no_canal(alvo, shorts, vizinhos=20) is None
+
+
+def _epoca(prefixo: str, views: int, dias_atras: list[int]) -> list[Video]:
+    return [_video(f"{prefixo}{dias}", views, dias_atras=dias) for dias in dias_atras]
+
+
+def test_video_recente_e_comparado_com_os_vizinhos_recentes() -> None:
+    # Com o canal inteiro, a mediana seria 550 (razão 5,5); com os 10 vizinhos, é 1000.
+    alvo = _video("alvo", 3000, dias_atras=20)
+    antigos = _epoca("antigo", 100, list(range(1000, 1010)))
+    recentes = _epoca("recente", 1000, list(range(30, 40)))
+    assert razao_no_canal(alvo, [alvo, *antigos, *recentes], vizinhos=10) == pytest.approx(3.0)
+
+
+def test_video_antigo_e_comparado_com_a_sua_epoca() -> None:
+    alvo = _video("alvo", 300, dias_atras=1010)
+    antigos = _epoca("antigo", 100, list(range(1000, 1010)))
+    recentes = _epoca("recente", 1000, list(range(30, 40)))
+    assert razao_no_canal(alvo, [alvo, *antigos, *recentes], vizinhos=10) == pytest.approx(3.0)
+
+
+def test_videos_mais_novos_que_a_idade_minima_ficam_fora_da_base() -> None:
+    # Os 10 vídeos de poucos dias, com 10 views, derrubariam a mediana para 10 (razão 300).
+    alvo = _video("alvo", 3000, dias_atras=30)
+    maduros = _epoca("maduro", 1000, list(range(40, 49)))
+    novos_demais = _epoca("novo", 10, list(range(2, 12)))
+    canal = [alvo, *maduros, *novos_demais]
+    assert razao_se_outlier(alvo, canal, LIMIARES, AGORA) == pytest.approx(3.0)

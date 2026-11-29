@@ -16,6 +16,7 @@ palavras_en = ["cosmic horror"]
 razao_minima = 3
 idade_minima_dias = 14
 videos_minimos_canal = 10
+vizinhos = 20
 """
 
 
@@ -28,7 +29,7 @@ def _escrever(pasta: Path, conteudo: str) -> Path:
 def test_le_os_limiares(tmp_path: Path) -> None:
     config = carregar_configuracao(_escrever(tmp_path, TOML_VALIDO))
     assert config.limiares == Limiares(
-        razao_minima=3.0, idade_minima_dias=14, videos_minimos_canal=10
+        razao_minima=3.0, idade_minima_dias=14, videos_minimos_canal=10, vizinhos=20
     )
 
 

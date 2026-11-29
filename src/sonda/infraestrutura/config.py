@@ -27,6 +27,7 @@ def carregar_configuracao(caminho: Path) -> Configuracao:
             razao_minima=float(_valor(dados, "outliers", "razao_minima", (int, float))),
             idade_minima_dias=_valor(dados, "outliers", "idade_minima_dias", int),
             videos_minimos_canal=_valor(dados, "outliers", "videos_minimos_canal", int),
+            vizinhos=_valor(dados, "outliers", "vizinhos", int),
         ),
         palavras_pt=_valor(dados, "descoberta", "palavras_pt", list),
         palavras_en=_valor(dados, "descoberta", "palavras_en", list),

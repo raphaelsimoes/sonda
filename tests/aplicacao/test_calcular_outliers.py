@@ -7,7 +7,7 @@ from sonda.dominio.outliers import Limiares
 from sonda.dominio.tipo_video import TipoVideo
 
 AGORA = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
-LIMIARES = Limiares(razao_minima=3.0, idade_minima_dias=14, videos_minimos_canal=10)
+LIMIARES = Limiares(razao_minima=3.0, idade_minima_dias=14, videos_minimos_canal=10, vizinhos=20)
 
 
 class FonteFalsa:

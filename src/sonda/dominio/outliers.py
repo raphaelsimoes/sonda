@@ -13,6 +13,7 @@ class Limiares:
     razao_minima: float
     idade_minima_dias: int
     videos_minimos_canal: int
+    vizinhos: int
 
 
 def razao_outlier(views: int, views_dos_outros: Sequence[int]) -> float | None:
@@ -28,17 +29,21 @@ def razao_outlier(views: int, views_dos_outros: Sequence[int]) -> float | None:
     return views / mediana
 
 
-def razao_no_canal(video: Video, videos_do_canal: Sequence[Video]) -> float | None:
-    """Razão do vídeo contra os outros vídeos do mesmo tipo no canal.
+def razao_no_canal(
+    video: Video, videos_do_canal: Sequence[Video], vizinhos: int
+) -> float | None:
+    """Razão do vídeo contra os `vizinhos` vídeos do mesmo tipo publicados mais perto no tempo.
 
-    `videos_do_canal` pode incluir o próprio vídeo; ele é excluído da mediana.
+    Comparar com a própria época evita que vídeos antigos (com mais tempo para juntar views)
+    ou de uma fase forte do canal pareçam outliers. O próprio vídeo fica fora da mediana.
     """
-    views_dos_outros = [
-        outro.views
+    outros = [
+        outro
         for outro in videos_do_canal
         if outro.tipo == video.tipo and outro.id != video.id
     ]
-    return razao_outlier(video.views, views_dos_outros)
+    mais_proximos = sorted(outros, key=lambda outro: abs(outro.publicado_em - video.publicado_em))
+    return razao_outlier(video.views, [outro.views for outro in mais_proximos[:vizinhos]])
 
 
 def razao_se_outlier(
@@ -49,14 +54,21 @@ def razao_se_outlier(
 ) -> float | None:
     """Razão do vídeo se ele for outlier pelos limiares; senão, None.
 
-    O mínimo de vídeos conta só os do mesmo tipo, incluindo o próprio vídeo.
+    Vídeos mais novos que a idade mínima não entram nem como alvo nem como base,
+    porque ainda não tiveram tempo de juntar views.
+    O mínimo de vídeos conta só os maduros do mesmo tipo, incluindo o próprio vídeo.
     """
-    total_do_tipo = sum(1 for outro in videos_do_canal if outro.tipo == video.tipo)
-    if total_do_tipo < limiares.videos_minimos_canal:
+    idade_minima = timedelta(days=limiares.idade_minima_dias)
+    if agora - video.publicado_em < idade_minima:
         return None
-    if agora - video.publicado_em < timedelta(days=limiares.idade_minima_dias):
+    maduros_do_tipo = [
+        outro
+        for outro in videos_do_canal
+        if outro.tipo == video.tipo and agora - outro.publicado_em >= idade_minima
+    ]
+    if len(maduros_do_tipo) < limiares.videos_minimos_canal:
         return None
-    razao = razao_no_canal(video, videos_do_canal)
+    razao = razao_no_canal(video, maduros_do_tipo, limiares.vizinhos)
     if razao is None or razao < limiares.razao_minima:
         return None
     return razao
