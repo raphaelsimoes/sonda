@@ -2,7 +2,7 @@
 
 Criado em 27/11/2026. Origem: pendências, item 15; decisões, seção 16. Nome do produto: **Sonda** (escolhido por mim em 27/11/2026; substitui Faro e Garimpo, que estavam reservados ao app genérico: é o mesmo produto em fases diferentes).
 
-Atualizado em 28/11/2026 (stack, interface, arquitetura, regra dos vizinhos no tempo e lista de acompanhamento).
+Atualizado em 29/11/2026 (regra "nada de arquivo manual": estado e configuração pelo app, seção 7; ideias de descoberta reordenadas, seção 11; nova seção 12, primeira configuração guiada). Antes: 28/11/2026 (stack, interface, arquitetura, vizinhos no tempo, lista de acompanhamento).
 
 Legenda: **[DECIDIDO]** definido por mim em chat | **[PADRÃO]** sugestão do Claude, ajustável | **[CONFERIR]** depende de checagem na documentação oficial.
 
@@ -30,7 +30,8 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 - Fluxo em duas etapas: [DECIDIDO]
   1. **Descoberta por palavras-chave** (o canal ainda não tem lista): busca por termos configuráveis gera uma lista de **canais candidatos**.
   2. **Lista de acompanhamento (watchlist):** eu aprovo, canal a canal, quais candidatos entram (ou não). Só os da lista são lidos a fundo.
-  - Implementada em 28/11/2026: `lista`, `lista adicionar UC...` (valida o canal na Data API, 1 unidade) e `lista remover UC...`; canal repetido não gasta cota. Enquanto o `descobrir` não existe, os canais entram à mão. [PADRÃO]
+  - Implementada em 28/11/2026: `lista`, `lista adicionar UC...` (valida o canal na Data API, 1 unidade) e `lista remover UC...`; canal repetido não gasta cota. Enquanto o `descobrir` não existe, os canais entram à mão. Hoje fica em JSON; migra para o SQLite (seção 7). [PADRÃO]
+  - O `descobrir` nunca lê o histórico inteiro de um canal: só triagem (seção 11). A leitura completa, pela playlist de uploads (~9 unidades para 200 vídeos), é só para quem entrou na lista. A busca (`search.list`) é a única chamada cara e só existe na descoberta. [PADRÃO]
 - Idiomas: português e inglês, com palavras-chave por idioma e relatórios que permitem separar ou juntar os dois. [DECIDIDO]
 - Dados por vídeo: título, data, duração, views, likes, comentários, canal, inscritos do canal, tipo (longo ou Short). [PADRÃO]
 - Tipo (longo ou Short) nos canais do nicho: a Data API não informa o tipo nem a proporção da tela, então o domínio marca "provável Short" pela duração e data: até 14/10/2024, <= 60 s; a partir de 15/10/2024, <= 180 s (regra oficial: Shorts de até 3 min, verticais ou quadrados, desde 15/10/2024). Risco aceito: vídeo horizontal curto marcado como Short. [PADRÃO, aprovado em 28/11/2026]
@@ -49,7 +50,8 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 - Histórico: guardar cada coleta para ver a evolução dos vídeos do canal ao longo dos dias. [PADRÃO]
 
 ## 6. Interface
-- Fase 1: linha de comando (PowerShell) com subcomandos, por exemplo `canal`, `descobrir`, `lista`, `outliers`, `relatorio`. [PADRÃO]
+- Fase 1: linha de comando (PowerShell) com subcomandos, por exemplo `configurar`, `canal`, `descobrir`, `lista`, `palavras`, `outliers`, `relatorio`. [PADRÃO]
+- Princípio: tudo o que o usuário faz na CLI tem de caber depois em um botão. Nenhuma tarefa exige editar arquivo à mão. [DECIDIDO em 29/11/2026]
 - Rodar sempre com `poetry run python -m sonda <comando>`: o atalho `poetry run sonda` quebra com o "í" de "Indizível" no caminho quando o terminal não está em UTF-8 (página 65001).
 - Estado em 28/11/2026: `outliers` (com `--canal` ou pela lista) e `lista` funcionam com dados reais; `canal`, `descobrir` e `relatorio` ainda não.
 - Fase 2: front end com botões, uso sem terminal, só no PC. Acesso pelo celular descartado: para o canal no celular, usar o app YouTube Studio. [DECIDIDO em 28/11/2026]
@@ -57,9 +59,10 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 - A lógica fica em `src/sonda/`; a CLI e o front end só chamam essas funções. [PADRÃO]
 
 ## 7. Armazenamento
-- Banco local SQLite (um arquivo) + configuração em arquivo à parte (palavras-chave, limiares). [PADRÃO]
-- Lista de acompanhamento em `config/lista_acompanhamento.json` (versionada, legível, gravada pela própria ferramenta só com a biblioteca padrão). [PADRÃO, 28/11/2026]
-- Segredos em arquivo fora do controle de versão (`.gitignore`). [PADRÃO]
+- **Nada de arquivo editado à mão.** O público final inclui criadores que não programam. Tudo o que o usuário decide fica no SQLite (um arquivo) e é gerido por comandos agora e por botões na fase 2: lista de acompanhamento, candidatos e decisões (aprovado, rejeitado, adiado), palavras-chave por idioma e limiares. [DECIDIDO em 29/11/2026]
+- Valores padrão de fábrica (limiares iniciais, palavras-chave de exemplo) ficam em arquivo no código; o usuário os altera pelo app, nunca no arquivo. [PADRÃO]
+- A lista de acompanhamento, hoje em `config/lista_acompanhamento.json`, migra para o SQLite. Os casos de uso dependem de uma porta (`Protocol`), então só a infraestrutura muda. O JSON pode sobrar como exportação opcional para backup. [PADRÃO, 29/11/2026]
+- Segredos: arquivo em `config/segredos/`, fora do Git (`.gitignore`), **criado e gravado pelo próprio app** na primeira configuração (seção 12); o usuário nunca o abre. Para o meu uso e a validação, o arquivo basta. Ao abrir para outros criadores, avaliar solução mais robusta (por exemplo o Gerenciador de Credenciais do Windows via `keyring`, a conferir no Python 3.14). [DECIDIDO em 29/11/2026]
 
 ## 8. Fora do escopo (por ora)
 - Raspagem (scraping) de páginas do YouTube.
@@ -89,9 +92,36 @@ src/sonda/
 tests/            espelha src/; domínio e aplicação testados sem rede
 ```
 
-## 11. Em aberto
+## 11. Descoberta de candidatos: ideias por ordem de implementação (revista em 29/11/2026)
+Contexto: o teste inicial (busca manual por "Lovecraft" no YouTube, 2 canais escolhidos à mão) serve como semente, mas tem dois limites: a busca ordena por relevância (favorece canais grandes) e 2 canais não formam amostra. As ideias abaixo automatizam o `descobrir` e tornam a escolha menos enviesada. Ordem revista em 29/11/2026 (a antiga ideia 4 virou regra na seção 4; as antigas 3 e 6 subiram). Precede tudo: migrar a lista de acompanhamento para o SQLite (seção 7). [PADRÃO; aprovar ao recomeçar]
+
+1. **Pré-filtro views ÷ inscritos (ranking dos candidatos).** Para cada vídeo achado na busca, calcular views ÷ inscritos do canal (`videos.list` e `channels.list`, 1 unidade por até 50 itens) e ordenar os candidatos por essa razão. É só triagem: o outlier de verdade continua sendo o cálculo por vizinhos no tempo (seção 4). Cuidados: aplicar a idade mínima de 14 dias (vídeo antigo acumula views); marcar provável Short pela duração e ranquear à parte; ignorar ou marcar à parte canais com inscritos ocultos ou zero; a API arredonda os inscritos, aceitável para triagem. Domínio puro, testável sem rede.
+2. **Memória de candidatos e decisões (no SQLite).** Guardar, por candidato, os termos e a janela de data que o trouxeram, o vídeo que disparou o filtro e a decisão (aprovado, rejeitado, adiado). Canais da lista ou rejeitados não reaparecem, e canais repetidos não gastam cota. Rejeitar e adiar são ações do app, não de arquivo.
+3. **Palavras-chave geridas pelo app.** Comando `palavras adicionar/remover/listar` (idioma pt ou en), depois um campo na tela. Termos novos podem vir da aba Pesquisa do YouTube Studio ("Pesquisa do público"): o usuário copia e cola no app. Resolve também a "lista inicial de palavras-chave" (seção 13) e é pré-requisito da ideia 4.
+4. **Varrer vários termos e contar aparições por canal.** Rodar todas as palavras-chave (PT e EN), juntar os canais distintos e registrar em quantos **termos distintos** cada um apareceu (a janela de data não conta como aparição extra). Canal que aparece em muitos termos é do nicho de verdade; o que aparece em um só é ruído. Segundo critério de ordenação, depois da razão da ideia 1.
+5. **Fatiar a busca por janelas de data** (`publishedAfter` e `publishedBefore`, por exemplo por trimestre) em vez de uma busca única, porque cada janela mostra canais diferentes e canais pequenos aparecem. Não usar `order=viewCount` (traz os gigantes); preferir relevância dentro de cada janela. Mostrar antes de rodar quantas buscas a combinação termos × janelas vai gastar e parar antes de estourar o limite diário (seção 4). [CONFERIR o limite no Google Cloud Console]
+6. **Bola de neve a partir dos outliers.** Depois de achar outliers na lista, sugerir como termos novos as palavras mais repetidas nos títulos deles (por exemplo, "ranking", "explicado", "verdadeira história"), com um botão ou comando para aceitá-las (ideia 3). Depende de `outliers` e da classificação de formato (seção 4), então vem por último.
+
+Lacunas a tratar (apontadas em 29/11/2026, sem ordem ainda):
+- **Ruído do nicho.** A busca por "Lovecraft" traz jogos, RPG, música e reação. Considerar `relevanceLanguage` na busca e uma lista de termos excludentes, também gerida pelo app.
+- **Critério de parada.** Definir quantos candidatos bastam ou quando uma rodada de descoberta termina.
+- **Idioma.** A Data API não dá o idioma com confiança; usar `relevanceLanguage` por busca e registrar o idioma pelo termo que trouxe o candidato.
+
+## 12. Instalação e primeira configuração [DECIDIDO em 29/11/2026]
+Princípio: um criador que não programa precisa chegar ao primeiro relatório sem abrir arquivo, sem renomear nem mover nada. Comando `configurar` na fase 1; primeira tela do app na fase 2.
+1. **Chave da Data API.** O app mostra o passo a passo para criá-la no Google Cloud Console; o usuário só cola a chave. O app a valida com uma chamada de 1 unidade e a grava sozinho em `config/segredos/`. Chave inválida: mensagem que diz o que fazer.
+2. **Login do canal (OAuth).** O usuário baixa o arquivo do client no Google Cloud e o app o recebe (seletor de arquivo na GUI; caminho no comando), copia para o lugar certo e abre o navegador para o login.
+3. **Token expirado.** A mensagem de erro leva direto ao "refazer login", sem instrução técnica.
+4. **Estado.** `configurar` sem argumentos mostra o que está pronto e o que falta, sem imprimir segredo algum.
+5. **Guia do Cloud Console.** Criar a chave e o client é a parte mais difícil para quem não programa e o maior risco de abandono; vira texto curto dentro do app, com prints depois.
+6. Armazenamento dos segredos: arquivo, gravado pelo app (seção 7). Solução mais robusta fica para quando o app abrir para outros criadores.
+
+## 13. Em aberto
 - (Nome do produto: resolvido, Sonda.)
-- Lista inicial de palavras-chave em português e em inglês.
+- Lista inicial de palavras-chave em português e em inglês (entra pela ideia 3 da seção 11).
+- Guardar os segredos de forma mais robusta antes de abrir para outros criadores (seção 12).
+- Texto do guia do Cloud Console (chave e client OAuth) para a primeira configuração.
+- Lacunas da seção 11: ruído do nicho, critério de parada e idioma.
 - Nomes e disponibilidade exatos das métricas de retenção e CTR na Analytics API.
 - Tecnologia do front end (fase 2): app de janela em Python, NiceGUI sugerido, a confirmar.
 - Se o repositório tem remoto (GitHub) ou fica só local.
