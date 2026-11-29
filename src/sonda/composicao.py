@@ -1,13 +1,16 @@
 """Ponto único de montagem: liga as portas às implementações concretas."""
 
+from datetime import UTC, datetime
 from pathlib import Path
 
+from sonda.aplicacao.controlar_cota_busca import FonteBuscaContada
 from sonda.aplicacao.portas import (
+    FonteBusca,
     FonteCanais,
     FonteVideos,
+    RegistroConsumo,
     RepositorioCandidatos,
     RepositorioLista,
-    RegistroConsumo,
     RepositorioPalavras,
 )
 from sonda.infraestrutura.candidatos_sqlite import RepositorioCandidatosSqlite
@@ -16,6 +19,7 @@ from sonda.infraestrutura.consumo_sqlite import RegistroConsumoSqlite
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
 from sonda.infraestrutura.segredos import ler_chave
+from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
 from sonda.infraestrutura.youtube.transporte import TransporteGoogle
 
@@ -43,6 +47,14 @@ def repositorio_palavras() -> RepositorioPalavras:
 
 def registro_consumo() -> RegistroConsumo:
     return RegistroConsumoSqlite(CAMINHO_BANCO)
+
+
+def fonte_de_busca() -> FonteBusca:
+    """Busca na search.list, contando cada chamada no consumo do dia (inclusive as que falham)."""
+    transporte = TransporteGoogle.com_chave(ler_chave(CAMINHO_CHAVE))
+    return FonteBuscaContada(
+        FonteBuscaDataApi(transporte), registro_consumo(), lambda: datetime.now(UTC)
+    )
 
 
 def fonte_de_videos() -> FonteVideos:
