@@ -13,3 +13,9 @@ class Video:
     views: int
     publicado_em: datetime
     tipo: TipoVideo
+
+
+@dataclass(frozen=True)
+class Outlier:
+    video: Video
+    razao: float

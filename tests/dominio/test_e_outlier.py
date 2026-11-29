@@ -1,7 +1,9 @@
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from sonda.dominio.modelos import Video
-from sonda.dominio.outliers import Limiares, e_outlier
+from sonda.dominio.outliers import Limiares, e_outlier, razao_no_canal
 from sonda.dominio.tipo_video import TipoVideo
 
 AGORA = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
@@ -88,3 +90,16 @@ def test_minimo_de_videos_vale_por_tipo() -> None:
     longos = _canal_com(alvo, [1000] * 5)
     shorts = _canal_com(alvo, [1000] * 10, tipo=TipoVideo.SHORT)[1:]
     assert not e_outlier(alvo, longos + shorts, LIMIARES, AGORA)
+
+
+def test_razao_no_canal_exclui_o_proprio_video_e_outros_tipos() -> None:
+    alvo = _video("alvo", 3000)
+    longos = _canal_com(alvo, [1000] * 5 + [2000] * 4)
+    shorts = _canal_com(alvo, [10] * 20, tipo=TipoVideo.SHORT)[1:]
+    assert razao_no_canal(alvo, longos + shorts) == pytest.approx(3.0)
+
+
+def test_razao_no_canal_sem_outros_do_mesmo_tipo_e_none() -> None:
+    alvo = _video("alvo", 3000)
+    shorts = _canal_com(alvo, [1000] * 9, tipo=TipoVideo.SHORT)
+    assert razao_no_canal(alvo, shorts) is None

@@ -28,22 +28,45 @@ def razao_outlier(views: int, views_dos_outros: Sequence[int]) -> float | None:
     return views / mediana
 
 
+def razao_no_canal(video: Video, videos_do_canal: Sequence[Video]) -> float | None:
+    """Razão do vídeo contra os outros vídeos do mesmo tipo no canal.
+
+    `videos_do_canal` pode incluir o próprio vídeo; ele é excluído da mediana.
+    """
+    views_dos_outros = [
+        outro.views
+        for outro in videos_do_canal
+        if outro.tipo == video.tipo and outro.id != video.id
+    ]
+    return razao_outlier(video.views, views_dos_outros)
+
+
+def razao_se_outlier(
+    video: Video,
+    videos_do_canal: Sequence[Video],
+    limiares: Limiares,
+    agora: datetime,
+) -> float | None:
+    """Razão do vídeo se ele for outlier pelos limiares; senão, None.
+
+    O mínimo de vídeos conta só os do mesmo tipo, incluindo o próprio vídeo.
+    """
+    total_do_tipo = sum(1 for outro in videos_do_canal if outro.tipo == video.tipo)
+    if total_do_tipo < limiares.videos_minimos_canal:
+        return None
+    if agora - video.publicado_em < timedelta(days=limiares.idade_minima_dias):
+        return None
+    razao = razao_no_canal(video, videos_do_canal)
+    if razao is None or razao < limiares.razao_minima:
+        return None
+    return razao
+
+
 def e_outlier(
     video: Video,
     videos_do_canal: Sequence[Video],
     limiares: Limiares,
     agora: datetime,
 ) -> bool:
-    """Diz se o vídeo supera o próprio canal, respeitando os limiares.
-
-    `videos_do_canal` inclui o próprio vídeo; ele é excluído da mediana.
-    Só entram na comparação os vídeos do mesmo tipo (Short com Short, longo com longo).
-    """
-    mesmo_tipo = [outro for outro in videos_do_canal if outro.tipo == video.tipo]
-    if len(mesmo_tipo) < limiares.videos_minimos_canal:
-        return False
-    if agora - video.publicado_em < timedelta(days=limiares.idade_minima_dias):
-        return False
-    views_dos_outros = [outro.views for outro in mesmo_tipo if outro.id != video.id]
-    razao = razao_outlier(video.views, views_dos_outros)
-    return razao is not None and razao >= limiares.razao_minima
+    """Diz se o vídeo supera o próprio canal, respeitando os limiares."""
+    return razao_se_outlier(video, videos_do_canal, limiares, agora) is not None
