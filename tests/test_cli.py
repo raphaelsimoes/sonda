@@ -42,7 +42,15 @@ class _FonteFalsa:
         publicado_em = datetime.now(UTC) - timedelta(days=30)
         todas_as_views = [self._views_do_destaque] + [1000] * 9
         return [
-            Video(f"{canal_id}{i}", canal_id, views, publicado_em, TipoVideo.LONGO)
+            Video(
+                id=f"{canal_id}{i}",
+                canal_id=canal_id,
+                views=views,
+                publicado_em=publicado_em,
+                tipo=TipoVideo.LONGO,
+                titulo=f"O Rei de Amarelo, parte {i}",
+                canal_nome="Arquivo Proibido",
+            )
             for i, views in enumerate(todas_as_views)
         ]
 
@@ -62,6 +70,8 @@ def test_outliers_mostra_razao_e_link(
     saida = capsys.readouterr().out
     assert "5.0x" in saida
     assert "https://youtu.be/UCa0" in saida
+    assert "O Rei de Amarelo, parte 0" in saida
+    assert "Arquivo Proibido" in saida
 
 
 def test_outliers_sem_outlier_avisa(

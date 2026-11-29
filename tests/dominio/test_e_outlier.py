@@ -19,6 +19,8 @@ def _video(
         views=views,
         publicado_em=AGORA - timedelta(days=dias_atras),
         tipo=tipo,
+        titulo=f"Vídeo {id}",
+        canal_nome="Canal",
     )
 
 

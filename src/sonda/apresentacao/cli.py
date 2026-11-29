@@ -48,7 +48,8 @@ def _linha(outlier: Outlier) -> str:
     data = video.publicado_em.strftime("%d/%m/%Y")
     return (
         f"{outlier.razao:6.1f}x  {video.tipo:<6} {views:>12} views  {data}  "
-        f"https://youtu.be/{video.id}"
+        f"[{video.canal_nome}] {video.titulo}\n"
+        f"{'':9}https://youtu.be/{video.id}"
     )
 
 

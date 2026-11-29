@@ -25,6 +25,7 @@ def _item_da_api(
         "snippet": {
             "publishedAt": "2026-10-01T15:30:00Z",
             "channelId": "UCcanal",
+            "channelTitle": "Arquivo Proibido",
             "title": "O Necronomicon existe?",
             "liveBroadcastContent": ao_vivo,
         },
@@ -60,6 +61,8 @@ def test_converte_item_da_api_em_video() -> None:
         views=15230,
         publicado_em=datetime(2026, 10, 1, 15, 30, tzinfo=UTC),
         tipo=TipoVideo.LONGO,
+        titulo="O Necronomicon existe?",
+        canal_nome="Arquivo Proibido",
     )
 
 

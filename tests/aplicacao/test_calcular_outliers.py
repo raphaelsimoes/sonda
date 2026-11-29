@@ -32,6 +32,8 @@ def _canal(canal_id: str, views_do_destaque: int) -> list[Video]:
             views=views,
             publicado_em=AGORA - timedelta(days=30),
             tipo=TipoVideo.LONGO,
+            titulo=f"Vídeo {i}",
+            canal_nome=f"Canal {canal_id}",
         )
         for i, views in enumerate(todas_as_views)
     ]

@@ -13,6 +13,8 @@ class Video:
     views: int
     publicado_em: datetime
     tipo: TipoVideo
+    titulo: str
+    canal_nome: str
 
 
 @dataclass(frozen=True)
