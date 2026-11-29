@@ -1,0 +1,17 @@
+# Segredos: nunca versionar
+config/segredos/
+client_secret*.json
+token*.json
+.env
+# Dados locais da coleta
+dados/
+*.db
+*.sqlite
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Relatórios gerados
+relatorios/

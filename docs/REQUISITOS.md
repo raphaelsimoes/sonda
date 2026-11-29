@@ -1,0 +1,88 @@
+# Sonda: requisitos (rascunho v0.1)
+
+Criado em 27/11/2026. Origem: pendências, item 15; decisões, seção 16. Nome do produto: **Sonda** (escolhido por mim em 27/11/2026; substitui Faro e Garimpo, que estavam reservados ao app genérico: é o mesmo produto em fases diferentes).
+
+Atualizado em 28/11/2026 (stack, interface e arquitetura).
+
+Legenda: **[DECIDIDO]** definido por mim em chat | **[PADRÃO]** sugestão do Claude, ajustável | **[CONFERIR]** depende de checagem na documentação oficial.
+
+## 1. Objetivo
+Ajudar a escolher o formato e o tema do próximo vídeo com dados: (a) ver como cada vídeo do meu canal está indo; (b) achar vídeos *outliers* do nicho (muito acima da média do próprio canal), em português e inglês.
+Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendências, item 15).
+
+## 2. Restrições
+- Orçamento zero: só ferramentas e APIs gratuitas. Python no Windows (PowerShell), PC de 8 GB. [DECIDIDO]
+- Python 3.14 (migrado do 3.12 em 28/11/2026). Gerenciador de pacotes: Poetry. [DECIDIDO em 28/11/2026]
+- Sem Electron: pesado para 8 GB e exigiria uma segunda linguagem; a interface fica em Python. [DECIDIDO em 28/11/2026]
+- Credenciais (chave da Data API, client OAuth) geradas por mim, fora do repositório, nunca versionadas. [PADRÃO]
+- Dados do meu canal ficam só no PC. [PADRÃO]
+- Uso dentro dos termos da API do YouTube; regras e cotas mudam, conferir na fonte oficial. [CONFERIR]
+
+## 3. Módulo A: Meu canal
+- Fonte: YouTube Analytics API com login OAuth (conta do canal). [DECIDIDO]
+- Por vídeo: views, tempo de exibição, retenção média e curva de retenção (primeiros 60 s e até 1:30), impressões e CTR da miniatura, inscritos ganhos, fontes de tráfego. [CONFERIR nomes e disponibilidade das métricas na Analytics API; Shorts à parte]
+- Janelas de comparação: 24 h, 7 dias, 28 dias e vida toda. [PADRÃO]
+- Comparar com as metas do item 14 (views médias > ~1.500, retenção média > 40%) e com a média do próprio canal. [PADRÃO]
+- Distinguir vídeo longo de Short. [PADRÃO]
+- Login: o app OAuth em modo Testing derruba o refresh token a cada 7 dias (fonte de fórum). A ferramenta deve detectar token expirado e explicar como refazer o login, sem travar. [CONFERIR]
+
+## 4. Módulo B: Outliers do nicho
+- Fluxo em duas etapas: [DECIDIDO]
+  1. **Descoberta por palavras-chave** (o canal ainda não tem lista): busca por termos configuráveis gera uma lista de **canais candidatos**.
+  2. **Lista de acompanhamento (watchlist):** eu aprovo, canal a canal, quais candidatos entram (ou não). Só os da lista são lidos a fundo.
+- Idiomas: português e inglês, com palavras-chave por idioma e relatórios que permitem separar ou juntar os dois. [DECIDIDO]
+- Dados por vídeo: título, data, duração, views, likes, comentários, canal, inscritos do canal, tipo (longo ou Short). [PADRÃO]
+- Outlier = views ÷ mediana de views do canal (excluindo o próprio vídeo), com idade mínima do vídeo e tamanho mínimo do canal; limiares ajustáveis. Valores iniciais sugeridos: razão >= 3, vídeo com >= 14 dias, canal com >= 10 vídeos. [PADRÃO]
+- Classificação do formato (ranking, mistério, lore, adaptação etc.): primeiro manual ou por regras simples a partir do título; análise assistida pelo Claude a partir do relatório. [PADRÃO]
+- Cota: a busca por palavras-chave é cara em cota; mostrar a estimativa de gasto antes de rodar, registrar o consumo do dia e parar antes de estourar. Preferir listar uploads do canal (barato) à busca. [CONFERIR valores atuais da cota]
+- Cache local para não repetir chamadas já feitas. [PADRÃO]
+
+## 5. Saídas
+- Relatório .md (legível) e .csv (dados), com data no nome, para eu enviar ao Claude e decidirmos juntos. [DECIDIDO]
+- Relatório do canal e relatório de outliers separados; o de outliers traz link, título, razão do outlier, canal, idioma e formato. [PADRÃO]
+- Histórico: guardar cada coleta para ver a evolução dos vídeos do canal ao longo dos dias. [PADRÃO]
+
+## 6. Interface
+- Fase 1: linha de comando (PowerShell) com subcomandos, por exemplo `canal`, `descobrir`, `lista`, `outliers`, `relatorio`. [PADRÃO]
+- Fase 2: front end com botões, uso sem terminal, só no PC. Acesso pelo celular descartado: para o canal no celular, usar o app YouTube Studio. [DECIDIDO em 28/11/2026]
+- Tecnologia da fase 2: app de janela em Python; NiceGUI em modo nativo (WebView2) sugerido, alternativas Flet ou PySide6. [PADRÃO]
+- A lógica fica em `src/sonda/`; a CLI e o front end só chamam essas funções. [PADRÃO]
+
+## 7. Armazenamento
+- Banco local SQLite (um arquivo) + configuração em arquivo à parte (palavras-chave, limiares, lista de acompanhamento). [PADRÃO]
+- Segredos em arquivo fora do controle de versão (`.gitignore`). [PADRÃO]
+
+## 8. Fora do escopo (por ora)
+- Raspagem (scraping) de páginas do YouTube.
+- Análise de comentários, transcrição de concorrentes e qualquer coisa que exija plano pago.
+- Abrir para outros criadores: só se o produto for validado (decisões, seção 16).
+
+## 9. Critério de validação (do produto)
+A ferramenta ajudou a escolher os formatos dos primeiros vídeos e eles foram melhores do que seriam sem ela (por exemplo, acima da média do canal).
+
+## 10. Arquitetura [DECIDIDO em 28/11/2026]
+- Camadas, cada uma só fala com a de baixo: **apresentação** (`cli`; `gui` na fase 2) -> **aplicação** (casos de uso; sem HTTP nem SQL) -> **infraestrutura** (APIs do YouTube, OAuth, cota, SQLite, config TOML, escrita de .md/.csv).
+- Exceção única: o **domínio** (modelos como Video, Canal, Metricas e regras puras: razão de outlier, Short ou longo, formato pelo título) é transversal. Todas as camadas podem importá-lo; ele não importa nenhuma.
+- Clean Code em todo o projeto. SOLID só onde compensa: DIP nas bordas da infraestrutura (casos de uso dependem de `typing.Protocol` em `aplicacao/portas.py`, e os testes usam versões falsas, sem rede nem cota); SRP com um caso de uso por arquivo e a cota separada do cliente da API. No resto, funções e dataclasses simples.
+- Montagem das dependências num único ponto: `composicao.py`, reaproveitado pela GUI na fase 2.
+- Nomes do código em português.
+- Desenvolvimento por TDD: escrever o teste primeiro, vê-lo falhar (código inexistente), escrever o código mínimo para passar e depois refatorar (vermelho, verde, refatorar). [DECIDIDO em 28/11/2026]
+- Estrutura:
+```text
+src/sonda/
+  apresentacao/   cli.py (gui/ na fase 2)
+  aplicacao/      coletar_canal, descobrir_candidatos, gerenciar_lista,
+                  calcular_outliers, gerar_relatorio, portas (Protocols)
+  dominio/        modelos, outliers, formato
+  infraestrutura/ youtube/ (data_api, analytics_api, autenticacao, cota),
+                  banco/ (sqlite, repositorios), config, relatorios/ (markdown, csv)
+  composicao.py
+tests/            espelha src/; domínio e aplicação testados sem rede
+```
+
+## 11. Em aberto
+- (Nome do produto: resolvido, Sonda.)
+- Lista inicial de palavras-chave em português e em inglês.
+- Nomes e disponibilidade exatos das métricas de retenção e CTR na Analytics API.
+- Tecnologia do front end (fase 2): app de janela em Python, NiceGUI sugerido, a confirmar.
+- Se o repositório tem remoto (GitHub) ou fica só local.

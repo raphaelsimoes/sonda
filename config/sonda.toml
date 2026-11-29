@@ -1,0 +1,21 @@
+# Configuração da Sonda. Sem segredos aqui: eles ficam em config/segredos/.
+# Valores marcados [PADRÃO] são sugestões ajustáveis (docs/REQUISITOS.md).
+
+[descoberta]
+# Lista inicial ainda em aberto (REQUISITOS, seção 11).
+palavras_pt = []
+palavras_en = []
+
+[outliers]
+razao_minima = 3.0          # views ÷ mediana do canal [PADRÃO]
+idade_minima_dias = 14      # [PADRÃO]
+videos_minimos_canal = 10   # [PADRÃO]
+
+[metas]
+views_medias = 1500         # pendências, item 14
+retencao_media = 0.40       # pendências, item 14
+
+[cota]
+# CONFERIR no Google Cloud Console a cota diária do projeto antes de usar.
+limite_diario = 10000
+margem_seguranca = 0.10     # para antes de chegar a 90% do limite
