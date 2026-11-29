@@ -48,5 +48,12 @@ Pré-requisitos: Python 3.14 e Poetry instalados e no PATH (`python --version` e
    poetry run pytest
    ```
    ```powershell
-   poetry run sonda --help
+   poetry run python -m sonda --help
    ```
+
+## Como rodar
+Sempre com `poetry run python -m sonda <comando>`. O atalho `poetry run sonda` quebra com "O sistema não pode encontrar o caminho especificado" quando o terminal não está na página de código UTF-8 (65001), por causa do "í" de "Indizível" no caminho do projeto.
+
+```powershell
+poetry run python -m sonda outliers --canal UCxxxxxxxxxxxxxxxxxxxxxx
+```
