@@ -1,7 +1,7 @@
 """Fonte de vídeos pela YouTube Data API v3 (chave de API, sem login)."""
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
@@ -49,6 +49,11 @@ def converter_video(item: dict[str, Any]) -> Video | None:
     )
 
 
+def _em_lotes(ids: Sequence[str]) -> Iterator[Sequence[str]]:
+    for inicio in range(0, len(ids), ITENS_POR_CHAMADA):
+        yield ids[inicio : inicio + ITENS_POR_CHAMADA]
+
+
 class CanalNaoEncontrado(ErroSonda):
     """O canal pedido não existe ou não é público."""
 
@@ -66,11 +71,24 @@ class FonteDataApi:
         self._transporte = transporte
 
     def videos_do_canal(self, canal_id: str) -> list[Video]:
-        ids = list(self._ids_dos_uploads(self._playlist_de_uploads(canal_id)))
+        return self.videos_por_ids(list(self._ids_dos_uploads(self._playlist_de_uploads(canal_id))))
+
+    def videos_por_ids(self, ids: Sequence[str]) -> list[Video]:
         videos: list[Video] = []
-        for inicio in range(0, len(ids), ITENS_POR_CHAMADA):
-            videos.extend(self._detalhes(ids[inicio : inicio + ITENS_POR_CHAMADA]))
+        for lote in _em_lotes(ids):
+            videos.extend(self._detalhes(lote))
         return videos
+
+    def inscritos_dos_canais(self, canal_ids: Sequence[str]) -> dict[str, int | None]:
+        """Inscritos por canal; None quando a contagem é oculta ou a API não devolve o canal."""
+        inscritos: dict[str, int | None] = {canal_id: None for canal_id in canal_ids}
+        for lote in _em_lotes(canal_ids):
+            resposta = self._transporte.listar("channels", part="statistics", id=",".join(lote))
+            for item in resposta.get("items", []):
+                estatisticas = item["statistics"]
+                if not estatisticas.get("hiddenSubscriberCount"):
+                    inscritos[item["id"]] = int(estatisticas["subscriberCount"])
+        return inscritos
 
     def canal(self, canal_id: str) -> Canal:
         item = self._buscar_canal(canal_id, part="snippet")
@@ -100,7 +118,7 @@ class FonteDataApi:
                 return
             parametros["pageToken"] = resposta["nextPageToken"]
 
-    def _detalhes(self, ids: list[str]) -> Iterator[Video]:
+    def _detalhes(self, ids: Sequence[str]) -> Iterator[Video]:
         resposta = self._transporte.listar(
             "videos", part="snippet,contentDetails,statistics", id=",".join(ids)
         )

@@ -80,9 +80,15 @@ def test_transmissao_ao_vivo_ou_agendada_fica_de_fora(ao_vivo: str) -> None:
 class TransporteFalso:
     """Responde como a Data API, sem rede. Registra cada chamada (recurso, parâmetros)."""
 
-    def __init__(self, ids_por_pagina: list[list[str]], ids_ao_vivo: frozenset[str] = frozenset()):
+    def __init__(
+        self,
+        ids_por_pagina: list[list[str]],
+        ids_ao_vivo: frozenset[str] = frozenset(),
+        inscritos: dict[str, int | None] | None = None,
+    ):
         self._ids_por_pagina = ids_por_pagina
         self._ids_ao_vivo = ids_ao_vivo
+        self._inscritos = inscritos or {}
         self.chamadas: list[tuple[str, dict[str, Any]]] = []
 
     def listar(self, recurso: str, **parametros: Any) -> dict[str, Any]:
@@ -90,6 +96,8 @@ class TransporteFalso:
         return getattr(self, f"_{recurso}")(parametros)
 
     def _channels(self, parametros: dict[str, Any]) -> dict[str, Any]:
+        if parametros["part"] == "statistics":
+            return self._canais_com_estatisticas(parametros["id"].split(","))
         uploads = {"relatedPlaylists": {"uploads": "UUcanal"}}
         canal = {
             "id": parametros["id"],
@@ -97,6 +105,19 @@ class TransporteFalso:
             "contentDetails": uploads,
         }
         return {"items": [canal]}
+
+    def _canais_com_estatisticas(self, ids: list[str]) -> dict[str, Any]:
+        """Canal fora do mapa não volta (como na API); inscritos None = contagem oculta."""
+        itens = []
+        for id in ids:
+            if id not in self._inscritos:
+                continue
+            inscritos = self._inscritos[id]
+            estatisticas: dict[str, Any] = {"hiddenSubscriberCount": inscritos is None}
+            if inscritos is not None:
+                estatisticas["subscriberCount"] = str(inscritos)
+            itens.append({"id": id, "statistics": estatisticas})
+        return {"items": itens}
 
     def _playlistItems(self, parametros: dict[str, Any]) -> dict[str, Any]:
         pagina = int(parametros.get("pageToken") or 0)
@@ -164,3 +185,28 @@ def test_buscar_canal_inexistente_explica_qual_e() -> None:
 
     with pytest.raises(CanalNaoEncontrado, match="UCsumiu"):
         FonteDataApi(SemCanal([[]])).canal("UCsumiu")
+
+
+def test_busca_videos_por_id_em_lotes_de_50_sem_as_transmissoes() -> None:
+    ids = [f"v{i}" for i in range(120)]
+    transporte = TransporteFalso([[]], ids_ao_vivo=frozenset({"v7"}))
+    videos = FonteDataApi(transporte).videos_por_ids(ids)
+    lotes = [parametros["id"].split(",") for parametros in _chamadas_de(transporte, "videos")]
+    assert [len(lote) for lote in lotes] == [50, 50, 20]
+    assert len(videos) == 119
+    assert "v7" not in [video.id for video in videos]
+
+
+def test_busca_inscritos_dos_canais_em_lotes_de_50() -> None:
+    inscritos = {f"UC{i}": 100 + i for i in range(120)}
+    transporte = TransporteFalso([[]], inscritos=inscritos)
+    assert FonteDataApi(transporte).inscritos_dos_canais(list(inscritos)) == inscritos
+    chamadas = _chamadas_de(transporte, "channels")
+    assert [len(parametros["id"].split(",")) for parametros in chamadas] == [50, 50, 20]
+    assert {parametros["part"] for parametros in chamadas} == {"statistics"}
+
+
+def test_inscritos_ocultos_ou_canal_que_a_api_nao_devolve_viram_none() -> None:
+    transporte = TransporteFalso([[]], inscritos={"UCa": 1500, "UCoculto": None})
+    resultado = FonteDataApi(transporte).inscritos_dos_canais(["UCa", "UCoculto", "UCsumiu"])
+    assert resultado == {"UCa": 1500, "UCoculto": None, "UCsumiu": None}
