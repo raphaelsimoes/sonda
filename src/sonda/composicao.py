@@ -6,6 +6,7 @@ from pathlib import Path
 from sonda.aplicacao.controlar_cota_busca import FonteBuscaContada
 from sonda.aplicacao.portas import (
     FonteBusca,
+    FonteCandidatos,
     FonteCanais,
     FonteVideos,
     RegistroConsumo,
@@ -49,12 +50,18 @@ def registro_consumo() -> RegistroConsumo:
     return RegistroConsumoSqlite(CAMINHO_BANCO)
 
 
+def agora() -> datetime:
+    return datetime.now(UTC)
+
+
 def fonte_de_busca() -> FonteBusca:
     """Busca na search.list, contando cada chamada no consumo do dia (inclusive as que falham)."""
     transporte = TransporteGoogle.com_chave(ler_chave(CAMINHO_CHAVE))
-    return FonteBuscaContada(
-        FonteBuscaDataApi(transporte), registro_consumo(), lambda: datetime.now(UTC)
-    )
+    return FonteBuscaContada(FonteBuscaDataApi(transporte), registro_consumo(), agora)
+
+
+def fonte_de_candidatos() -> FonteCandidatos:
+    return _fonte_data_api()
 
 
 def fonte_de_videos() -> FonteVideos:

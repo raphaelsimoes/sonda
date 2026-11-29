@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from sonda.aplicacao.planejar_busca import CotaDeBuscaInsuficiente, planejar_busca
+from sonda.aplicacao.planejar_busca import planejar_busca
 from sonda.aplicacao.portas import FonteBusca
 from sonda.dominio.aparicoes import Achado, contar_aparicoes
 from sonda.dominio.janelas import Janela
@@ -28,11 +28,7 @@ def varrer_termos(
     Se a conta passar do saldo de buscas, recusa antes da primeira busca (tudo ou nada).
     """
     plano = planejar_busca(palavras, janelas, buscas_disponiveis)
-    if not plano.cabe:
-        raise CotaDeBuscaInsuficiente(
-            f"A varredura gastaria {plano.buscas} buscas e só restam {plano.disponiveis} "
-            "hoje. Reduza o período, aumente o tamanho da janela ou use menos palavras."
-        )
+    plano.exigir_que_caiba()
     achados_por_termo: list[tuple[str, list[Achado]]] = [
         (palavra.termo, fonte.buscar(palavra.termo, palavra.idioma, janela))
         for palavra in palavras

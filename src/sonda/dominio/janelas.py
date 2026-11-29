@@ -32,6 +32,15 @@ def gerar_janelas(inicio: date, fim: date, meses: int = MESES_POR_TRIMESTRE) -> 
     return janelas
 
 
+def janelas_recentes(
+    hoje: date, ultimos_meses: int, janela_meses: int = MESES_POR_TRIMESTRE
+) -> list[Janela]:
+    """Janelas que cobrem os últimos `ultimos_meses` meses, terminando em `hoje`."""
+    if ultimos_meses < 1:
+        raise ValueError("O período precisa ter ao menos 1 mês.")
+    return gerar_janelas(_somar_meses(hoje, -ultimos_meses), hoje, janela_meses)
+
+
 def _somar_meses(data: date, meses: int) -> date:
     """Soma meses ajustando o dia ao tamanho do mês de chegada (31/01 + 1 mês = 28/02)."""
     indice = data.year * 12 + (data.month - 1) + meses

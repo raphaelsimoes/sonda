@@ -1,10 +1,12 @@
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from sonda import composicao
 from sonda.apresentacao.cli import SUBCOMANDOS, criar_parser, main
+from sonda.dominio.aparicoes import Achado
+from sonda.dominio.candidatos import Candidato, Decisao
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.outliers import Limiares
 from sonda.dominio.palavras import Idioma, Palavra
@@ -83,6 +85,22 @@ class _RepositorioPalavrasFalso:
         self.palavras = list(palavras)
 
 
+class _RepositorioCandidatosFalso:
+    def __init__(self) -> None:
+        self.candidatos: list[Candidato] = []
+
+    def carregar(self) -> list[Candidato]:
+        return list(self.candidatos)
+
+    def salvar(self, candidatos: list[Candidato]) -> None:
+        self.candidatos = list(candidatos)
+
+
+@pytest.fixture
+def candidatos() -> _RepositorioCandidatosFalso:
+    return _RepositorioCandidatosFalso()
+
+
 @pytest.fixture
 def repositorio() -> _RepositorioFalso:
     return _RepositorioFalso()
@@ -98,6 +116,7 @@ def ambiente_falso(
     monkeypatch: pytest.MonkeyPatch,
     repositorio: _RepositorioFalso,
     palavras: _RepositorioPalavrasFalso,
+    candidatos: _RepositorioCandidatosFalso,
 ) -> pytest.MonkeyPatch:
     config = Configuracao(Limiares(3.0, 14, 10, 20), CotaConfig(100, 0.10))
     monkeypatch.setattr(composicao, "configuracao", lambda: config)
@@ -105,6 +124,7 @@ def ambiente_falso(
     monkeypatch.setattr(composicao, "fonte_de_canais", lambda: _FonteCanaisFalsa())
     monkeypatch.setattr(composicao, "repositorio_lista", lambda: repositorio)
     monkeypatch.setattr(composicao, "repositorio_palavras", lambda: palavras)
+    monkeypatch.setattr(composicao, "repositorio_candidatos", lambda: candidatos)
     return monkeypatch
 
 
@@ -263,3 +283,295 @@ def test_idioma_invalido_explica_as_opcoes_em_portugues(
         main(["palavras", "adicionar", "lovecraft", "--idioma", "fr"])
     assert saida.value.code == 2
     assert "use pt ou en" in capsys.readouterr().err
+
+
+# --- sonda candidatos -------------------------------------------------------
+
+
+def _candidato(canal_id: str, razao: float, decisao: Decisao = Decisao.PENDENTE) -> Candidato:
+    return Candidato(
+        canal=Canal(canal_id, f"Canal {canal_id}"),
+        video_id=f"video-{canal_id}",
+        video_titulo=f"Título de {canal_id}",
+        razao=razao,
+        termos=("lovecraft", "cthulhu"),
+        decisao=decisao,
+    )
+
+
+def test_candidatos_vazio_explica_como_descobrir(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["candidatos"]) == 0
+    assert "descobrir" in capsys.readouterr().out
+
+
+def test_candidatos_mostra_a_decidir_pela_maior_razao_com_link_e_termos(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    candidatos.candidatos = [
+        _candidato("UCa", 3.0),
+        _candidato("UCb", 8.5, Decisao.ADIADO),
+        _candidato("UCc", 99.0, Decisao.REJEITADO),
+    ]
+    assert main(["candidatos"]) == 0
+    saida = capsys.readouterr().out
+    assert saida.index("UCb") < saida.index("UCa")
+    assert "UCc" not in saida
+    assert "8.5x" in saida
+    assert "https://youtu.be/video-UCb" in saida
+    assert "Título de UCb" in saida
+    assert "lovecraft, cthulhu" in saida
+    assert "adiado" in saida
+
+
+def test_candidatos_aprovar_poe_o_canal_na_lista(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0)]
+    assert main(["candidatos", "aprovar", "UCa"]) == 0
+    assert "lista de acompanhamento" in capsys.readouterr().out
+    assert candidatos.candidatos[0].decisao is Decisao.APROVADO
+    assert repositorio.canais == [Canal("UCa", "Canal UCa")]
+
+
+@pytest.mark.parametrize(
+    ("acao", "decisao"), [("rejeitar", Decisao.REJEITADO), ("adiar", Decisao.ADIADO)]
+)
+def test_candidatos_rejeitar_e_adiar_so_registram_a_decisao(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+    acao: str,
+    decisao: Decisao,
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0)]
+    assert main(["candidatos", acao, "UCa"]) == 0
+    assert "Canal UCa" in capsys.readouterr().out
+    assert candidatos.candidatos[0].decisao is decisao
+    assert repositorio.canais == []
+
+
+def test_candidatos_decidir_canal_desconhecido_e_erro(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["candidatos", "aprovar", "UCx"]) == 1
+    assert "UCx" in capsys.readouterr().err
+
+
+# --- sonda descobrir ----------------------------------------------------------
+
+AGORA_FIXA = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)  # dia 29/11 no Pacífico
+DIA_DA_COTA = date(2026, 11, 29)
+
+
+class _FonteBuscaFalsa2:
+    def __init__(self) -> None:
+        self.buscas: list[tuple[str, Idioma, object]] = []
+
+    def buscar(self, termo: str, idioma: Idioma, janela: object = None) -> list[Achado]:
+        self.buscas.append((termo, idioma, janela))
+        return [Achado("v1", "UCa")]
+
+
+class _FonteCandidatosFalsa:
+    def __init__(self) -> None:
+        self.inscritos: int | None = 1000
+
+    def videos_por_ids(self, ids: Sequence[str]) -> list[Video]:
+        if "v1" not in ids:
+            return []
+        return [
+            Video(
+                id="v1",
+                canal_id="UCa",
+                views=5000,
+                publicado_em=AGORA_FIXA - timedelta(days=60),
+                tipo=TipoVideo.LONGO,
+                titulo="O Rei de Amarelo",
+                canal_nome="Arquivo Proibido",
+            )
+        ]
+
+    def inscritos_dos_canais(self, canal_ids: Sequence[str]) -> dict[str, int | None]:
+        return {canal_id: self.inscritos for canal_id in canal_ids}
+
+
+class _RegistroConsumoFalso:
+    def __init__(self) -> None:
+        self.usadas: dict[date, int] = {}
+
+    def buscas_do_dia(self, dia: date) -> int:
+        return self.usadas.get(dia, 0)
+
+    def somar_buscas(self, dia: date, quantidade: int) -> None:
+        self.usadas[dia] = self.usadas.get(dia, 0) + quantidade
+
+
+class _Descoberta:
+    def __init__(self) -> None:
+        self.busca = _FonteBuscaFalsa2()
+        self.candidatos_fonte = _FonteCandidatosFalsa()
+        self.registro = _RegistroConsumoFalso()
+
+
+@pytest.fixture
+def descoberta(
+    ambiente_falso: pytest.MonkeyPatch, palavras: _RepositorioPalavrasFalso
+) -> _Descoberta:
+    palavras.palavras = [Palavra("lovecraft", Idioma.PT), Palavra("cosmic horror", Idioma.EN)]
+    ambiente = _Descoberta()
+    ambiente_falso.setattr(composicao, "fonte_de_busca", lambda: ambiente.busca)
+    ambiente_falso.setattr(composicao, "fonte_de_candidatos", lambda: ambiente.candidatos_fonte)
+    ambiente_falso.setattr(composicao, "registro_consumo", lambda: ambiente.registro)
+    ambiente_falso.setattr(composicao, "agora", lambda: AGORA_FIXA)
+    return ambiente
+
+
+def _responder(ambiente_falso: pytest.MonkeyPatch, resposta: str) -> None:
+    ambiente_falso.setattr("builtins.input", lambda _prompt="": resposta)
+
+
+def test_descobrir_sem_palavras_explica_como_cadastrar(
+    descoberta: _Descoberta,
+    palavras: _RepositorioPalavrasFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    palavras.palavras = []
+    assert main(["descobrir", "--sim"]) == 1
+    assert "palavras adicionar" in capsys.readouterr().err
+    assert descoberta.busca.buscas == []
+
+
+def test_descobrir_mostra_a_estimativa_antes_e_os_candidatos_depois(
+    descoberta: _Descoberta,
+    candidatos: _RepositorioCandidatosFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert main(["descobrir", "--palavra", "lovecraft", "--ultimos-meses", "6", "--sim"]) == 0
+    saida = capsys.readouterr().out
+    assert saida.index("2 buscas") < saida.index("Arquivo Proibido")
+    assert "Hoje restam 90" in saida
+    assert "https://youtu.be/v1" in saida
+    assert "candidatos aprovar" in saida
+    assert len(descoberta.busca.buscas) == 2
+    assert [c.canal.id for c in candidatos.candidatos] == ["UCa"]
+
+
+@pytest.mark.parametrize("resposta", ["s", "S", "sim", " Sim "])
+def test_descobrir_pergunta_e_roda_com_resposta_sim(
+    descoberta: _Descoberta, ambiente_falso: pytest.MonkeyPatch, resposta: str
+) -> None:
+    _responder(ambiente_falso, resposta)
+    assert main(["descobrir", "--palavra", "lovecraft", "--ultimos-meses", "3"]) == 0
+    assert len(descoberta.busca.buscas) == 1
+
+
+@pytest.mark.parametrize("resposta", ["", "n", "nao", "talvez"])
+def test_qualquer_outra_resposta_cancela_sem_buscar(
+    descoberta: _Descoberta,
+    ambiente_falso: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    resposta: str,
+) -> None:
+    _responder(ambiente_falso, resposta)
+    assert main(["descobrir", "--palavra", "lovecraft", "--ultimos-meses", "3"]) == 0
+    assert "Nenhuma busca foi feita" in capsys.readouterr().out
+    assert descoberta.busca.buscas == []
+
+
+def test_sem_terminal_para_responder_cancela(
+    descoberta: _Descoberta, ambiente_falso: pytest.MonkeyPatch
+) -> None:
+    def sem_entrada(_prompt: str = "") -> str:
+        raise EOFError
+
+    ambiente_falso.setattr("builtins.input", sem_entrada)
+    assert main(["descobrir", "--palavra", "lovecraft", "--ultimos-meses", "3"]) == 0
+    assert descoberta.busca.buscas == []
+
+
+def test_conta_acima_do_saldo_recusa_sem_perguntar_nem_buscar(
+    descoberta: _Descoberta,
+    ambiente_falso: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def nao_deveria_perguntar(_prompt: str = "") -> str:
+        raise AssertionError("não deveria perguntar")
+
+    ambiente_falso.setattr("builtins.input", nao_deveria_perguntar)
+    descoberta.registro.usadas[DIA_DA_COTA] = 85
+    assert main(["descobrir"]) == 1
+    erro = capsys.readouterr().err
+    assert "gastaria 16 buscas" in erro
+    assert "restam 5" in erro
+    assert descoberta.busca.buscas == []
+
+
+def test_descobrir_usa_o_saldo_real_do_dia_e_a_margem(
+    descoberta: _Descoberta, capsys: pytest.CaptureFixture[str]
+) -> None:
+    descoberta.registro.usadas[DIA_DA_COTA] = 30
+    assert main(["descobrir", "--palavra", "lovecraft", "--ultimos-meses", "3", "--sim"]) == 0
+    assert "Hoje restam 60 (limite 100, margem de segurança de 10%)" in capsys.readouterr().out
+
+
+def test_palavra_filtra_pela_palavra_cadastrada_ignorando_a_caixa(
+    descoberta: _Descoberta,
+) -> None:
+    assert main(["descobrir", "--palavra", "LOVECRAFT", "--ultimos-meses", "3", "--sim"]) == 0
+    assert [busca[0] for busca in descoberta.busca.buscas] == ["lovecraft"]
+
+
+def test_idioma_filtra_as_palavras(descoberta: _Descoberta) -> None:
+    assert main(["descobrir", "--idioma", "en", "--ultimos-meses", "3", "--sim"]) == 0
+    assert [(busca[0], busca[1]) for busca in descoberta.busca.buscas] == [
+        ("cosmic horror", Idioma.EN)
+    ]
+
+
+def test_palavra_nao_cadastrada_e_erro(
+    descoberta: _Descoberta, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["descobrir", "--palavra", "cthulhu", "--sim"]) == 1
+    assert "cthulhu" in capsys.readouterr().err
+    assert descoberta.busca.buscas == []
+
+
+@pytest.mark.parametrize("opcao", ["--ultimos-meses", "--janela-meses", "--minimo-termos"])
+def test_numeros_do_descobrir_precisam_ser_positivos(
+    descoberta: _Descoberta, opcao: str
+) -> None:
+    with pytest.raises(SystemExit) as saida:
+        main(["descobrir", opcao, "0"])
+    assert saida.value.code == 2
+
+
+def test_descobrir_lista_os_canais_sem_inscritos_visiveis(
+    descoberta: _Descoberta,
+    candidatos: _RepositorioCandidatosFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    descoberta.candidatos_fonte.inscritos = None
+    assert main(["descobrir", "--palavra", "lovecraft", "--ultimos-meses", "3", "--sim"]) == 0
+    saida = capsys.readouterr().out
+    assert "sem inscritos visíveis" in saida
+    assert "Arquivo Proibido" in saida
+    assert candidatos.candidatos == []
+
+
+def test_minimo_de_termos_corta_quem_apareceu_em_um_termo_so(
+    descoberta: _Descoberta,
+    candidatos: _RepositorioCandidatosFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    args = ["descobrir", "--palavra", "lovecraft", "--ultimos-meses", "3", "--minimo-termos", "2"]
+    assert main([*args, "--sim"]) == 0
+    assert "Nenhum candidato novo" in capsys.readouterr().out
+    assert candidatos.candidatos == []

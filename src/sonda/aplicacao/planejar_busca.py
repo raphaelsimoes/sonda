@@ -25,6 +25,13 @@ class PlanoBusca:
     def cabe(self) -> bool:
         return self.disponiveis is None or self.buscas <= self.disponiveis
 
+    def exigir_que_caiba(self) -> None:
+        if not self.cabe:
+            raise CotaDeBuscaInsuficiente(
+                f"A varredura gastaria {self.buscas} buscas e só restam {self.disponiveis} "
+                "hoje. Reduza o período, aumente o tamanho da janela ou use menos palavras."
+            )
+
 
 def planejar_busca(
     palavras: Sequence[Palavra],

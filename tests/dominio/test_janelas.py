@@ -2,7 +2,7 @@ from datetime import UTC, date, datetime
 
 import pytest
 
-from sonda.dominio.janelas import Janela, gerar_janelas
+from sonda.dominio.janelas import Janela, gerar_janelas, janelas_recentes
 
 
 def _dia(ano: int, mes: int, dia: int) -> datetime:
@@ -62,3 +62,24 @@ def test_fim_antes_do_inicio_e_erro() -> None:
 def test_janela_precisa_ter_ao_menos_um_mes(meses: int) -> None:
     with pytest.raises(ValueError, match="mês"):
         gerar_janelas(date(2025, 1, 1), date(2026, 1, 1), meses=meses)
+
+
+def test_ultimos_24_meses_em_trimestres_sao_8_janelas_ate_hoje() -> None:
+    janelas = janelas_recentes(date(2026, 11, 29), ultimos_meses=24)
+    assert len(janelas) == 8
+    assert janelas[0].inicio == _dia(2024, 11, 29)
+    assert janelas[-1].fim == _dia(2026, 11, 29)
+
+
+def test_ultimos_meses_com_janela_de_um_mes() -> None:
+    assert len(janelas_recentes(date(2026, 11, 29), ultimos_meses=6, janela_meses=1)) == 6
+
+
+def test_ultimos_meses_menor_que_a_janela_vira_uma_janela_so() -> None:
+    janelas = janelas_recentes(date(2026, 11, 29), ultimos_meses=1)
+    assert janelas == [Janela(_dia(2026, 10, 29), _dia(2026, 11, 29))]
+
+
+def test_ultimos_meses_precisa_ser_ao_menos_um() -> None:
+    with pytest.raises(ValueError, match="mês"):
+        janelas_recentes(date(2026, 11, 29), ultimos_meses=0)

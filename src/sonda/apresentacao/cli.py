@@ -7,19 +7,27 @@ from datetime import UTC, datetime
 
 from sonda import composicao
 from sonda.aplicacao.calcular_outliers import calcular_outliers
+from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
+from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta, descobrir_candidatos
+from sonda.aplicacao.gerenciar_candidatos import candidatos_para_decidir, decidir
 from sonda.aplicacao.gerenciar_lista import adicionar_canal, listar_canais, remover_canal
 from sonda.aplicacao.gerenciar_palavras import (
+    PalavraForaDaLista,
     adicionar_palavra,
     listar_palavras,
     remover_palavra,
 )
+from sonda.aplicacao.planejar_busca import PlanoBusca, planejar_busca
+from sonda.dominio.candidatos import Candidato, Decisao
 from sonda.dominio.erros import ErroSonda
+from sonda.dominio.janelas import Janela, janelas_recentes
 from sonda.dominio.modelos import Canal, Outlier
 from sonda.dominio.palavras import Idioma, Palavra
 
 SUBCOMANDOS: dict[str, str] = {
     "canal": "Coleta as métricas do meu canal (Analytics API).",
     "descobrir": "Busca canais candidatos por palavras-chave.",
+    "candidatos": "Mostra os candidatos a decidir e registra a decisão (aprovar, rejeitar, adiar).",
     "lista": "Mostra e edita a lista de acompanhamento.",
     "palavras": "Mostra e edita as palavras-chave da descoberta.",
     "outliers": "Calcula os outliers dos canais da lista.",
@@ -27,7 +35,11 @@ SUBCOMANDOS: dict[str, str] = {
 }
 
 COMO_ADICIONAR = "poetry run python -m sonda lista adicionar UC..."
+COMO_DESCOBRIR = "poetry run python -m sonda descobrir"
+COMO_DECIDIR = "poetry run python -m sonda candidatos aprovar|rejeitar|adiar UC..."
 COMO_ADICIONAR_PALAVRA = 'poetry run python -m sonda palavras adicionar "termo" --idioma pt'
+ULTIMOS_MESES_PADRAO = 24  # período padrão da varredura (decidido em 29/11/2026)
+JANELA_MESES_PADRAO = 3  # trimestre
 
 
 def _ainda_nao_implementado(args: argparse.Namespace) -> int:
@@ -85,6 +97,134 @@ def _descrever(canal: Canal) -> str:
     return f"{canal.id}  {canal.nome}"
 
 
+def _descobrir(args: argparse.Namespace) -> int:
+    palavras = _palavras_da_varredura(args.idioma, args.palavra)
+    agora = composicao.agora()
+    janelas = janelas_recentes(agora.date(), args.ultimos_meses, args.janela_meses)
+    cota = composicao.configuracao().cota
+    disponiveis = buscas_disponiveis(
+        composicao.registro_consumo(), cota.limite_buscas_dia, cota.margem_seguranca, agora
+    )
+    plano = planejar_busca(palavras, janelas, disponiveis)
+    print(
+        _resumo_do_plano(
+            plano, palavras, janelas, args.janela_meses, cota.limite_buscas_dia, cota.margem_seguranca
+        )
+    )
+    plano.exigir_que_caiba()
+    if not args.sim and not _confirmou():
+        print("Cancelado. Nenhuma busca foi feita.")
+        return 0
+    resultado = descobrir_candidatos(
+        fonte_busca=composicao.fonte_de_busca(),
+        fonte_candidatos=composicao.fonte_de_candidatos(),
+        candidatos=composicao.repositorio_candidatos(),
+        lista=composicao.repositorio_lista(),
+        palavras=palavras,
+        janelas=janelas,
+        buscas_disponiveis=disponiveis,
+        idade_minima_dias=composicao.configuracao().limiares.idade_minima_dias,
+        agora=agora,
+        minimo_termos=args.minimo_termos,
+    )
+    print(_resumo_do_resultado(resultado))
+    return 0
+
+
+def _palavras_da_varredura(idioma: Idioma | None, termo: str | None) -> list[Palavra]:
+    palavras = listar_palavras(composicao.repositorio_palavras(), idioma)
+    onde = f" em {idioma}" if idioma else ""
+    if termo is not None:
+        procurado = " ".join(termo.split()).casefold()
+        palavras = [palavra for palavra in palavras if palavra.termo.casefold() == procurado]
+        if not palavras:
+            raise PalavraForaDaLista(f"A palavra '{termo}' não está cadastrada{onde}.")
+    if not palavras:
+        raise PalavraForaDaLista(
+            f"Nenhuma palavra cadastrada{onde}. Adicione com: {COMO_ADICIONAR_PALAVRA}"
+        )
+    return palavras
+
+
+def _resumo_do_plano(
+    plano: PlanoBusca,
+    palavras: Sequence[Palavra],
+    janelas: Sequence[Janela],
+    janela_meses: int,
+    limite_diario: int,
+    margem_seguranca: float,
+) -> str:
+    de = janelas[0].inicio.strftime("%d/%m/%Y")
+    ate = janelas[-1].fim.strftime("%d/%m/%Y")
+    return (
+        f"Palavras: {len(palavras)} | Janelas: {len(janelas)} "
+        f"(de {de} a {ate}, de {janela_meses} em {janela_meses} meses)\n"
+        f"Vai gastar {_buscas(plano.buscas)}. Hoje restam {plano.disponiveis} "
+        f"(limite {limite_diario}, margem de segurança de {margem_seguranca:.0%})."
+    )
+
+
+def _buscas(quantidade: int) -> str:
+    return f"{quantidade} busca" if quantidade == 1 else f"{quantidade} buscas"
+
+
+def _confirmou() -> bool:
+    try:
+        resposta = input("Continuar? [s/N] ")
+    except EOFError:
+        return False
+    return resposta.strip().casefold() in {"s", "sim"}
+
+
+def _resumo_do_resultado(resultado: ResultadoDescoberta) -> str:
+    linhas = [f"\nPronto: {_buscas(resultado.buscas_feitas)} feitas."]
+    if resultado.registrados:
+        ordenados = sorted(resultado.registrados, key=lambda c: c.razao, reverse=True)
+        linhas.append(f"{len(ordenados)} candidato(s) novo(s) ou atualizado(s):\n")
+        linhas.extend(_linha_candidato(candidato) for candidato in ordenados)
+        linhas.append(f"\nDecida com: {COMO_DECIDIR}")
+    else:
+        linhas.append("Nenhum candidato novo.")
+    if resultado.sem_inscritos:
+        nomes = ", ".join(canal.nome for canal in resultado.sem_inscritos)
+        linhas.append(f"\nCanais sem inscritos visíveis (ficaram de fora): {nomes}")
+    return "\n".join(linhas)
+
+
+DECISOES: dict[str, tuple[Decisao, str, str]] = {
+    "aprovar": (Decisao.APROVADO, "Aprovado", "entrou na lista de acompanhamento"),
+    "rejeitar": (Decisao.REJEITADO, "Rejeitado", "não volta como candidato"),
+    "adiar": (Decisao.ADIADO, "Adiado", "volta na próxima fila de decisão"),
+}
+
+
+def _candidatos(args: argparse.Namespace) -> int:
+    repositorio = composicao.repositorio_candidatos()
+    if args.acao in DECISOES:
+        decisao, rotulo, consequencia = DECISOES[args.acao]
+        candidato = decidir(repositorio, composicao.repositorio_lista(), args.canal_id, decisao)
+        print(f"{rotulo}: {_descrever(candidato.canal)} ({consequencia})")
+        return 0
+    a_decidir = candidatos_para_decidir(repositorio)
+    if not a_decidir:
+        print(f"Nenhum candidato a decidir. Rode: {COMO_DESCOBRIR}")
+    for candidato in a_decidir:
+        print(_linha_candidato(candidato))
+    if a_decidir:
+        print(f"\nDecida com: {COMO_DECIDIR}")
+    return 0
+
+
+def _linha_candidato(candidato: Candidato) -> str:
+    adiado = "  (adiado)" if candidato.decisao is Decisao.ADIADO else ""
+    return (
+        f"{candidato.razao:6.1f}x  {_descrever(candidato.canal)}{adiado}\n"
+        f"{'':9}{candidato.video_titulo}\n"
+        f"{'':9}https://youtu.be/{candidato.video_id}\n"
+        f"{'':9}termos: {', '.join(candidato.termos)}"
+    )
+
+
 def _palavras(args: argparse.Namespace) -> int:
     repositorio = composicao.repositorio_palavras()
     if args.acao == "adicionar":
@@ -125,6 +265,8 @@ def criar_parser() -> argparse.ArgumentParser:
     outliers.set_defaults(executar=_outliers)
     _configurar_lista(subparsers.choices["lista"])
     _configurar_palavras(subparsers.choices["palavras"])
+    _configurar_candidatos(subparsers.choices["candidatos"])
+    _configurar_descobrir(subparsers.choices["descobrir"])
     return parser
 
 
@@ -135,6 +277,52 @@ def _configurar_lista(lista: argparse.ArgumentParser) -> None:
         "adicionar": "Valida o canal na Data API (1 unidade de cota) e o adiciona.",
         "remover": "Tira o canal da lista.",
     }.items():
+        subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
+        subparser.add_argument("canal_id", help="ID do canal (UC...).")
+
+
+def _inteiro_positivo(texto: str) -> int:
+    try:
+        valor = int(texto)
+    except ValueError:
+        valor = 0
+    if valor < 1:
+        raise argparse.ArgumentTypeError(f"'{texto}' não serve: use um número inteiro de 1 em diante.")
+    return valor
+
+
+def _configurar_descobrir(descobrir: argparse.ArgumentParser) -> None:
+    descobrir.set_defaults(executar=_descobrir)
+    descobrir.add_argument(
+        "--ultimos-meses",
+        type=_inteiro_positivo,
+        default=ULTIMOS_MESES_PADRAO,
+        help=f"Período da varredura, em meses (padrão: {ULTIMOS_MESES_PADRAO}).",
+    )
+    descobrir.add_argument(
+        "--janela-meses",
+        type=_inteiro_positivo,
+        default=JANELA_MESES_PADRAO,
+        help=f"Tamanho de cada janela de data, em meses (padrão: {JANELA_MESES_PADRAO}).",
+    )
+    descobrir.add_argument("--idioma", type=_idioma, help="Usa só as palavras desse idioma.")
+    descobrir.add_argument("--palavra", help="Usa só esta palavra cadastrada (bom para testar).")
+    descobrir.add_argument(
+        "--minimo-termos",
+        type=_inteiro_positivo,
+        default=1,
+        help="Corta canais que apareceram em menos termos distintos (padrão: 1, não corta).",
+    )
+    descobrir.add_argument(
+        "--sim", action="store_true", help="Não pergunta antes de gastar a cota de busca."
+    )
+
+
+def _configurar_candidatos(candidatos: argparse.ArgumentParser) -> None:
+    candidatos.set_defaults(executar=_candidatos)
+    acoes = candidatos.add_subparsers(dest="acao", metavar="acao")
+    for acao, (_, rotulo, consequencia) in DECISOES.items():
+        ajuda = f"{rotulo}: {consequencia}."
         subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
         subparser.add_argument("canal_id", help="ID do canal (UC...).")
 
