@@ -8,6 +8,7 @@ from typing import Protocol
 
 from sonda.dominio.aparicoes import Achado
 from sonda.dominio.candidatos import Candidato
+from sonda.dominio.janelas import Janela
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.palavras import Idioma, Palavra
 
@@ -21,7 +22,7 @@ class FonteCanais(Protocol):
 
 
 class FonteBusca(Protocol):
-    def buscar(self, termo: str, idioma: Idioma) -> list[Achado]: ...
+    def buscar(self, termo: str, idioma: Idioma, janela: Janela | None = None) -> list[Achado]: ...
 
 
 class FonteCandidatos(Protocol):
