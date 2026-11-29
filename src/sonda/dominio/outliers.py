@@ -37,11 +37,13 @@ def e_outlier(
     """Diz se o vídeo supera o próprio canal, respeitando os limiares.
 
     `videos_do_canal` inclui o próprio vídeo; ele é excluído da mediana.
+    Só entram na comparação os vídeos do mesmo tipo (Short com Short, longo com longo).
     """
-    if len(videos_do_canal) < limiares.videos_minimos_canal:
+    mesmo_tipo = [outro for outro in videos_do_canal if outro.tipo == video.tipo]
+    if len(mesmo_tipo) < limiares.videos_minimos_canal:
         return False
     if agora - video.publicado_em < timedelta(days=limiares.idade_minima_dias):
         return False
-    views_dos_outros = [outro.views for outro in videos_do_canal if outro.id != video.id]
+    views_dos_outros = [outro.views for outro in mesmo_tipo if outro.id != video.id]
     razao = razao_outlier(video.views, views_dos_outros)
     return razao is not None and razao >= limiares.razao_minima

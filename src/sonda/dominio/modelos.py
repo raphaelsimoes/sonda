@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 from datetime import datetime
 
+from sonda.dominio.tipo_video import TipoVideo
+
 
 @dataclass(frozen=True)
 class Video:
@@ -10,3 +12,4 @@ class Video:
     canal_id: str
     views: int
     publicado_em: datetime
+    tipo: TipoVideo
