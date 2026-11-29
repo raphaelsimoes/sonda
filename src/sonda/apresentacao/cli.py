@@ -9,7 +9,11 @@ from sonda import composicao
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
 from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta, descobrir_candidatos
-from sonda.aplicacao.gerenciar_candidatos import candidatos_para_decidir, decidir
+from sonda.aplicacao.gerenciar_candidatos import (
+    CandidatoDesconhecido,
+    candidatos_para_decidir,
+    decidir,
+)
 from sonda.aplicacao.gerenciar_lista import adicionar_canal, listar_canais, remover_canal
 from sonda.aplicacao.gerenciar_palavras import (
     PalavraForaDaLista,
@@ -18,6 +22,7 @@ from sonda.aplicacao.gerenciar_palavras import (
     remover_palavra,
 )
 from sonda.aplicacao.planejar_busca import PlanoBusca, planejar_busca
+from sonda.aplicacao.portas import RepositorioCandidatos
 from sonda.dominio.candidatos import Candidato, Decisao
 from sonda.dominio.erros import ErroSonda
 from sonda.dominio.janelas import Janela, janelas_recentes
@@ -36,7 +41,7 @@ SUBCOMANDOS: dict[str, str] = {
 
 COMO_ADICIONAR = "poetry run python -m sonda lista adicionar UC..."
 COMO_DESCOBRIR = "poetry run python -m sonda descobrir"
-COMO_DECIDIR = "poetry run python -m sonda candidatos aprovar|rejeitar|adiar UC..."
+COMO_DECIDIR = "poetry run python -m sonda candidatos aprovar|rejeitar|adiar UC... [UC... ...]"
 COMO_ADICIONAR_PALAVRA = 'poetry run python -m sonda palavras adicionar "termo" --idioma pt'
 ULTIMOS_MESES_PADRAO = 24  # período padrão da varredura (decidido em 29/11/2026)
 JANELA_MESES_PADRAO = 3  # trimestre
@@ -201,10 +206,7 @@ DECISOES: dict[str, tuple[Decisao, str, str]] = {
 def _candidatos(args: argparse.Namespace) -> int:
     repositorio = composicao.repositorio_candidatos()
     if args.acao in DECISOES:
-        decisao, rotulo, consequencia = DECISOES[args.acao]
-        candidato = decidir(repositorio, composicao.repositorio_lista(), args.canal_id, decisao)
-        print(f"{rotulo}: {_descrever(candidato.canal)} ({consequencia})")
-        return 0
+        return _decidir_varios(repositorio, args.acao, args.canal_ids)
     a_decidir = candidatos_para_decidir(repositorio)
     if not a_decidir:
         print(f"Nenhum candidato a decidir. Rode: {COMO_DESCOBRIR}")
@@ -212,6 +214,25 @@ def _candidatos(args: argparse.Namespace) -> int:
         print(_linha_candidato(candidato))
     if a_decidir:
         print(f"\nDecida com: {COMO_DECIDIR}")
+    return 0
+
+
+def _decidir_varios(repositorio: RepositorioCandidatos, acao: str, canal_ids: Sequence[str]) -> int:
+    """Cada ID é decidido por conta própria: um desconhecido não impede os outros."""
+    decisao, rotulo, consequencia = DECISOES[acao]
+    lista = composicao.repositorio_lista()
+    desconhecidos: list[str] = []
+    for canal_id in dict.fromkeys(canal_ids):
+        try:
+            candidato = decidir(repositorio, lista, canal_id, decisao)
+        except CandidatoDesconhecido:
+            desconhecidos.append(canal_id)
+            continue
+        print(f"{rotulo}: {_descrever(candidato.canal)} ({consequencia})")
+    if desconhecidos:
+        ids = ", ".join(desconhecidos)
+        print(f"Não estão entre os candidatos (nada foi feito com eles): {ids}", file=sys.stderr)
+        return 1
     return 0
 
 
@@ -324,7 +345,9 @@ def _configurar_candidatos(candidatos: argparse.ArgumentParser) -> None:
     for acao, (_, rotulo, consequencia) in DECISOES.items():
         ajuda = f"{rotulo}: {consequencia}."
         subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
-        subparser.add_argument("canal_id", help="ID do canal (UC...).")
+        subparser.add_argument(
+            "canal_ids", nargs="+", metavar="UC...", help="Um ou mais IDs de canal (UC...)."
+        )
 
 
 def _idioma(texto: str) -> Idioma:

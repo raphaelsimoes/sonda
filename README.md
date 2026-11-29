@@ -2,7 +2,7 @@
 
 Ferramenta do Gabinete do Indizível que sonda o canal e o nicho: mostra como cada vídeo do canal está indo e acha vídeos *outliers* (muito acima da média do próprio canal) em português e inglês, para ajudar a escolher o formato do próximo vídeo. Primeira versão do futuro app genérico para qualquer nicho (antes chamado Faro).
 
-Estado (29/11/2026): **`outliers` e `lista` funcionam com dados reais da Data API**; `palavras`, `candidatos` e `descobrir` estão prontos e testados com fontes falsas, mas o `descobrir` ainda não fez uma busca real; `canal` e `relatorio` ainda não. 268 testes, desenvolvidos por TDD. Ver `docs/REQUISITOS.md`.
+Estado (29/11/2026): **`outliers` e `lista` funcionam com dados reais da Data API**; `palavras`, `candidatos` e `descobrir` estão prontos e testados com fontes falsas, o `descobrir` já fez uma busca real (29/11/2026), e falta confirmar o custo por chamada na aba Cotas do Console; `canal` e `relatorio` ainda não. 268 testes, desenvolvidos por TDD. Ver `docs/REQUISITOS.md`.
 
 ## Módulos
 - **Meu canal:** YouTube Analytics API com login OAuth.
@@ -78,8 +78,9 @@ poetry run python -m sonda descobrir
 poetry run python -m sonda candidatos
 ```
 ```powershell
-poetry run python -m sonda candidatos aprovar UCxxxxxxxxxxxxxxxxxxxxxx
+poetry run python -m sonda candidatos aprovar UCxxxxxxxxxxxxxxxxxxxxxx UCyyyyyyyyyyyyyyyyyyyyyy
 ```
+(`aprovar`, `rejeitar` e `adiar` aceitam um ou vários IDs na mesma linha.)
 Depois da primeira busca real, confira no Google Cloud Console (APIs e serviços, YouTube Data API v3, cotas) se "Search Queries per day" subiu 1.
 
 O `outliers` sem `--canal` lê a lista de acompanhamento (guardada em `dados/sonda.db`, SQLite, fora do Git; o usuário não abre o arquivo, só usa o comando `lista`); com `--canal UC...` (pode repetir), lê só os canais indicados. A chave da Data API fica em `config/segredos/chave_data_api.txt` (fora do Git).

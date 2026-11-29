@@ -365,6 +365,58 @@ def test_candidatos_decidir_canal_desconhecido_e_erro(
     assert "UCx" in capsys.readouterr().err
 
 
+def test_candidatos_aprovar_varios_de_uma_vez(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0), _candidato("UCb", 2.0), _candidato("UCc", 1.0)]
+    assert main(["candidatos", "aprovar", "UCa", "UCc"]) == 0
+    saida = capsys.readouterr().out
+    assert "Canal UCa" in saida and "Canal UCc" in saida
+    assert [c.decisao for c in candidatos.candidatos] == [
+        Decisao.APROVADO,
+        Decisao.PENDENTE,
+        Decisao.APROVADO,
+    ]
+    assert repositorio.canais == [Canal("UCa", "Canal UCa"), Canal("UCc", "Canal UCc")]
+
+
+def test_candidatos_id_repetido_na_mesma_linha_vale_uma_vez_so(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0)]
+    assert main(["candidatos", "aprovar", "UCa", "UCa"]) == 0
+    assert capsys.readouterr().out.count("Canal UCa") == 1
+    assert repositorio.canais == [Canal("UCa", "Canal UCa")]
+
+
+def test_candidatos_um_id_desconhecido_nao_impede_os_outros(
+    ambiente_falso: pytest.MonkeyPatch,
+    candidatos: _RepositorioCandidatosFalso,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    candidatos.candidatos = [_candidato("UCa", 3.0), _candidato("UCb", 2.0)]
+    assert main(["candidatos", "aprovar", "UCa", "UCx", "UCb", "UCy"]) == 1
+    saida = capsys.readouterr()
+    assert "Canal UCa" in saida.out and "Canal UCb" in saida.out
+    assert "UCx" in saida.err and "UCy" in saida.err
+    assert "UCa" not in saida.err
+    assert [c.decisao for c in candidatos.candidatos] == [Decisao.APROVADO, Decisao.APROVADO]
+    assert [canal.id for canal in repositorio.canais] == ["UCa", "UCb"]
+
+
+def test_candidatos_sem_nenhum_id_e_erro_de_uso(ambiente_falso: pytest.MonkeyPatch) -> None:
+    with pytest.raises(SystemExit) as saida:
+        main(["candidatos", "aprovar"])
+    assert saida.value.code == 2
+
+
 # --- sonda descobrir ----------------------------------------------------------
 
 AGORA_FIXA = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)  # dia 29/11 no Pacífico
