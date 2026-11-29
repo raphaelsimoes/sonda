@@ -2,7 +2,7 @@
 
 Ferramenta do Gabinete do Indizível que sonda o canal e o nicho: mostra como cada vídeo do canal está indo e acha vídeos *outliers* (muito acima da média do próprio canal) em português e inglês, para ajudar a escolher o formato do próximo vídeo. Primeira versão do futuro app genérico para qualquer nicho (antes chamado Faro).
 
-Estado: **requisitos v0.1 e arquitetura definidos, sem código ainda.** Ver `docs/REQUISITOS.md`.
+Estado (28/11/2026): **`outliers` e `lista` funcionam com dados reais da Data API**; `canal`, `descobrir` e `relatorio` ainda não. 90 testes, desenvolvidos por TDD. Ver `docs/REQUISITOS.md`.
 
 ## Módulos
 - **Meu canal:** YouTube Analytics API com login OAuth.
@@ -55,5 +55,12 @@ Pré-requisitos: Python 3.14 e Poetry instalados e no PATH (`python --version` e
 Sempre com `poetry run python -m sonda <comando>`. O atalho `poetry run sonda` quebra com "O sistema não pode encontrar o caminho especificado" quando o terminal não está na página de código UTF-8 (65001), por causa do "í" de "Indizível" no caminho do projeto.
 
 ```powershell
-poetry run python -m sonda outliers --canal UCxxxxxxxxxxxxxxxxxxxxxx
+poetry run python -m sonda lista adicionar UCxxxxxxxxxxxxxxxxxxxxxx
 ```
+```powershell
+poetry run python -m sonda lista
+```
+```powershell
+poetry run python -m sonda outliers
+```
+O `outliers` sem `--canal` lê a lista de acompanhamento (`config/lista_acompanhamento.json`); com `--canal UC...` (pode repetir), lê só os canais indicados. A chave da Data API fica em `config/segredos/chave_data_api.txt` (fora do Git).

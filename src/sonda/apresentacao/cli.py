@@ -7,8 +7,9 @@ from datetime import UTC, datetime
 
 from sonda import composicao
 from sonda.aplicacao.calcular_outliers import calcular_outliers
+from sonda.aplicacao.gerenciar_lista import adicionar_canal, listar_canais, remover_canal
 from sonda.dominio.erros import ErroSonda
-from sonda.dominio.modelos import Outlier
+from sonda.dominio.modelos import Canal, Outlier
 
 SUBCOMANDOS: dict[str, str] = {
     "canal": "Coleta as métricas do meu canal (Analytics API).",
@@ -18,6 +19,8 @@ SUBCOMANDOS: dict[str, str] = {
     "relatorio": "Gera os relatórios .md e .csv.",
 }
 
+COMO_ADICIONAR = "poetry run python -m sonda lista adicionar UC..."
+
 
 def _ainda_nao_implementado(args: argparse.Namespace) -> int:
     print(f"O comando '{args.comando}' ainda não foi implementado.", file=sys.stderr)
@@ -25,15 +28,16 @@ def _ainda_nao_implementado(args: argparse.Namespace) -> int:
 
 
 def _outliers(args: argparse.Namespace) -> int:
-    if not args.canal:
+    canais = args.canal or [canal.id for canal in listar_canais(composicao.repositorio_lista())]
+    if not canais:
         print(
-            "Informe ao menos um --canal (a lista de acompanhamento ainda não existe).",
+            f"A lista de acompanhamento está vazia. Adicione canais com: {COMO_ADICIONAR}",
             file=sys.stderr,
         )
         return 1
     config = composicao.configuracao()
     outliers = calcular_outliers(
-        composicao.fonte_de_videos(), args.canal, config.limiares, datetime.now(UTC)
+        composicao.fonte_de_videos(), canais, config.limiares, datetime.now(UTC)
     )
     if not outliers:
         print("Nenhum outlier encontrado.")
@@ -53,6 +57,26 @@ def _linha(outlier: Outlier) -> str:
     )
 
 
+def _lista(args: argparse.Namespace) -> int:
+    repositorio = composicao.repositorio_lista()
+    if args.acao == "adicionar":
+        canal = adicionar_canal(repositorio, composicao.fonte_de_canais(), args.canal_id)
+        print(f"Adicionado: {_descrever(canal)}")
+    elif args.acao == "remover":
+        print(f"Removido: {_descrever(remover_canal(repositorio, args.canal_id))}")
+    else:
+        canais = listar_canais(repositorio)
+        if not canais:
+            print(f"A lista está vazia. Adicione canais com: {COMO_ADICIONAR}")
+        for canal in canais:
+            print(_descrever(canal))
+    return 0
+
+
+def _descrever(canal: Canal) -> str:
+    return f"{canal.id}  {canal.nome}"
+
+
 def criar_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sonda",
@@ -64,10 +88,25 @@ def criar_parser() -> argparse.ArgumentParser:
         subparser.set_defaults(executar=_ainda_nao_implementado)
     outliers = subparsers.choices["outliers"]
     outliers.add_argument(
-        "--canal", action="append", default=[], help="ID do canal (UC...); pode repetir."
+        "--canal",
+        action="append",
+        default=[],
+        help="ID do canal (UC...); pode repetir. Sem ele, usa a lista de acompanhamento.",
     )
     outliers.set_defaults(executar=_outliers)
+    _configurar_lista(subparsers.choices["lista"])
     return parser
+
+
+def _configurar_lista(lista: argparse.ArgumentParser) -> None:
+    lista.set_defaults(executar=_lista)
+    acoes = lista.add_subparsers(dest="acao", metavar="acao")
+    for acao, ajuda in {
+        "adicionar": "Valida o canal na Data API (1 unidade de cota) e o adiciona.",
+        "remover": "Tira o canal da lista.",
+    }.items():
+        subparser = acoes.add_parser(acao, help=ajuda, description=ajuda)
+        subparser.add_argument("canal_id", help="ID do canal (UC...).")
 
 
 def main(argv: Sequence[str] | None = None) -> int:

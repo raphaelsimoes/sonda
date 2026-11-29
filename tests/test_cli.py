@@ -5,7 +5,7 @@ import pytest
 
 from sonda import composicao
 from sonda.apresentacao.cli import SUBCOMANDOS, criar_parser, main
-from sonda.dominio.modelos import Video
+from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.outliers import Limiares
 from sonda.dominio.tipo_video import TipoVideo
 from sonda.infraestrutura.config import Configuracao
@@ -55,11 +55,36 @@ class _FonteFalsa:
         ]
 
 
+class _RepositorioFalso:
+    def __init__(self) -> None:
+        self.canais: list[Canal] = []
+
+    def carregar(self) -> list[Canal]:
+        return list(self.canais)
+
+    def salvar(self, canais: list[Canal]) -> None:
+        self.canais = list(canais)
+
+
+class _FonteCanaisFalsa:
+    def canal(self, canal_id: str) -> Canal:
+        return Canal(canal_id, "Arquivo Proibido")
+
+
 @pytest.fixture
-def ambiente_falso(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
+def repositorio() -> _RepositorioFalso:
+    return _RepositorioFalso()
+
+
+@pytest.fixture
+def ambiente_falso(
+    monkeypatch: pytest.MonkeyPatch, repositorio: _RepositorioFalso
+) -> pytest.MonkeyPatch:
     config = Configuracao(Limiares(3.0, 14, 10, 20), palavras_pt=[], palavras_en=[])
     monkeypatch.setattr(composicao, "configuracao", lambda: config)
     monkeypatch.setattr(composicao, "fonte_de_videos", lambda: _FonteFalsa())
+    monkeypatch.setattr(composicao, "fonte_de_canais", lambda: _FonteCanaisFalsa())
+    monkeypatch.setattr(composicao, "repositorio_lista", lambda: repositorio)
     return monkeypatch
 
 
@@ -82,11 +107,21 @@ def test_outliers_sem_outlier_avisa(
     assert "Nenhum outlier" in capsys.readouterr().out
 
 
-def test_outliers_sem_canal_explica_o_que_falta(
+def test_outliers_sem_canal_e_com_lista_vazia_explica_como_adicionar(
     ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert main(["outliers"]) == 1
-    assert "--canal" in capsys.readouterr().err
+    assert "lista adicionar" in capsys.readouterr().err
+
+
+def test_outliers_sem_canal_usa_a_lista(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repositorio.canais = [Canal("UCa", "Arquivo Proibido")]
+    assert main(["outliers"]) == 0
+    assert "https://youtu.be/UCa0" in capsys.readouterr().out
 
 
 def test_erro_esperado_vira_mensagem_sem_traceback(
@@ -96,3 +131,42 @@ def test_erro_esperado_vira_mensagem_sem_traceback(
     ambiente_falso.setattr(composicao, "fonte_de_videos", lambda: _FonteFalsa(erro=erro))
     assert main(["outliers", "--canal", "UCsumiu"]) == 1
     assert "UCsumiu" in capsys.readouterr().err
+
+
+# --- sonda lista ------------------------------------------------------------
+
+
+def test_lista_vazia_avisa(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["lista"]) == 0
+    assert "vazia" in capsys.readouterr().out
+
+
+def test_lista_adicionar_e_mostrar(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["lista", "adicionar", "UCx"]) == 0
+    assert "Arquivo Proibido" in capsys.readouterr().out
+    assert main(["lista"]) == 0
+    saida = capsys.readouterr().out
+    assert "UCx" in saida and "Arquivo Proibido" in saida
+
+
+def test_lista_adicionar_repetido_e_erro(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["lista", "adicionar", "UCx"])
+    assert main(["lista", "adicionar", "UCx"]) == 1
+    assert "já está na lista" in capsys.readouterr().err
+
+
+def test_lista_remover(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repositorio.canais = [Canal("UCx", "Arquivo Proibido")]
+    assert main(["lista", "remover", "UCx"]) == 0
+    assert "Arquivo Proibido" in capsys.readouterr().out
+    assert repositorio.canais == []

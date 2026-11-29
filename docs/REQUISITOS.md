@@ -2,7 +2,7 @@
 
 Criado em 27/11/2026. Origem: pendências, item 15; decisões, seção 16. Nome do produto: **Sonda** (escolhido por mim em 27/11/2026; substitui Faro e Garimpo, que estavam reservados ao app genérico: é o mesmo produto em fases diferentes).
 
-Atualizado em 28/11/2026 (stack, interface e arquitetura).
+Atualizado em 28/11/2026 (stack, interface, arquitetura, regra dos vizinhos no tempo e lista de acompanhamento).
 
 Legenda: **[DECIDIDO]** definido por mim em chat | **[PADRÃO]** sugestão do Claude, ajustável | **[CONFERIR]** depende de checagem na documentação oficial.
 
@@ -30,6 +30,7 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 - Fluxo em duas etapas: [DECIDIDO]
   1. **Descoberta por palavras-chave** (o canal ainda não tem lista): busca por termos configuráveis gera uma lista de **canais candidatos**.
   2. **Lista de acompanhamento (watchlist):** eu aprovo, canal a canal, quais candidatos entram (ou não). Só os da lista são lidos a fundo.
+  - Implementada em 28/11/2026: `lista`, `lista adicionar UC...` (valida o canal na Data API, 1 unidade) e `lista remover UC...`; canal repetido não gasta cota. Enquanto o `descobrir` não existe, os canais entram à mão. [PADRÃO]
 - Idiomas: português e inglês, com palavras-chave por idioma e relatórios que permitem separar ou juntar os dois. [DECIDIDO]
 - Dados por vídeo: título, data, duração, views, likes, comentários, canal, inscritos do canal, tipo (longo ou Short). [PADRÃO]
 - Tipo (longo ou Short) nos canais do nicho: a Data API não informa o tipo nem a proporção da tela, então o domínio marca "provável Short" pela duração e data: até 14/10/2024, <= 60 s; a partir de 15/10/2024, <= 180 s (regra oficial: Shorts de até 3 min, verticais ou quadrados, desde 15/10/2024). Risco aceito: vídeo horizontal curto marcado como Short. [PADRÃO, aprovado em 28/11/2026]
@@ -49,12 +50,15 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 
 ## 6. Interface
 - Fase 1: linha de comando (PowerShell) com subcomandos, por exemplo `canal`, `descobrir`, `lista`, `outliers`, `relatorio`. [PADRÃO]
+- Rodar sempre com `poetry run python -m sonda <comando>`: o atalho `poetry run sonda` quebra com o "í" de "Indizível" no caminho quando o terminal não está em UTF-8 (página 65001).
+- Estado em 28/11/2026: `outliers` (com `--canal` ou pela lista) e `lista` funcionam com dados reais; `canal`, `descobrir` e `relatorio` ainda não.
 - Fase 2: front end com botões, uso sem terminal, só no PC. Acesso pelo celular descartado: para o canal no celular, usar o app YouTube Studio. [DECIDIDO em 28/11/2026]
 - Tecnologia da fase 2: app de janela em Python; NiceGUI em modo nativo (WebView2) sugerido, alternativas Flet ou PySide6. [PADRÃO]
 - A lógica fica em `src/sonda/`; a CLI e o front end só chamam essas funções. [PADRÃO]
 
 ## 7. Armazenamento
-- Banco local SQLite (um arquivo) + configuração em arquivo à parte (palavras-chave, limiares, lista de acompanhamento). [PADRÃO]
+- Banco local SQLite (um arquivo) + configuração em arquivo à parte (palavras-chave, limiares). [PADRÃO]
+- Lista de acompanhamento em `config/lista_acompanhamento.json` (versionada, legível, gravada pela própria ferramenta só com a biblioteca padrão). [PADRÃO, 28/11/2026]
 - Segredos em arquivo fora do controle de versão (`.gitignore`). [PADRÃO]
 
 ## 8. Fora do escopo (por ora)

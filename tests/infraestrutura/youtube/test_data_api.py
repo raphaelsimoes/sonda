@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from sonda.dominio.modelos import Video
+from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.tipo_video import TipoVideo
 from sonda.infraestrutura.youtube.data_api import (
     CanalNaoEncontrado,
@@ -91,7 +91,12 @@ class TransporteFalso:
 
     def _channels(self, parametros: dict[str, Any]) -> dict[str, Any]:
         uploads = {"relatedPlaylists": {"uploads": "UUcanal"}}
-        return {"items": [{"id": parametros["id"], "contentDetails": uploads}]}
+        canal = {
+            "id": parametros["id"],
+            "snippet": {"title": "Arquivo Proibido"},
+            "contentDetails": uploads,
+        }
+        return {"items": [canal]}
 
     def _playlistItems(self, parametros: dict[str, Any]) -> dict[str, Any]:
         pagina = int(parametros.get("pageToken") or 0)
@@ -144,3 +149,18 @@ def test_canal_inexistente_explica_qual_e() -> None:
 
     with pytest.raises(CanalNaoEncontrado, match="UCsumiu"):
         FonteDataApi(SemCanal([[]])).videos_do_canal("UCsumiu")
+
+
+def test_busca_o_nome_do_canal() -> None:
+    transporte = TransporteFalso([[]])
+    assert FonteDataApi(transporte).canal("UCcanal") == Canal("UCcanal", "Arquivo Proibido")
+    assert _chamadas_de(transporte, "channels") == [{"part": "snippet", "id": "UCcanal"}]
+
+
+def test_buscar_canal_inexistente_explica_qual_e() -> None:
+    class SemCanal(TransporteFalso):
+        def _channels(self, parametros: dict[str, Any]) -> dict[str, Any]:
+            return {"items": []}
+
+    with pytest.raises(CanalNaoEncontrado, match="UCsumiu"):
+        FonteDataApi(SemCanal([[]])).canal("UCsumiu")

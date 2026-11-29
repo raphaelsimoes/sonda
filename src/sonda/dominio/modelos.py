@@ -21,3 +21,9 @@ class Video:
 class Outlier:
     video: Video
     razao: float
+
+
+@dataclass(frozen=True)
+class Canal:
+    id: str
+    nome: str

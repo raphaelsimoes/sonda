@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any, Protocol
 
 from sonda.dominio.erros import ErroSonda
-from sonda.dominio.modelos import Video
+from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.tipo_video import classificar_tipo
 
 ITENS_POR_CHAMADA = 50  # máximo da API em playlistItems.list e videos.list
@@ -60,7 +60,7 @@ class TransporteDataApi(Protocol):
 
 
 class FonteDataApi:
-    """Implementa a porta FonteVideos lendo os uploads do canal (sem search.list)."""
+    """Implementa as portas FonteVideos e FonteCanais lendo os uploads (sem search.list)."""
 
     def __init__(self, transporte: TransporteDataApi) -> None:
         self._transporte = transporte
@@ -72,11 +72,19 @@ class FonteDataApi:
             videos.extend(self._detalhes(ids[inicio : inicio + ITENS_POR_CHAMADA]))
         return videos
 
+    def canal(self, canal_id: str) -> Canal:
+        item = self._buscar_canal(canal_id, part="snippet")
+        return Canal(id=canal_id, nome=item["snippet"]["title"])
+
     def _playlist_de_uploads(self, canal_id: str) -> str:
-        resposta = self._transporte.listar("channels", part="contentDetails", id=canal_id)
+        item = self._buscar_canal(canal_id, part="contentDetails")
+        return item["contentDetails"]["relatedPlaylists"]["uploads"]
+
+    def _buscar_canal(self, canal_id: str, part: str) -> dict[str, Any]:
+        resposta = self._transporte.listar("channels", part=part, id=canal_id)
         if not resposta.get("items"):
             raise CanalNaoEncontrado(f"Canal não encontrado na Data API: {canal_id}")
-        return resposta["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        return resposta["items"][0]
 
     def _ids_dos_uploads(self, playlist_id: str) -> Iterator[str]:
         parametros: dict[str, Any] = {
