@@ -25,7 +25,9 @@ Pronto quando: primeiro relatório gerado e usado na escolha de formato (pendên
 - Janelas de comparação: 24 h, 7 dias, 28 dias e vida toda. [PADRÃO]
 - Comparar com as metas do item 14 (views médias > ~1.500, retenção média > 40%) e com a média do próprio canal. [PADRÃO]
 - Distinguir vídeo longo de Short pelo tipo oficial da Analytics API (dimensão `creatorContentType`, valor `SHORTS`; conferido na documentação em 28/11/2026). [PADRÃO]
-- Login: o app OAuth em modo Testing derruba o refresh token a cada 7 dias (fonte de fórum). A ferramenta deve detectar token expirado e explicar como refazer o login, sem travar. [CONFERIR]
+- Login: o app OAuth em modo Testing derruba o refresh token a cada 7 dias (documentação do Google, conferida em 29/11/2026). A ferramenta deve detectar token expirado e explicar como refazer o login, sem travar. [PADRÃO]
+  - **Modo de teste DECIDIDO em 29/11/2026.** Motivo: a tela do Google Cloud só libera "Publicar app" (produção externa) com **nome do app, e-mail de suporte e os endereços da página inicial e da Política de Privacidade**, e os dois precisam ser páginas públicas (a dica do botão desabilitado diz isso; "Tornar interno" só existe para Google Workspace). Para uso pessoal, isso seria criar páginas e hospedagem só para destravar o botão. **Consequência:** o login do canal expira a cada 7 dias; a Sonda detecta o token vencido (erro `invalid_grant`) e diz, em português claro, que isso é normal no modo de teste e qual comando refaz o login. Na primeira entrada o Google mostra "O Google não verificou este app": **Avançado**, depois **Acessar Sonda**. **Quando rever:** ao abrir o app para outros criadores, com página inicial, política de privacidade e verificação de verdade. [DECIDIDO]
+  - **Credenciais criadas em 29/11/2026:** projeto Sonda; app "Sonda", público Externo, em teste; escopo único `https://www.googleapis.com/auth/yt-analytics.readonly` (o de receita, `yt-analytics-monetary.readonly`, não é necessário); client OAuth tipo **Aplicativo para computador (Desktop app)**, que dispensa configurar endereço de redirecionamento; o JSON do client está em `config/segredos/` (pasta ignorada pelo Git, e o nome `client_secret*.json` também). A **YouTube Analytics API** (não a Reporting API) precisa estar ativada na Biblioteca e o seu e-mail precisa constar em **Usuários de teste**: [CONFERIR] antes do primeiro login. [PADRÃO]
 
 ## 4. Módulo B: Outliers do nicho
 - Fluxo em duas etapas: [DECIDIDO]
@@ -134,7 +136,7 @@ Princípio: um criador que não programa precisa chegar ao primeiro relatório s
 - (Nome do produto: resolvido, Sonda.)
 - Lista inicial de palavras-chave em português e em inglês: o comando `palavras` já existe (ideia 3); falta eu escolher os termos.
 - Guardar os segredos de forma mais robusta antes de abrir para outros criadores (seção 12).
-- Texto do guia do Cloud Console (chave e client OAuth) para a primeira configuração.
+- Texto do guia do Cloud Console (chave e client OAuth) para a primeira configuração. Base já testada na prática em 29/11/2026, para virar o texto do app: (1) ativar a YouTube Analytics API na Biblioteca; (2) Tela de permissão OAuth / Google Auth Platform: nome do app, e-mail de suporte, público Externo, e-mail de contato; (3) Acesso a dados: escopo `yt-analytics.readonly`; (4) Público-alvo: adicionar o próprio e-mail em Usuários de teste; (5) Credenciais: criar ID do cliente OAuth, tipo Aplicativo para computador; (6) baixar o JSON. Armadilha encontrada: o botão "Publicar app" fica desabilitado sem URLs públicas de página inicial e de política de privacidade, então o guia deve mandar **ficar em modo de teste** e avisar do login semanal e do aviso de "app não verificado".
 - Lacunas da seção 11: ruído do nicho, critério de parada e idioma.
 - Nomes e disponibilidade exatos das métricas de retenção e CTR na Analytics API.
 - Tecnologia do front end (fase 2): app de janela em Python, NiceGUI sugerido, a confirmar.
