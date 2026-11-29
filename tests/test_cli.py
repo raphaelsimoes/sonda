@@ -9,7 +9,7 @@ from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.outliers import Limiares
 from sonda.dominio.palavras import Idioma, Palavra
 from sonda.dominio.tipo_video import TipoVideo
-from sonda.infraestrutura.config import Configuracao
+from sonda.infraestrutura.config import Configuracao, CotaConfig
 from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
 
 
@@ -99,7 +99,7 @@ def ambiente_falso(
     repositorio: _RepositorioFalso,
     palavras: _RepositorioPalavrasFalso,
 ) -> pytest.MonkeyPatch:
-    config = Configuracao(Limiares(3.0, 14, 10, 20))
+    config = Configuracao(Limiares(3.0, 14, 10, 20), CotaConfig(100, 0.10))
     monkeypatch.setattr(composicao, "configuracao", lambda: config)
     monkeypatch.setattr(composicao, "fonte_de_videos", lambda: _FonteFalsa())
     monkeypatch.setattr(composicao, "fonte_de_canais", lambda: _FonteCanaisFalsa())

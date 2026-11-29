@@ -15,6 +15,7 @@ views_medias = 1500         # pendências, item 14
 retencao_media = 0.40       # pendências, item 14
 
 [cota]
-# CONFERIR no Google Cloud Console a cota diária do projeto antes de usar.
-limite_diario = 10000
+# Limites conferidos no Google Cloud Console em 29/11/2026 (projeto Sonda).
+limite_diario = 10000       # "Queries per day": cota geral (ainda não usada pelo código)
+limite_buscas_dia = 100     # "Search Queries per day": balde próprio da search.list
 margem_seguranca = 0.10     # para antes de chegar a 90% do limite

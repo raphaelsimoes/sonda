@@ -4,6 +4,7 @@ A infraestrutura implementa estes Protocols; os testes usam versões falsas.
 """
 
 from collections.abc import Sequence
+from datetime import date
 from typing import Protocol
 
 from sonda.dominio.aparicoes import Achado
@@ -23,6 +24,14 @@ class FonteCanais(Protocol):
 
 class FonteBusca(Protocol):
     def buscar(self, termo: str, idioma: Idioma, janela: Janela | None = None) -> list[Achado]: ...
+
+
+class RegistroConsumo(Protocol):
+    """Quantas buscas já foram gastas em cada dia da cota (horário do Pacífico)."""
+
+    def buscas_do_dia(self, dia: date) -> int: ...
+
+    def somar_buscas(self, dia: date, quantidade: int) -> None: ...
 
 
 class FonteCandidatos(Protocol):

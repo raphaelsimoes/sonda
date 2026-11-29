@@ -14,8 +14,15 @@ class ErroDeConfiguracao(ErroSonda):
 
 
 @dataclass(frozen=True)
+class CotaConfig:
+    limite_buscas_dia: int
+    margem_seguranca: float
+
+
+@dataclass(frozen=True)
 class Configuracao:
     limiares: Limiares
+    cota: CotaConfig
 
 
 def carregar_configuracao(caminho: Path) -> Configuracao:
@@ -27,7 +34,20 @@ def carregar_configuracao(caminho: Path) -> Configuracao:
             videos_minimos_canal=_valor(dados, "outliers", "videos_minimos_canal", int),
             vizinhos=_valor(dados, "outliers", "vizinhos", int),
         ),
+        cota=_ler_cota(dados),
     )
+
+
+def _ler_cota(dados: dict[str, Any]) -> CotaConfig:
+    limite = _valor(dados, "cota", "limite_buscas_dia", int)
+    margem = float(_valor(dados, "cota", "margem_seguranca", (int, float)))
+    if limite < 1:
+        raise ErroDeConfiguracao(f"Valor inválido em 'cota.limite_buscas_dia': {limite!r}.")
+    if not 0 <= margem < 1:
+        raise ErroDeConfiguracao(
+            f"Valor inválido em 'cota.margem_seguranca': {margem!r} (use de 0 até menos de 1)."
+        )
+    return CotaConfig(limite_buscas_dia=limite, margem_seguranca=margem)
 
 
 def _ler_toml(caminho: Path) -> dict[str, Any]:

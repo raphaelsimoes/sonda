@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "Sonda o canal e o nicho do YouTube para ajudar a escolher o próximo vídeo."
 readme = "README.md"
 requires-python = ">=3.14,<3.15"
-dependencies = ["google-api-python-client (>=2.202.0,<3.0.0)", "google-auth-oauthlib (>=1.5.0,<2.0.0)"]
+dependencies = ["google-api-python-client (>=2.202.0,<3.0.0)", "google-auth-oauthlib (>=1.5.0,<2.0.0)", "tzdata (>=2026.6,<2027.0)"]
 
 [project.scripts]
 sonda = "sonda.apresentacao.cli:main"

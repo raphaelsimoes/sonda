@@ -7,10 +7,12 @@ from sonda.aplicacao.portas import (
     FonteVideos,
     RepositorioCandidatos,
     RepositorioLista,
+    RegistroConsumo,
     RepositorioPalavras,
 )
 from sonda.infraestrutura.candidatos_sqlite import RepositorioCandidatosSqlite
 from sonda.infraestrutura.config import Configuracao, carregar_configuracao
+from sonda.infraestrutura.consumo_sqlite import RegistroConsumoSqlite
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
 from sonda.infraestrutura.segredos import ler_chave
@@ -37,6 +39,10 @@ def repositorio_candidatos() -> RepositorioCandidatos:
 
 def repositorio_palavras() -> RepositorioPalavras:
     return RepositorioPalavrasSqlite(CAMINHO_BANCO)
+
+
+def registro_consumo() -> RegistroConsumo:
+    return RegistroConsumoSqlite(CAMINHO_BANCO)
 
 
 def fonte_de_videos() -> FonteVideos:
