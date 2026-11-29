@@ -5,10 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sonda.dominio.erros import ErroSonda
 from sonda.dominio.outliers import Limiares
 
 
-class ErroDeConfiguracao(Exception):
+class ErroDeConfiguracao(ErroSonda):
     """Configuração ausente ou inválida, com mensagem pronta para mostrar."""
 
 

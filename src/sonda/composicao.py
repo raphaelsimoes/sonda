@@ -1,0 +1,21 @@
+"""Ponto único de montagem: liga as portas às implementações concretas."""
+
+from pathlib import Path
+
+from sonda.aplicacao.portas import FonteVideos
+from sonda.infraestrutura.config import Configuracao, carregar_configuracao
+from sonda.infraestrutura.segredos import ler_chave
+from sonda.infraestrutura.youtube.data_api import FonteDataApi
+from sonda.infraestrutura.youtube.transporte import TransporteGoogle
+
+RAIZ_DO_PROJETO = Path(__file__).resolve().parents[2]
+CAMINHO_CONFIG = RAIZ_DO_PROJETO / "config" / "sonda.toml"
+CAMINHO_CHAVE = RAIZ_DO_PROJETO / "config" / "segredos" / "chave_data_api.txt"
+
+
+def configuracao() -> Configuracao:
+    return carregar_configuracao(CAMINHO_CONFIG)
+
+
+def fonte_de_videos() -> FonteVideos:
+    return FonteDataApi(TransporteGoogle.com_chave(ler_chave(CAMINHO_CHAVE)))

@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from datetime import datetime, timedelta
 from typing import Any, Protocol
 
+from sonda.dominio.erros import ErroSonda
 from sonda.dominio.modelos import Video
 from sonda.dominio.tipo_video import classificar_tipo
 
@@ -46,7 +47,7 @@ def converter_video(item: dict[str, Any]) -> Video | None:
     )
 
 
-class CanalNaoEncontrado(Exception):
+class CanalNaoEncontrado(ErroSonda):
     """O canal pedido não existe ou não é público."""
 
 
