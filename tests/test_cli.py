@@ -17,6 +17,8 @@ from sonda.infraestrutura.config import Configuracao, CotaConfig
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
 from sonda.aplicacao.ativar_relatorio_alcance import ResultadoAtivacao
+from sonda.aplicacao.consultar_relatorios_alcance import ConsultaAlcance, SemJobDeAlcance
+from sonda.dominio.relatorio_lote import RelatorioGerado
 from sonda.infraestrutura.youtube.login import ClienteAusente, LoginAusente
 
 
@@ -1111,4 +1113,54 @@ def test_canal_ativar_ctr_sem_login_explica_sem_traceback(
 
 def test_canal_sem_acao_mostra_as_acoes(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["canal"]) == 1
+    assert "canal ativar-ctr" in capsys.readouterr().err
+
+
+# --- sonda canal ver-ctr --------------------------------------------------
+
+
+def _consulta(monkeypatch: pytest.MonkeyPatch, resultado: ConsultaAlcance | Exception) -> None:
+    def consultar(jobs: object) -> ConsultaAlcance:
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    monkeypatch.setattr(composicao, "gerenciador_de_jobs", lambda: object())
+    monkeypatch.setattr("sonda.apresentacao.cli.consultar_relatorios_de_alcance", consultar)
+
+
+def test_canal_ver_ctr_sem_relatorio_diz_que_ainda_nao_saiu(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _consulta(monkeypatch, ConsultaAlcance(job_id="job-1", relatorios=[]))
+
+    assert main(["canal", "ver-ctr"]) == 0
+
+    assert "Ainda não saiu nenhum relatório" in capsys.readouterr().out
+
+
+def test_canal_ver_ctr_lista_periodo_e_quantidade(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    relatorio = RelatorioGerado(
+        inicio=datetime(2026, 12, 2, 8, tzinfo=UTC),
+        fim=datetime(2026, 12, 3, 8, tzinfo=UTC),
+        pronto_em=datetime(2026, 12, 3, 20, 15, tzinfo=UTC),
+    )
+    _consulta(monkeypatch, ConsultaAlcance(job_id="job-1", relatorios=[relatorio, relatorio]))
+
+    assert main(["canal", "ver-ctr"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "2 relatórios" in saida
+    assert "02/12/2026" in saida
+    assert "03/12/2026" in saida
+
+
+def test_canal_ver_ctr_sem_job_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _consulta(monkeypatch, SemJobDeAlcance("Ainda não há job. Rode: ... canal ativar-ctr"))
+
+    assert main(["canal", "ver-ctr"]) == 1
     assert "canal ativar-ctr" in capsys.readouterr().err

@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 from sonda import composicao
 from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
+from sonda.aplicacao.consultar_relatorios_alcance import consultar_relatorios_de_alcance
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
 from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta, descobrir_candidatos
@@ -60,12 +61,19 @@ JANELA_MESES_PADRAO = 3  # trimestre
 
 
 def _canal(args: argparse.Namespace) -> int:
-    if args.acao != "ativar-ctr":
-        print(
-            "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr",
-            file=sys.stderr,
-        )
-        return 1
+    if args.acao == "ativar-ctr":
+        return _ativar_ctr()
+    if args.acao == "ver-ctr":
+        return _ver_ctr()
+    print(
+        "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr "
+        "ou canal ver-ctr",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _ativar_ctr() -> int:
     resultado = ativar_relatorio_de_alcance(composicao.gerenciador_de_jobs())
     if resultado.criado:
         print("Relatório de impressões e CTR ativado.")
@@ -73,6 +81,24 @@ def _canal(args: argparse.Namespace) -> int:
     else:
         print("O relatório de impressões e CTR já estava ativado. Nada foi criado.")
     return 0
+
+
+def _ver_ctr() -> int:
+    consulta = consultar_relatorios_de_alcance(composicao.gerenciador_de_jobs())
+    if not consulta.relatorios:
+        print("Ainda não saiu nenhum relatório. O primeiro vem em até 24 horas da criação do job.")
+        return 0
+    quantidade = len(consulta.relatorios)
+    rotulo = "1 relatório" if quantidade == 1 else f"{quantidade} relatórios"
+    print(f"O YouTube já gerou {rotulo} de impressões e CTR (períodos em UTC):")
+    for relatorio in consulta.relatorios:
+        periodo = f"{_data_hora(relatorio.inicio)} a {_data_hora(relatorio.fim)}"
+        print(f"  {periodo} (pronto em {_data_hora(relatorio.pronto_em.astimezone())})")
+    return 0
+
+
+def _data_hora(momento: datetime) -> str:
+    return momento.strftime("%d/%m/%Y %H:%M")
 
 
 def _configurar(args: argparse.Namespace) -> int:
@@ -482,6 +508,8 @@ def criar_parser() -> argparse.ArgumentParser:
     acoes_canal = canal.add_subparsers(dest="acao", metavar="acao")
     ajuda_ctr = "Ativa o relatório diário de impressões e CTR das miniaturas (Reporting API)."
     acoes_canal.add_parser("ativar-ctr", help=ajuda_ctr, description=ajuda_ctr)
+    ajuda_ver = "Mostra quais relatórios de impressões e CTR o YouTube já gerou (só consulta)."
+    acoes_canal.add_parser("ver-ctr", help=ajuda_ver, description=ajuda_ver)
     configurar = subparsers.choices["configurar"]
     configurar.set_defaults(executar=_configurar)
     acoes_configurar = configurar.add_subparsers(dest="acao", metavar="acao")

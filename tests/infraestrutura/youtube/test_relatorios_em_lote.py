@@ -1,4 +1,5 @@
 import json
+from datetime import UTC, datetime
 from typing import Any
 
 import httplib2
@@ -30,8 +31,15 @@ class _Requisicao:
 class _Recurso:
     """Imita servico.jobs(): .list(**p) e .create(body=...), com páginas em sequência."""
 
-    def __init__(self, nome: str, respostas: list[Any], chamadas: list[tuple[str, str, dict]]):
-        self._nome, self._respostas, self._chamadas = nome, list(respostas), chamadas
+    def __init__(
+        self,
+        nome: str,
+        respostas: list[Any],
+        chamadas: list[tuple[str, str, dict]],
+        reports: list[Any] | None = None,
+    ):
+        self._nome, self._respostas, self._chamadas = nome, respostas, chamadas
+        self._reports = reports or []
 
     def list(self, **parametros: Any) -> _Requisicao:
         self._chamadas.append((self._nome, "list", parametros))
@@ -40,6 +48,9 @@ class _Recurso:
     def create(self, **parametros: Any) -> _Requisicao:
         self._chamadas.append((self._nome, "create", parametros))
         return _Requisicao(self._respostas.pop(0))
+
+    def reports(self) -> "_Recurso":
+        return _Recurso("jobs.reports", self._reports, self._chamadas)
 
 
 class ServicoFalso:
@@ -51,7 +62,9 @@ class ServicoFalso:
         return _Recurso("reportTypes", self._respostas["reportTypes"], self.chamadas)
 
     def jobs(self) -> _Recurso:
-        return _Recurso("jobs", self._respostas["jobs"], self.chamadas)
+        return _Recurso(
+            "jobs", self._respostas.get("jobs", []), self.chamadas, self._respostas.get("reports")
+        )
 
 
 def test_tipos_disponiveis_junta_todas_as_paginas() -> None:
@@ -119,3 +132,51 @@ def test_outros_erros_dizem_o_status_e_nunca_mostram_o_token() -> None:
 
     assert "ya29" not in str(erro.value)
     assert erro.value.__cause__ is None
+
+
+def _item_de_relatorio(inicio: str, fim: str, criado: str) -> dict[str, str]:
+    return {
+        "id": "r",
+        "jobId": "job-1",
+        "startTime": inicio,
+        "endTime": fim,
+        "createTime": criado,
+        "downloadUrl": "https://youtubereporting.googleapis.com/v1/media/x",
+    }
+
+
+def test_relatorios_do_job_le_os_horarios_junta_paginas_e_pede_pelo_job() -> None:
+    servico = ServicoFalso(
+        reports=[
+            {
+                "reports": [
+                    _item_de_relatorio(
+                        "2026-12-02T08:00:00Z", "2026-12-03T08:00:00Z", "2026-12-03T20:15:30.123Z"
+                    )
+                ],
+                "nextPageToken": "p2",
+            },
+            {
+                "reports": [
+                    _item_de_relatorio(
+                        "2026-12-03T08:00:00Z", "2026-12-04T08:00:00Z", "2026-12-04T20:00:00Z"
+                    )
+                ]
+            },
+        ]
+    )
+
+    relatorios = RelatoriosEmLote(servico).relatorios_do_job("job-1")
+
+    assert [r.inicio for r in relatorios] == [
+        datetime(2026, 12, 2, 8, tzinfo=UTC),
+        datetime(2026, 12, 3, 8, tzinfo=UTC),
+    ]
+    assert relatorios[0].fim == datetime(2026, 12, 3, 8, tzinfo=UTC)
+    assert relatorios[0].pronto_em.tzinfo is not None
+    assert [c[2]["jobId"] for c in servico.chamadas] == ["job-1", "job-1"]
+    assert servico.chamadas[1][2]["pageToken"] == "p2"
+
+
+def test_job_sem_relatorios_ainda_devolve_lista_vazia() -> None:
+    assert RelatoriosEmLote(ServicoFalso(reports=[{}])).relatorios_do_job("job-1") == []

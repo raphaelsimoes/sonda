@@ -14,6 +14,7 @@ from sonda.dominio.janelas import Janela
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.palavras import Idioma, Palavra
 from sonda.dominio.relatorio import RelatorioOutliers
+from sonda.dominio.relatorio_lote import RelatorioGerado
 
 
 class FonteVideos(Protocol):
@@ -72,3 +73,5 @@ class GerenciadorJobs(Protocol):
     def jobs_do_tipo(self, tipo: str) -> list[str]: ...
 
     def criar_job(self, tipo: str, nome: str) -> str: ...
+
+    def relatorios_do_job(self, job_id: str) -> list[RelatorioGerado]: ...

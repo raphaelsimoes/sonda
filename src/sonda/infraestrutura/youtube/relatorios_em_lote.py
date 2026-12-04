@@ -4,6 +4,7 @@ As mensagens de erro nunca incluem a URL da chamada nem o token.
 """
 
 from collections.abc import Callable
+from datetime import datetime
 from typing import Any
 
 from google.oauth2.credentials import Credentials
@@ -11,6 +12,7 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
 from sonda.dominio.erros import ErroSonda
+from sonda.dominio.relatorio_lote import RelatorioGerado
 
 MOTIVOS_DE_API_DESATIVADA = frozenset({"accessNotConfigured", "SERVICE_DISABLED"})
 
@@ -41,6 +43,20 @@ class RelatoriosEmLote:
     def criar_job(self, tipo: str, nome: str) -> str:
         corpo = {"reportTypeId": tipo, "name": nome}
         return str(self._executar(lambda: self._servico.jobs().create(body=corpo))["id"])
+
+    def relatorios_do_job(self, job_id: str) -> list[RelatorioGerado]:
+        def listar(**parametros: Any) -> Any:
+            return self._servico.jobs().reports().list(jobId=job_id, **parametros)
+
+        itens = self._todas_as_paginas(listar, "reports")
+        return [
+            RelatorioGerado(
+                inicio=datetime.fromisoformat(item["startTime"]),
+                fim=datetime.fromisoformat(item["endTime"]),
+                pronto_em=datetime.fromisoformat(item["createTime"]),
+            )
+            for item in itens
+        ]
 
     def _todas_as_paginas(self, listar: Callable[..., Any], chave: str) -> list[dict[str, Any]]:
         itens: list[dict[str, Any]] = []
