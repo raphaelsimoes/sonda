@@ -24,13 +24,17 @@ from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.segredos import ler_chave
 from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
+from sonda.infraestrutura.youtube.login import fazer_login as _fazer_login
+from sonda.infraestrutura.youtube.login import localizar_cliente
 from sonda.infraestrutura.youtube.transporte import TransporteGoogle
 
 RAIZ_DO_PROJETO = Path(__file__).resolve().parents[2]
 CAMINHO_CONFIG = RAIZ_DO_PROJETO / "config" / "sonda.toml"
 CAMINHO_BANCO = RAIZ_DO_PROJETO / "dados" / "sonda.db"
 PASTA_RELATORIOS = RAIZ_DO_PROJETO / "relatorios"
-CAMINHO_CHAVE = RAIZ_DO_PROJETO / "config" / "segredos" / "chave_data_api.txt"
+PASTA_SEGREDOS = RAIZ_DO_PROJETO / "config" / "segredos"
+CAMINHO_CHAVE = PASTA_SEGREDOS / "chave_data_api.txt"
+CAMINHO_TOKEN = PASTA_SEGREDOS / "token_analytics.json"
 
 
 def configuracao() -> Configuracao:
@@ -81,3 +85,8 @@ def fonte_de_canais() -> FonteCanais:
 
 def _fonte_data_api() -> FonteDataApi:
     return FonteDataApi(TransporteGoogle.com_chave(ler_chave(CAMINHO_CHAVE)))
+
+
+def fazer_login() -> None:
+    """Login do canal no navegador (Analytics API); grava o token em config/segredos/."""
+    _fazer_login(localizar_cliente(PASTA_SEGREDOS), CAMINHO_TOKEN)

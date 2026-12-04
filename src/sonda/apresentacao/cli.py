@@ -40,6 +40,7 @@ from sonda.dominio.modelos import Canal, Outlier
 from sonda.dominio.palavras import Idioma, Palavra
 
 SUBCOMANDOS: dict[str, str] = {
+    "configurar": "Prepara o app: login do canal (Google).",
     "canal": "Coleta as métricas do meu canal (Analytics API).",
     "descobrir": "Busca canais candidatos por palavras-chave.",
     "candidatos": "Mostra os candidatos a decidir e registra a decisão (aprovar, rejeitar, adiar).",
@@ -60,6 +61,20 @@ JANELA_MESES_PADRAO = 3  # trimestre
 def _ainda_nao_implementado(args: argparse.Namespace) -> int:
     print(f"O comando '{args.comando}' ainda não foi implementado.", file=sys.stderr)
     return 1
+
+
+def _configurar(args: argparse.Namespace) -> int:
+    if args.acao != "login":
+        print(
+            "Diga o que configurar. Por enquanto: poetry run python -m sonda configurar login",
+            file=sys.stderr,
+        )
+        return 1
+    print("Vou abrir o navegador para o login do canal. Entre com a conta do canal.")
+    print('Se o Google disser "app não verificado": clique em Avançado e depois em Acessar Sonda.')
+    composicao.fazer_login()
+    print("Login feito. No modo de teste do Google ele vale por 7 dias; depois, repita este comando.")
+    return 0
 
 
 def _outliers(args: argparse.Namespace) -> int:
@@ -451,6 +466,11 @@ def criar_parser() -> argparse.ArgumentParser:
         help="ID do canal (UC...); pode repetir. Sem ele, usa a lista de acompanhamento.",
     )
     relatorio.set_defaults(executar=_relatorio)
+    configurar = subparsers.choices["configurar"]
+    configurar.set_defaults(executar=_configurar)
+    acoes_configurar = configurar.add_subparsers(dest="acao", metavar="acao")
+    ajuda_login = "Abre o navegador para o login do canal e guarda o token."
+    acoes_configurar.add_parser("login", help=ajuda_login, description=ajuda_login)
     _configurar_lista(subparsers.choices["lista"])
     _configurar_palavras(subparsers.choices["palavras"])
     _configurar_candidatos(subparsers.choices["candidatos"])

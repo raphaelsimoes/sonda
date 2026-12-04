@@ -16,6 +16,7 @@ from sonda.dominio.tipo_video import TipoVideo
 from sonda.infraestrutura.config import Configuracao, CotaConfig
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
+from sonda.infraestrutura.youtube.login import ClienteAusente
 
 
 @pytest.mark.parametrize("comando", SUBCOMANDOS)
@@ -1032,3 +1033,37 @@ def test_sugerir_numeros_precisam_ser_positivos(
     with pytest.raises(SystemExit) as saida:
         main(["palavras", "sugerir", opcao, "0"])
     assert saida.value.code == 2
+
+
+# --- sonda configurar login -----------------------------------------------
+
+
+def test_configurar_login_faz_o_login_e_avisa_do_prazo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    chamadas: list[str] = []
+    monkeypatch.setattr(composicao, "fazer_login", lambda: chamadas.append("login"))
+
+    assert main(["configurar", "login"]) == 0
+
+    saida = capsys.readouterr().out
+    assert chamadas == ["login"]
+    assert "Login feito" in saida
+    assert "7 dias" in saida
+
+
+def test_configurar_login_sem_o_json_do_cliente_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def falhar() -> None:
+        raise ClienteAusente("Falta o arquivo client_secret*.json em config/segredos.")
+
+    monkeypatch.setattr(composicao, "fazer_login", falhar)
+
+    assert main(["configurar", "login"]) == 1
+    assert "client_secret" in capsys.readouterr().err
+
+
+def test_configurar_sem_acao_mostra_as_acoes(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["configurar"]) == 1
+    assert "configurar login" in capsys.readouterr().err
