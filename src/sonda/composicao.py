@@ -9,6 +9,7 @@ from sonda.aplicacao.portas import (
     FonteCandidatos,
     FonteCanais,
     FonteVideos,
+    GerenciadorJobs,
     GravadorRelatorios,
     RegistroConsumo,
     RepositorioCandidatos,
@@ -25,7 +26,8 @@ from sonda.infraestrutura.segredos import ler_chave
 from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
 from sonda.infraestrutura.youtube.login import fazer_login as _fazer_login
-from sonda.infraestrutura.youtube.login import localizar_cliente
+from sonda.infraestrutura.youtube.login import localizar_cliente, obter_credenciais
+from sonda.infraestrutura.youtube.relatorios_em_lote import RelatoriosEmLote
 from sonda.infraestrutura.youtube.transporte import TransporteGoogle
 
 RAIZ_DO_PROJETO = Path(__file__).resolve().parents[2]
@@ -90,3 +92,8 @@ def _fonte_data_api() -> FonteDataApi:
 def fazer_login() -> None:
     """Login do canal no navegador (Analytics API); grava o token em config/segredos/."""
     _fazer_login(localizar_cliente(PASTA_SEGREDOS), CAMINHO_TOKEN)
+
+
+def gerenciador_de_jobs() -> GerenciadorJobs:
+    """Jobs da Reporting API, com o login do canal (renova o token se preciso)."""
+    return RelatoriosEmLote.com_credenciais(obter_credenciais(CAMINHO_TOKEN))

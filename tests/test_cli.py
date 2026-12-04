@@ -16,7 +16,8 @@ from sonda.dominio.tipo_video import TipoVideo
 from sonda.infraestrutura.config import Configuracao, CotaConfig
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
-from sonda.infraestrutura.youtube.login import ClienteAusente
+from sonda.aplicacao.ativar_relatorio_alcance import ResultadoAtivacao
+from sonda.infraestrutura.youtube.login import ClienteAusente, LoginAusente
 
 
 @pytest.mark.parametrize("comando", SUBCOMANDOS)
@@ -29,11 +30,6 @@ def test_sem_subcomando_mostra_erro() -> None:
     with pytest.raises(SystemExit) as saida:
         main([])
     assert saida.value.code == 2
-
-
-def test_subcomando_nao_implementado_retorna_1(capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["canal"]) == 1
-    assert "ainda não foi implementado" in capsys.readouterr().err
 
 
 # --- sonda outliers -------------------------------------------------------
@@ -1067,3 +1063,52 @@ def test_configurar_login_sem_o_json_do_cliente_explica_sem_traceback(
 def test_configurar_sem_acao_mostra_as_acoes(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["configurar"]) == 1
     assert "configurar login" in capsys.readouterr().err
+
+
+# --- sonda canal ativar-ctr -----------------------------------------------
+
+
+def test_canal_ativar_ctr_cria_o_job_e_avisa_do_prazo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(composicao, "gerenciador_de_jobs", lambda: object())
+    monkeypatch.setattr(
+        "sonda.apresentacao.cli.ativar_relatorio_de_alcance",
+        lambda jobs: ResultadoAtivacao(job_id="job-1", criado=True),
+    )
+
+    assert main(["canal", "ativar-ctr"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "ativado" in saida
+    assert "24 horas" in saida
+
+
+def test_canal_ativar_ctr_com_job_existente_diz_que_ja_estava(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(composicao, "gerenciador_de_jobs", lambda: object())
+    monkeypatch.setattr(
+        "sonda.apresentacao.cli.ativar_relatorio_de_alcance",
+        lambda jobs: ResultadoAtivacao(job_id="job-1", criado=False),
+    )
+
+    assert main(["canal", "ativar-ctr"]) == 0
+    assert "já estava ativado" in capsys.readouterr().out
+
+
+def test_canal_ativar_ctr_sem_login_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def sem_login() -> None:
+        raise LoginAusente("Ainda não há login do canal. Rode: ... configurar login")
+
+    monkeypatch.setattr(composicao, "gerenciador_de_jobs", sem_login)
+
+    assert main(["canal", "ativar-ctr"]) == 1
+    assert "configurar login" in capsys.readouterr().err
+
+
+def test_canal_sem_acao_mostra_as_acoes(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["canal"]) == 1
+    assert "canal ativar-ctr" in capsys.readouterr().err

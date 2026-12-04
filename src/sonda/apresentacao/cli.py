@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 
 from sonda import composicao
+from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
 from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta, descobrir_candidatos
@@ -58,9 +59,20 @@ ULTIMOS_MESES_PADRAO = 24  # período padrão da varredura (decidido em 29/11/20
 JANELA_MESES_PADRAO = 3  # trimestre
 
 
-def _ainda_nao_implementado(args: argparse.Namespace) -> int:
-    print(f"O comando '{args.comando}' ainda não foi implementado.", file=sys.stderr)
-    return 1
+def _canal(args: argparse.Namespace) -> int:
+    if args.acao != "ativar-ctr":
+        print(
+            "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr",
+            file=sys.stderr,
+        )
+        return 1
+    resultado = ativar_relatorio_de_alcance(composicao.gerenciador_de_jobs())
+    if resultado.criado:
+        print("Relatório de impressões e CTR ativado.")
+        print("O primeiro relatório do YouTube aparece em até 24 horas; depois sai um por dia.")
+    else:
+        print("O relatório de impressões e CTR já estava ativado. Nada foi criado.")
+    return 0
 
 
 def _configurar(args: argparse.Namespace) -> int:
@@ -449,7 +461,6 @@ def criar_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="comando", required=True, metavar="comando")
     for nome, ajuda in SUBCOMANDOS.items():
         subparser = subparsers.add_parser(nome, help=ajuda, description=ajuda)
-        subparser.set_defaults(executar=_ainda_nao_implementado)
     outliers = subparsers.choices["outliers"]
     outliers.add_argument(
         "--canal",
@@ -466,6 +477,11 @@ def criar_parser() -> argparse.ArgumentParser:
         help="ID do canal (UC...); pode repetir. Sem ele, usa a lista de acompanhamento.",
     )
     relatorio.set_defaults(executar=_relatorio)
+    canal = subparsers.choices["canal"]
+    canal.set_defaults(executar=_canal)
+    acoes_canal = canal.add_subparsers(dest="acao", metavar="acao")
+    ajuda_ctr = "Ativa o relatório diário de impressões e CTR das miniaturas (Reporting API)."
+    acoes_canal.add_parser("ativar-ctr", help=ajuda_ctr, description=ajuda_ctr)
     configurar = subparsers.choices["configurar"]
     configurar.set_defaults(executar=_configurar)
     acoes_configurar = configurar.add_subparsers(dest="acao", metavar="acao")
