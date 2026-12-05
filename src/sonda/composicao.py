@@ -4,9 +4,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sonda.aplicacao.controlar_cota_busca import FonteBuscaContada
+from sonda.aplicacao.fonte_sob_demanda import FonteDetalhesSobDemanda
 from sonda.aplicacao.portas import (
     FonteBusca,
     FonteCandidatos,
+    FonteDetalhesDeVideos,
     FonteCanais,
     FonteVideos,
     GerenciadorJobs,
@@ -83,6 +85,11 @@ def fonte_de_busca() -> FonteBusca:
 
 def fonte_de_candidatos() -> FonteCandidatos:
     return _fonte_data_api()
+
+
+def fonte_de_titulos() -> FonteDetalhesDeVideos:
+    """Títulos pela Data API; a chave só é lida quando alguém pede títulos."""
+    return FonteDetalhesSobDemanda(fonte_de_candidatos)
 
 
 def fonte_de_videos() -> FonteVideos:

@@ -1197,8 +1197,12 @@ def _alcance(
             raise resultado
         return resultado
 
+    def montaria_antecipada() -> object:
+        raise AssertionError("ver-alcance não pode ler a chave antes de precisar dos títulos")
+
     monkeypatch.setattr(composicao, "repositorio_alcance", lambda: object())
-    monkeypatch.setattr(composicao, "fonte_de_candidatos", lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_titulos", lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_candidatos", montaria_antecipada)
     monkeypatch.setattr("sonda.apresentacao.cli.ver_alcance", ver)
     return recebidos
 

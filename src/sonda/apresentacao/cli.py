@@ -85,7 +85,7 @@ LARGURA_DO_TITULO = 44
 
 
 def _ver_alcance(dias: int) -> int:
-    painel = ver_alcance(composicao.repositorio_alcance(), composicao.fonte_de_candidatos(), dias)
+    painel = ver_alcance(composicao.repositorio_alcance(), composicao.fonte_de_titulos(), dias)
     periodo = f"{painel.inicio:%d/%m/%Y} a {painel.fim:%d/%m/%Y}"
     print(
         f"Alcance dos vídeos de {periodo} "
