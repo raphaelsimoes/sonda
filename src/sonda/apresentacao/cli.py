@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 from sonda import composicao
 from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
+from sonda.aplicacao.atualizar_canal import LIMITE_DE_VIDEOS, ResultadoAtualizacao, atualizar_canal
 from sonda.aplicacao.baixar_alcance import baixar_alcance
 from sonda.aplicacao.baixar_desempenho import baixar_desempenho
 from sonda.aplicacao.baixar_retencao import baixar_retencao
@@ -102,6 +103,8 @@ def _canal(args: argparse.Namespace) -> int:
         return _ver_fontes(args.dias, args.video)
     if args.acao == "relatorio":
         return _relatorio_do_canal(args.dias)
+    if args.acao == "atualizar":
+        return _atualizar(args.dias)
     print(
         "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr, "
         "canal ver-ctr, canal baixar-ctr, canal ver-alcance, canal baixar-desempenho "
@@ -306,6 +309,54 @@ def _relatorio_do_canal(dias: int) -> int:
             "a seção \"O que falta baixar\" traz os comandos."
         )
     return 0
+
+
+def _atualizar(dias: int) -> int:
+    print(f"Atualizando o canal ({dias} dias)...")
+    resultado = atualizar_canal(
+        composicao.relatorios_em_lote(),
+        composicao.fonte_de_analytics(),
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.repositorio_retencao(),
+        composicao.repositorio_trafego(),
+        dias,
+        print,
+    )
+    _resumo_da_atualizacao(resultado)
+    return 0
+
+
+def _resumo_da_atualizacao(resultado: ResultadoAtualizacao) -> None:
+    alcance = resultado.alcance
+    print("Pronto.")
+    if alcance.dias_novos == 0:
+        print(f"  Alcance: nenhum dia novo ({alcance.dias_ja_guardados} já guardados).")
+    else:
+        novos = "1 dia novo" if alcance.dias_novos == 1 else f"{alcance.dias_novos} dias novos"
+        ja = alcance.dias_ja_guardados
+        guardados = "1 já estava guardado" if ja == 1 else f"{ja} já estavam guardados"
+        print(f"  Alcance: {novos}; {guardados}.")
+    desempenho = resultado.desempenho
+    periodo = f"{desempenho.inicio:%d/%m/%Y} a {desempenho.fim:%d/%m/%Y}"
+    videos = "1 vídeo" if desempenho.videos == 1 else f"{desempenho.videos} vídeos"
+    print(f"  Desempenho: {videos} de {periodo}.")
+    if resultado.videos:
+        print(f"  Retenção: {resultado.retencoes} de {resultado.videos} vídeos.")
+        print(f"  Fontes de tráfego: {resultado.fontes} de {resultado.videos} vídeos.")
+    else:
+        print("  Nenhum vídeo teve views no período: retenção e fontes de tráfego não foram baixadas.")
+    if resultado.videos_fora_do_limite:
+        print(
+            f"Só os {LIMITE_DE_VIDEOS} mais vistos entram na retenção e nas fontes; "
+            f"{resultado.videos_fora_do_limite} ficaram de fora."
+        )
+    if resultado.falhas:
+        print(f"{len(resultado.falhas)} itens não foram baixados:")
+        for mensagem in dict.fromkeys(falha.mensagem for falha in resultado.falhas):
+            quais = sorted({f"{f.etapa} de {f.video_id}" for f in resultado.falhas if f.mensagem == mensagem})
+            print(f"  - {mensagem} ({', '.join(quais)})")
+    print("Para gerar o relatório: poetry run python -m sonda canal relatorio")
 
 
 LARGURA_DA_FONTE = 34
@@ -868,6 +919,13 @@ def criar_parser() -> argparse.ArgumentParser:
     ver_retencao_parser = acoes_canal.add_parser(
         "ver-retencao", help=ajuda_ver_retencao, description=ajuda_ver_retencao
     )
+    ajuda_atualizar = (
+        "Atualiza tudo de uma vez: alcance (só os dias novos), desempenho e, para os vídeos mais "
+        f"vistos (até {LIMITE_DE_VIDEOS}), retenção e fontes de tráfego."
+    )
+    atualizar_parser = acoes_canal.add_parser(
+        "atualizar", help=ajuda_atualizar, description=ajuda_atualizar
+    )
     ajuda_relatorio_canal = (
         "Gera o relatório do canal (.md e .csv) com funil, retenção e fontes de tráfego, lendo o "
         "que já foi baixado (só 1 unidade de cota da Data API para títulos e durações)."
@@ -906,6 +964,7 @@ def criar_parser() -> argparse.ArgumentParser:
         baixar_fontes_parser,
         ver_fontes_parser,
         relatorio_canal_parser,
+        atualizar_parser,
     ):
         parser_do_periodo.add_argument(
             "--dias",

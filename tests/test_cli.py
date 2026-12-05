@@ -23,6 +23,7 @@ from sonda.aplicacao.ver_alcance import PainelAlcance, SemAlcanceGuardado, Video
 from sonda.aplicacao.baixar_desempenho import ResultadoDesempenho
 from sonda.aplicacao.ver_funil import PainelFunil, VideoNoFunil
 from sonda.dominio.desempenho import DesempenhoVideo
+from sonda.aplicacao.atualizar_canal import Falha, ResultadoAtualizacao
 from sonda.aplicacao.gerar_relatorio_canal import ResultadoRelatorioCanal
 from sonda.aplicacao.baixar_trafego import ResultadoTrafego
 from sonda.aplicacao.ver_trafego import PainelTrafego
@@ -2121,3 +2122,125 @@ def test_canal_relatorio_sem_alcance_explica_sem_traceback(
 
     assert main(["canal", "relatorio"]) == 1
     assert "canal baixar-ctr" in capsys.readouterr().err
+
+
+# --- sonda canal atualizar ------------------------------------------------
+
+
+def _resultado_da_atualizacao(
+    dias_novos: int = 2, ja: int = 31, videos: int = 5, retencoes: int = 5, fontes: int = 5,
+    fora: int = 0, falhas: list[Falha] | None = None,
+) -> ResultadoAtualizacao:
+    return ResultadoAtualizacao(
+        alcance=ResultadoDownload(dias_novos, ja, dias_novos * 4),
+        desempenho=ResultadoDesempenho(date(2026, 11, 6), date(2026, 12, 5), 5),
+        videos=videos, videos_fora_do_limite=fora, retencoes=retencoes, fontes=fontes,
+        falhas=falhas or [],
+    )
+
+
+def _atualizar_cli(
+    monkeypatch: pytest.MonkeyPatch, resultado: ResultadoAtualizacao | Exception
+) -> list[int]:
+    recebidos: list[int] = []
+
+    def atualizar(
+        relatorios: object, analytics: object, alcance: object, desempenho: object,
+        retencao: object, trafego: object, dias: int, progresso: object,
+    ) -> ResultadoAtualizacao:
+        recebidos.append(dias)
+        progresso("Baixando impressões e CTR (só os dias novos)...")  # type: ignore[operator]
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    for nome in (
+        "relatorios_em_lote", "fonte_de_analytics", "repositorio_alcance",
+        "repositorio_desempenho", "repositorio_retencao", "repositorio_trafego",
+    ):
+        monkeypatch.setattr(composicao, nome, lambda: object())
+    monkeypatch.setattr("sonda.apresentacao.cli.atualizar_canal", atualizar)
+    return recebidos
+
+
+def test_canal_atualizar_mostra_o_andamento_e_o_resumo_de_cada_etapa(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _atualizar_cli(monkeypatch, _resultado_da_atualizacao())
+
+    assert main(["canal", "atualizar"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "Baixando impressões e CTR" in saida  # o andamento aparece durante a atualização
+    assert "2 dias novos" in saida and "31 já estavam guardados" in saida
+    assert "5 vídeos de 06/11/2026 a 05/12/2026" in saida
+    assert "Retenção: 5 de 5 vídeos" in saida
+    assert "Fontes de tráfego: 5 de 5 vídeos" in saida
+    assert "canal relatorio" in saida  # o próximo passo
+    assert recebidos == [28]
+
+
+def test_canal_atualizar_aceita_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _atualizar_cli(monkeypatch, _resultado_da_atualizacao())
+
+    assert main(["canal", "atualizar", "--dias", "7"]) == 0
+    assert recebidos == [7]
+
+
+def test_canal_atualizar_sem_dia_novo_diz_que_o_alcance_ja_estava_em_dia(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _atualizar_cli(monkeypatch, _resultado_da_atualizacao(dias_novos=0, ja=33))
+
+    main(["canal", "atualizar"])
+
+    assert "nenhum dia novo" in capsys.readouterr().out
+
+
+def test_canal_atualizar_avisa_quando_ficaram_videos_de_fora(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _atualizar_cli(monkeypatch, _resultado_da_atualizacao(videos=10, retencoes=10, fontes=10, fora=3))
+
+    main(["canal", "atualizar"])
+
+    saida = capsys.readouterr().out
+    assert "10 mais vistos" in saida and "3 ficaram de fora" in saida
+
+
+def test_canal_atualizar_agrupa_as_falhas_pela_mensagem(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    falhas = [
+        Falha("retenção", "a", "Erro 403 na Analytics API: forbidden"),
+        Falha("fontes de tráfego", "a", "Erro 403 na Analytics API: forbidden"),
+        Falha("retenção", "b", "Erro 403 na Analytics API: forbidden"),
+    ]
+    _atualizar_cli(monkeypatch, _resultado_da_atualizacao(retencoes=3, fontes=4, falhas=falhas))
+
+    assert main(["canal", "atualizar"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "3 itens não foram baixados" in saida
+    assert saida.count("Erro 403 na Analytics API: forbidden") == 1  # a mesma mensagem, uma vez
+
+
+def test_canal_atualizar_sem_videos_nao_mostra_retencao_nem_fontes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _atualizar_cli(monkeypatch, _resultado_da_atualizacao(videos=0, retencoes=0, fontes=0))
+
+    main(["canal", "atualizar"])
+
+    saida = capsys.readouterr().out
+    assert "Retenção:" not in saida and "Fontes de tráfego:" not in saida
+    assert "Nenhum vídeo teve views" in saida
+
+
+def test_canal_atualizar_sem_job_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _atualizar_cli(monkeypatch, SemJobDeAlcance("Ainda não há job. Rode: ... canal ativar-ctr"))
+
+    assert main(["canal", "atualizar"]) == 1
+    assert "canal ativar-ctr" in capsys.readouterr().err

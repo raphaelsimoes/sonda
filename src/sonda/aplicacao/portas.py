@@ -148,3 +148,11 @@ class GerenciadorJobs(Protocol):
     def criar_job(self, tipo: str, nome: str) -> str: ...
 
     def relatorios_do_job(self, job_id: str) -> list[RelatorioGerado]: ...
+
+
+class FonteAnalytics(FonteDesempenho, FonteRetencao, FonteTrafego, Protocol):
+    """A Analytics API inteira: desempenho, retenção e fontes de tráfego."""
+
+
+class RelatoriosDoAlcance(GerenciadorJobs, FonteAlcance, Protocol):
+    """A Reporting API inteira: jobs e download dos relatórios de alcance."""

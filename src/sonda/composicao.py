@@ -8,6 +8,7 @@ from sonda.aplicacao.fonte_sob_demanda import FonteDetalhesSobDemanda
 from sonda.aplicacao.portas import (
     FonteBusca,
     FonteCandidatos,
+    FonteAnalytics,
     FonteDesempenho,
     FonteDetalhesDeVideos,
     FonteCanais,
@@ -156,6 +157,11 @@ def relatorios_em_lote() -> RelatoriosEmLote:
 
 def repositorio_alcance() -> RepositorioAlcance:
     return RepositorioAlcanceSqlite(CAMINHO_BANCO)
+
+
+def fonte_de_analytics() -> FonteAnalytics:
+    """A Analytics API inteira (desempenho, retenção e fontes), com o login do canal."""
+    return AnalyticsApi.com_credenciais(obter_credenciais(CAMINHO_TOKEN))
 
 
 def fonte_de_desempenho() -> FonteDesempenho:
