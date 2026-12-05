@@ -63,6 +63,7 @@ def test_converte_item_da_api_em_video() -> None:
         tipo=TipoVideo.LONGO,
         titulo="O Necronomicon existe?",
         canal_nome="Arquivo Proibido",
+        duracao=timedelta(minutes=12, seconds=3),
     )
 
 

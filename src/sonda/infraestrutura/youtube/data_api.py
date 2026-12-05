@@ -46,6 +46,7 @@ def converter_video(item: dict[str, Any]) -> Video | None:
         tipo=classificar_tipo(duracao, publicado_em),
         titulo=snippet["title"],
         canal_nome=snippet["channelTitle"],
+        duracao=duracao,
     )
 
 

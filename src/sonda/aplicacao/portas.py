@@ -17,6 +17,7 @@ from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.palavras import Idioma, Palavra
 from sonda.dominio.relatorio import RelatorioOutliers
 from sonda.dominio.relatorio_lote import RelatorioGerado
+from sonda.dominio.retencao import CurvaDeRetencao
 
 
 class FonteVideos(Protocol):
@@ -101,6 +102,20 @@ class RepositorioDesempenho(Protocol):
     def guardar(self, inicio: date, fim: date, videos: Sequence[DesempenhoVideo]) -> None: ...
 
     def carregar(self, inicio: date, fim: date) -> list[DesempenhoVideo] | None: ...
+
+
+class FonteRetencao(Protocol):
+    """Curva de retenção de UM vídeo num período (Analytics API, consulta direta)."""
+
+    def retencao_do_video(self, video_id: str, inicio: date, fim: date) -> CurvaDeRetencao: ...
+
+
+class RepositorioRetencao(Protocol):
+    """Curvas já baixadas, por vídeo e período; None = nunca baixada, curva sem pontos = vazia."""
+
+    def guardar(self, inicio: date, fim: date, curva: CurvaDeRetencao) -> None: ...
+
+    def carregar(self, video_id: str, inicio: date, fim: date) -> CurvaDeRetencao | None: ...
 
 
 class GerenciadorJobs(Protocol):

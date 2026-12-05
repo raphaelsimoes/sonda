@@ -1,7 +1,7 @@
 """Modelos do domínio: os dados que circulam entre as camadas."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from sonda.dominio.tipo_video import TipoVideo
 
@@ -15,6 +15,7 @@ class Video:
     tipo: TipoVideo
     titulo: str
     canal_nome: str
+    duracao: timedelta | None = None
 
 
 @dataclass(frozen=True)

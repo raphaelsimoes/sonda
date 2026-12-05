@@ -13,6 +13,7 @@ from googleapiclient.errors import HttpError
 
 from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.erros import ErroSonda
+from sonda.dominio.retencao import CurvaDeRetencao, PontoDeRetencao
 
 MOTIVOS_DE_API_DESATIVADA = frozenset({"accessNotConfigured", "SERVICE_DISABLED"})
 METRICAS = (
@@ -22,6 +23,7 @@ METRICAS = (
     "averageViewPercentage",
     "subscribersGained",
 )
+METRICAS_DE_RETENCAO = ("audienceWatchRatio", "relativeRetentionPerformance")
 LIMITE_DE_VIDEOS_POR_CONSULTA = 200
 
 
@@ -52,8 +54,31 @@ class AnalyticsApi:
                 maxResults=LIMITE_DE_VIDEOS_POR_CONSULTA,
             )
         )
-        posicao = _posicoes(resposta.get("columnHeaders", []))
+        posicao = _posicoes(resposta.get("columnHeaders", []), "video", METRICAS)
         return [_ler_linha(linha, posicao) for linha in resposta.get("rows", [])]
+
+    def retencao_do_video(self, video_id: str, inicio: date, fim: date) -> CurvaDeRetencao:
+        """Curva de retenção de UM vídeo (a API não aceita vários por consulta)."""
+        resposta = self._executar(
+            lambda: self._servico.reports().query(
+                ids="channel==MINE",
+                startDate=inicio.isoformat(),
+                endDate=fim.isoformat(),
+                metrics=",".join(METRICAS_DE_RETENCAO),
+                dimensions="elapsedVideoTimeRatio",
+                filters=f"video=={video_id}",
+            )
+        )
+        posicao = _posicoes(resposta.get("columnHeaders", []), "elapsedVideoTimeRatio", METRICAS_DE_RETENCAO)
+        pontos = [
+            PontoDeRetencao(
+                float(linha[posicao["elapsedVideoTimeRatio"]]),
+                float(linha[posicao["audienceWatchRatio"]]),
+                _ou_none(linha[posicao["relativeRetentionPerformance"]]),
+            )
+            for linha in resposta.get("rows", [])
+        ]
+        return CurvaDeRetencao(video_id, sorted(pontos, key=lambda p: p.razao_do_video))
 
     @staticmethod
     def _executar(requisicao: Callable[[], Any]) -> dict[str, Any]:
@@ -63,14 +88,20 @@ class AnalyticsApi:
             raise _traduzir(erro) from None
 
 
-def _posicoes(cabecalhos: list[dict[str, Any]]) -> dict[str, int]:
+def _posicoes(
+    cabecalhos: list[dict[str, Any]], dimensao: str, metricas: tuple[str, ...]
+) -> dict[str, int]:
     posicao = {cabecalho["name"]: i for i, cabecalho in enumerate(cabecalhos)}
-    faltando = [nome for nome in ("video", *METRICAS) if nome not in posicao]
+    faltando = [nome for nome in (dimensao, *metricas) if nome not in posicao]
     if faltando:
         raise ErroAnalyticsApi(
             f"A Analytics API respondeu sem a coluna {', '.join(faltando)}."
         )
     return posicao
+
+
+def _ou_none(valor: Any) -> float | None:
+    return None if valor is None else float(valor)
 
 
 def _ler_linha(linha: list[Any], posicao: dict[str, int]) -> DesempenhoVideo:

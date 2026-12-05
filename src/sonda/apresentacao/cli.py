@@ -10,6 +10,9 @@ from sonda import composicao
 from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
 from sonda.aplicacao.baixar_alcance import baixar_alcance
 from sonda.aplicacao.baixar_desempenho import baixar_desempenho
+from sonda.aplicacao.baixar_retencao import baixar_retencao
+from sonda.aplicacao.ver_retencao import ver_retencao
+from sonda.dominio.retencao import CurvaDeRetencao, audiencia_em, maior_queda
 from sonda.aplicacao.ver_alcance import PainelAlcance, ver_alcance
 from sonda.aplicacao.ver_funil import PainelFunil, ver_funil
 from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS
@@ -78,6 +81,10 @@ def _canal(args: argparse.Namespace) -> int:
         return _baixar_desempenho(args.dias)
     if args.acao == "ver-funil":
         return _ver_funil(args.dias)
+    if args.acao == "baixar-retencao":
+        return _baixar_retencao(args.dias, args.video)
+    if args.acao == "ver-retencao":
+        return _ver_retencao(args.dias, args.video)
     print(
         "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr, "
         "canal ver-ctr, canal baixar-ctr, canal ver-alcance, canal baixar-desempenho "
@@ -186,6 +193,99 @@ def _baixar_desempenho(dias: int) -> int:
     videos = "1 vídeo" if resultado.videos == 1 else f"{resultado.videos} vídeos"
     print(f"Baixei o desempenho de {videos} de {periodo}.")
     return 0
+
+
+def _baixar_retencao(dias: int, video_id: str | None) -> int:
+    resultado = baixar_retencao(
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.fonte_de_retencao(),
+        composicao.repositorio_retencao(),
+        dias,
+        video_id,
+    )
+    periodo = f"{resultado.inicio:%d/%m/%Y} a {resultado.fim:%d/%m/%Y}"
+    if resultado.pontos == 0:
+        print(f"O YouTube não devolveu pontos de retenção do vídeo {resultado.video_id} de {periodo}.")
+        return 0
+    print(
+        f"Baixei a curva de retenção do vídeo {resultado.video_id} "
+        f"({resultado.pontos} pontos) de {periodo}."
+    )
+    return 0
+
+
+LARGURA_DA_BARRA = 20
+
+
+def _ver_retencao(dias: int, video_id: str | None) -> int:
+    painel = ver_retencao(
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.repositorio_retencao(),
+        composicao.fonte_de_titulos(),
+        dias,
+        video_id,
+    )
+    duracao = f" ({_duracao(painel.duracao.total_seconds())})" if painel.duracao else ""
+    print(f'Retenção de "{painel.titulo}"{duracao}')
+    cobertos = (painel.fim - painel.inicio).days + 1
+    print(f"Período de {painel.inicio:%d/%m/%Y} a {painel.fim:%d/%m/%Y} ({cobertos} dias)")
+    curva = painel.curva
+    if curva is None:
+        print(
+            "Ainda não baixei a retenção deste vídeo nesse período. Rode: poetry run python -m "
+            f"sonda canal baixar-retencao --video {painel.video_id} --dias {dias}"
+        )
+    elif not curva.pontos:
+        print("O YouTube não devolveu pontos de retenção para este vídeo nesse período.")
+    else:
+        _imprimir_curva(curva, painel.duracao.total_seconds() if painel.duracao else None)
+    if not painel.titulos_disponiveis:
+        print("Não consegui buscar os títulos (Data API); mostrei o ID do vídeo.")
+    return 0
+
+
+def _imprimir_curva(curva: CurvaDeRetencao, duracao: float | None) -> None:
+    print(f"  {'Momento':<18} {'Ainda assistindo':<{LARGURA_DA_BARRA + 6}} vs. parecidos")
+    for rotulo, razao in _momentos(duracao):
+        audiencia = audiencia_em(curva, razao)
+        barra = "█" * round(min(audiencia, 1.0) * LARGURA_DA_BARRA)
+        relativo = _relativo_perto_de(curva, razao)
+        print(
+            f"  {rotulo:<18} {barra:<{LARGURA_DA_BARRA}} {audiencia * 100:>4.0f}% "
+            f"{'-' if relativo is None else f'{relativo * 100:.0f}':>12}"
+        )
+    queda = maior_queda(curva)
+    if queda is not None:
+        inicio, fim, tamanho = queda
+        print(
+            f"Maior queda: entre {_momento(inicio, duracao)} e {_momento(fim, duracao)} "
+            f"({tamanho * 100:.0f} pontos de audiência)"
+        )
+    print("vs. parecidos: 50 = mediana dos vídeos de duração parecida; acima de 50 retém melhor.")
+    if duracao is None:
+        print("Sem a duração do vídeo (Data API), mostrei as posições em % do vídeo.")
+
+
+def _momentos(duracao: float | None) -> list[tuple[str, float]]:
+    if duracao is None:
+        return [(f"{p}% do vídeo", p / 100) for p in (5, 10, 25, 50, 75, 100)]
+    segundos = [(_duracao(s), s / duracao) for s in (15, 30, 60, 90) if s < duracao]
+    return [
+        *segundos,
+        (f"Meio ({_duracao(duracao / 2)})", 0.5),
+        (f"Fim ({_duracao(duracao)})", 1.0),
+    ]
+
+
+def _momento(razao: float, duracao: float | None) -> str:
+    return f"{razao * 100:.0f}% do vídeo" if duracao is None else _duracao(razao * duracao)
+
+
+def _relativo_perto_de(curva: CurvaDeRetencao, razao: float) -> float | None:
+    mais_perto = min(curva.pontos, key=lambda p: abs(p.razao_do_video - razao))
+    return mais_perto.desempenho_relativo
 
 
 def _duracao(segundos: float) -> str:
@@ -692,7 +792,30 @@ def criar_parser() -> argparse.ArgumentParser:
         "lendo o que já foi baixado (só 1 unidade de cota da Data API para os títulos)."
     )
     ver_funil_parser = acoes_canal.add_parser("ver-funil", help=ajuda_funil, description=ajuda_funil)
-    for parser_do_periodo in (baixar_desempenho_parser, ver_funil_parser):
+    ajuda_baixar_retencao = (
+        "Baixa a curva de retenção de um vídeo (Analytics API), no mesmo período do alcance "
+        "guardado. Sem --video, usa o mais visto."
+    )
+    baixar_retencao_parser = acoes_canal.add_parser(
+        "baixar-retencao", help=ajuda_baixar_retencao, description=ajuda_baixar_retencao
+    )
+    ajuda_ver_retencao = (
+        "Mostra a curva de retenção de um vídeo nos momentos-chave, lendo o que já foi baixado "
+        "(só 1 unidade de cota da Data API para o título e a duração). Sem --video, usa o mais visto."
+    )
+    ver_retencao_parser = acoes_canal.add_parser(
+        "ver-retencao", help=ajuda_ver_retencao, description=ajuda_ver_retencao
+    )
+    for parser_de_video in (baixar_retencao_parser, ver_retencao_parser):
+        parser_de_video.add_argument(
+            "--video", default=None, help="ID do vídeo (padrão: o mais visto do período)."
+        )
+    for parser_do_periodo in (
+        baixar_desempenho_parser,
+        ver_funil_parser,
+        baixar_retencao_parser,
+        ver_retencao_parser,
+    ):
         parser_do_periodo.add_argument(
             "--dias",
             type=_inteiro_positivo,

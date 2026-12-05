@@ -23,6 +23,10 @@ from sonda.aplicacao.ver_alcance import PainelAlcance, SemAlcanceGuardado, Video
 from sonda.aplicacao.baixar_desempenho import ResultadoDesempenho
 from sonda.aplicacao.ver_funil import PainelFunil, VideoNoFunil
 from sonda.dominio.desempenho import DesempenhoVideo
+from sonda.aplicacao.baixar_retencao import ResultadoRetencao
+from sonda.aplicacao.escolher_video import SemDesempenhoGuardado
+from sonda.aplicacao.ver_retencao import PainelRetencao
+from sonda.dominio.retencao import CurvaDeRetencao, PontoDeRetencao
 from sonda.dominio.resumo_alcance import ResumoAlcance
 from sonda.aplicacao.consultar_relatorios_alcance import ConsultaAlcance, SemJobDeAlcance
 from sonda.dominio.relatorio_lote import RelatorioGerado
@@ -1647,3 +1651,212 @@ def test_executar_prepara_os_certificados_antes_de_rodar_o_comando(
 
     assert cli.executar(["canal", "ver-funil"]) == 7
     assert ordem == ["certificados", "main ['canal', 'ver-funil']"]
+
+
+# --- sonda canal baixar-retencao ------------------------------------------
+
+
+def _baixar_retencao(
+    monkeypatch: pytest.MonkeyPatch, resultado: ResultadoRetencao | Exception
+) -> list[tuple[int, str | None]]:
+    recebidos: list[tuple[int, str | None]] = []
+
+    def baixar(
+        alcance: object, desempenho: object, fonte: object, repositorio: object, dias: int,
+        video_id: str | None,
+    ) -> ResultadoRetencao:
+        recebidos.append((dias, video_id))
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    for nome in ("repositorio_alcance", "repositorio_desempenho", "fonte_de_retencao", "repositorio_retencao"):
+        monkeypatch.setattr(composicao, nome, lambda: object())
+    monkeypatch.setattr("sonda.apresentacao.cli.baixar_retencao", baixar)
+    return recebidos
+
+
+def test_canal_baixar_retencao_diz_o_video_os_pontos_e_o_periodo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _baixar_retencao(
+        monkeypatch, ResultadoRetencao("abc123", date(2026, 11, 25), date(2026, 12, 3), 100)
+    )
+
+    assert main(["canal", "baixar-retencao"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "abc123" in saida and "100 pontos" in saida and "25/11/2026 a 03/12/2026" in saida
+    assert recebidos == [(28, None)]
+
+
+def test_canal_baixar_retencao_aceita_video_e_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _baixar_retencao(
+        monkeypatch, ResultadoRetencao("xyz", date(2026, 11, 27), date(2026, 12, 3), 100)
+    )
+
+    assert main(["canal", "baixar-retencao", "--video", "xyz", "--dias", "7"]) == 0
+    assert recebidos == [(7, "xyz")]
+
+
+def test_canal_baixar_retencao_sem_pontos_diz_isso(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar_retencao(monkeypatch, ResultadoRetencao("abc", date(2026, 11, 25), date(2026, 12, 3), 0))
+
+    assert main(["canal", "baixar-retencao"]) == 0
+    assert "não devolveu pontos" in capsys.readouterr().out
+
+
+def test_canal_baixar_retencao_sem_desempenho_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar_retencao(monkeypatch, SemDesempenhoGuardado("Rode: ... canal baixar-desempenho"))
+
+    assert main(["canal", "baixar-retencao"]) == 1
+    assert "canal baixar-desempenho" in capsys.readouterr().err
+
+
+# --- sonda canal ver-retencao ---------------------------------------------
+
+CURVA_DE_TESTE = CurvaDeRetencao(
+    "abc",
+    [PontoDeRetencao(0.01, 1.0, 0.5), PontoDeRetencao(0.5, 0.5, 0.6), PontoDeRetencao(1.0, 0.2, None)],
+)
+
+
+def _painel_retencao(
+    curva: CurvaDeRetencao | None = CURVA_DE_TESTE,
+    duracao: timedelta | None = timedelta(minutes=13),
+    titulos_disponiveis: bool = True,
+) -> PainelRetencao:
+    return PainelRetencao(
+        "abc", "Lovecraft inventou o horror cósmico?", duracao,
+        date(2026, 11, 25), date(2026, 12, 3), curva, titulos_disponiveis,
+    )
+
+
+def _retencao(
+    monkeypatch: pytest.MonkeyPatch, resultado: PainelRetencao | Exception
+) -> list[tuple[int, str | None]]:
+    recebidos: list[tuple[int, str | None]] = []
+
+    def ver(
+        alcance: object, desempenho: object, retencao: object, fonte: object, dias: int,
+        video_id: str | None,
+    ) -> PainelRetencao:
+        recebidos.append((dias, video_id))
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    def montaria_antecipada() -> object:
+        raise AssertionError("ver-retencao não pode ler a chave antes de precisar dos títulos")
+
+    for nome in ("repositorio_alcance", "repositorio_desempenho", "repositorio_retencao", "fonte_de_titulos"):
+        monkeypatch.setattr(composicao, nome, lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_candidatos", montaria_antecipada)
+    monkeypatch.setattr("sonda.apresentacao.cli.ver_retencao", ver)
+    return recebidos
+
+
+def test_canal_ver_retencao_mostra_a_audiencia_nos_momentos_do_video(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _retencao(monkeypatch, _painel_retencao())
+
+    assert main(["canal", "ver-retencao"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "Lovecraft inventou o horror cósmico?" in saida
+    assert "13:00" in saida  # duração
+    assert "25/11/2026 a 03/12/2026" in saida
+    linhas = {rotulo: next(l for l in saida.splitlines() if rotulo in l)
+              for rotulo in ("0:15", "0:30", "1:00", "1:30", "Meio (6:30)", "Fim (13:00)")}
+    assert "99%" in linhas["0:15"] and "97%" in linhas["0:30"]
+    assert "93%" in linhas["1:00"] and "89%" in linhas["1:30"]
+    assert "50%" in linhas["Meio (6:30)"] and "20%" in linhas["Fim (13:00)"]
+    assert recebidos == [(28, None)]
+
+
+def test_canal_ver_retencao_passa_video_e_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _retencao(monkeypatch, _painel_retencao())
+
+    assert main(["canal", "ver-retencao", "--video", "abc", "--dias", "9"]) == 0
+    assert recebidos == [(9, "abc")]
+
+
+def test_canal_ver_retencao_nao_mostra_momento_depois_do_fim_do_video(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _retencao(monkeypatch, _painel_retencao(duracao=timedelta(seconds=45)))
+
+    main(["canal", "ver-retencao"])
+
+    saida = capsys.readouterr().out
+    assert "0:30" in saida
+    assert "1:00" not in saida and "1:30" not in saida
+
+
+def test_canal_ver_retencao_aponta_o_trecho_de_maior_queda(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _retencao(monkeypatch, _painel_retencao())  # a maior queda é de 1% a 50% do vídeo (50 pontos)
+
+    main(["canal", "ver-retencao"])
+
+    assert "Maior queda: entre 0:08 e 6:30 (50 pontos de audiência)" in capsys.readouterr().out
+
+
+def test_canal_ver_retencao_mostra_desempenho_relativo_e_explica(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _retencao(monkeypatch, _painel_retencao())
+
+    main(["canal", "ver-retencao"])
+
+    saida = capsys.readouterr().out
+    assert "vs. parecidos" in saida
+    assert "50 = mediana" in saida
+
+
+def test_canal_ver_retencao_sem_duracao_usa_porcentagem_do_video_e_avisa(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _retencao(monkeypatch, _painel_retencao(duracao=None, titulos_disponiveis=False))
+
+    main(["canal", "ver-retencao"])
+
+    saida = capsys.readouterr().out
+    assert "50% do vídeo" in saida
+    assert "Sem a duração do vídeo" in saida
+    assert "Não consegui buscar os títulos" in saida
+
+
+def test_canal_ver_retencao_nao_baixada_ensina_o_comando_com_o_video(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _retencao(monkeypatch, _painel_retencao(curva=None))
+
+    assert main(["canal", "ver-retencao", "--dias", "20"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "canal baixar-retencao --video abc --dias 20" in saida
+
+
+def test_canal_ver_retencao_curva_vazia_diz_isso(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _retencao(monkeypatch, _painel_retencao(curva=CurvaDeRetencao("abc", [])))
+
+    assert main(["canal", "ver-retencao"]) == 0
+    assert "não devolveu pontos" in capsys.readouterr().out
+
+
+def test_canal_ver_retencao_sem_desempenho_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _retencao(monkeypatch, SemDesempenhoGuardado("Rode: ... canal baixar-desempenho"))
+
+    assert main(["canal", "ver-retencao"]) == 1
+    assert "canal baixar-desempenho" in capsys.readouterr().err

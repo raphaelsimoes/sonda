@@ -11,6 +11,7 @@ from sonda.aplicacao.portas import (
     FonteDesempenho,
     FonteDetalhesDeVideos,
     FonteCanais,
+    FonteRetencao,
     FonteVideos,
     GerenciadorJobs,
     GravadorRelatorios,
@@ -20,6 +21,7 @@ from sonda.aplicacao.portas import (
     RepositorioDesempenho,
     RepositorioLista,
     RepositorioPalavras,
+    RepositorioRetencao,
 )
 from sonda.infraestrutura.alcance_sqlite import RepositorioAlcanceSqlite
 from sonda.infraestrutura.candidatos_sqlite import RepositorioCandidatosSqlite
@@ -29,6 +31,7 @@ from sonda.infraestrutura.desempenho_sqlite import RepositorioDesempenhoSqlite
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
+from sonda.infraestrutura.retencao_sqlite import RepositorioRetencaoSqlite
 from sonda.infraestrutura.segredos import ler_chave
 from sonda.infraestrutura.youtube.analytics_api import AnalyticsApi
 from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
@@ -154,3 +157,12 @@ def fonte_de_desempenho() -> FonteDesempenho:
 
 def repositorio_desempenho() -> RepositorioDesempenho:
     return RepositorioDesempenhoSqlite(CAMINHO_BANCO)
+
+
+def fonte_de_retencao() -> FonteRetencao:
+    """Analytics API (consulta direta), com o login do canal (renova o token se preciso)."""
+    return AnalyticsApi.com_credenciais(obter_credenciais(CAMINHO_TOKEN))
+
+
+def repositorio_retencao() -> RepositorioRetencao:
+    return RepositorioRetencaoSqlite(CAMINHO_BANCO)

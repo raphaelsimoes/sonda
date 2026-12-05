@@ -136,3 +136,73 @@ def test_outro_erro_http_mostra_so_status_e_motivo_sem_o_endereco() -> None:
     assert "400" in str(erro.value)
     assert "Segredo" not in str(erro.value)
     assert "googleapis" not in str(erro.value)
+
+
+# --- curva de retenção ----------------------------------------------------
+
+CABECALHOS_RETENCAO = [
+    {"name": nome}
+    for nome in ("elapsedVideoTimeRatio", "audienceWatchRatio", "relativeRetentionPerformance")
+]
+
+
+def test_pede_a_retencao_de_um_so_video() -> None:
+    servico = ServicoFalso({"columnHeaders": CABECALHOS_RETENCAO, "rows": []})
+
+    AnalyticsApi(servico).retencao_do_video("abc", date(2026, 11, 6), date(2026, 12, 3))
+
+    assert servico.consultas == [
+        {
+            "ids": "channel==MINE",
+            "startDate": "2026-11-06",
+            "endDate": "2026-12-03",
+            "metrics": "audienceWatchRatio,relativeRetentionPerformance",
+            "dimensions": "elapsedVideoTimeRatio",
+            "filters": "video==abc",
+        }
+    ]
+
+
+def test_le_os_pontos_da_curva_em_ordem() -> None:
+    resposta = {
+        "columnHeaders": CABECALHOS_RETENCAO,
+        "rows": [[0.02, 0.95, 0.4], [0.01, 1.0, 0.5]],
+    }
+
+    curva = AnalyticsApi(ServicoFalso(resposta)).retencao_do_video(
+        "abc", date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert curva.video_id == "abc"
+    assert [(p.razao_do_video, p.audiencia, p.desempenho_relativo) for p in curva.pontos] == [
+        (0.01, 1.0, 0.5),
+        (0.02, 0.95, 0.4),
+    ]
+
+
+def test_retencao_sem_linhas_devolve_curva_vazia() -> None:
+    resposta = {"columnHeaders": CABECALHOS_RETENCAO}
+
+    curva = AnalyticsApi(ServicoFalso(resposta)).retencao_do_video(
+        "abc", date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert curva.pontos == []
+
+
+def test_retencao_sem_a_coluna_pedida_vira_erro_claro() -> None:
+    resposta = {"columnHeaders": CABECALHOS_RETENCAO[:2], "rows": [[0.01, 1.0]]}
+
+    with pytest.raises(ErroAnalyticsApi, match="relativeRetentionPerformance"):
+        AnalyticsApi(ServicoFalso(resposta)).retencao_do_video(
+            "abc", date(2026, 11, 6), date(2026, 12, 3)
+        )
+
+
+def test_retencao_com_erro_http_nao_mostra_o_endereco() -> None:
+    servico = ServicoFalso(_erro_http(400, "badRequest"))
+
+    with pytest.raises(ErroAnalyticsApi) as erro:
+        AnalyticsApi(servico).retencao_do_video("abc", date(2026, 11, 6), date(2026, 12, 3))
+
+    assert "Segredo" not in str(erro.value)
