@@ -24,10 +24,15 @@ class VideoComAlcance:
 
 @dataclass(frozen=True)
 class PainelAlcance:
-    inicio: date
+    inicio: date  # primeiro dia realmente coberto (pode ser depois do pedido, se o histórico for curto)
     fim: date  # último dia guardado
     videos: list[VideoComAlcance]  # dos mais vistos para os menos vistos
     titulos_disponiveis: bool
+    primeiro_dia_com_impressoes: date | None  # None quando a janela não teve nenhuma
+
+    @property
+    def dias_cobertos(self) -> int:
+        return (self.fim - self.inicio).days + 1
 
 
 def ver_alcance(
@@ -39,14 +44,16 @@ def ver_alcance(
             "Ainda não há dados de alcance guardados. Rode: poetry run python -m sonda canal baixar-ctr"
         )
     fim = max(guardados)
-    inicio = fim - timedelta(days=dias - 1)
-    resumos = resumir_alcance(l for l in repositorio.carregar() if inicio <= l.dia <= fim)
+    inicio = max(fim - timedelta(days=dias - 1), min(guardados))
+    linhas = [l for l in repositorio.carregar() if inicio <= l.dia <= fim]
+    resumos = resumir_alcance(linhas)
     titulos, disponiveis = _titulos([r.video_id for r in resumos], fonte)
     videos = [
         VideoComAlcance(titulos.get(r.video_id, _sem_titulo(r.video_id, disponiveis)), r)
         for r in resumos
     ]
-    return PainelAlcance(inicio, fim, videos, disponiveis)
+    primeiro = min((l.dia for l in linhas), default=None)
+    return PainelAlcance(inicio, fim, videos, disponiveis, primeiro)
 
 
 def _titulos(ids: list[str], fonte: FonteDetalhesDeVideos) -> tuple[dict[str, str], bool]:

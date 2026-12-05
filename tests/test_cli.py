@@ -1175,9 +1175,14 @@ def test_canal_sem_acao_tambem_cita_o_baixar_ctr(capsys: pytest.CaptureFixture[s
 
 
 def _painel(
-    videos: list[VideoComAlcance], titulos_disponiveis: bool = True
+    videos: list[VideoComAlcance],
+    titulos_disponiveis: bool = True,
+    inicio: date = date(2026, 11, 6),
+    primeiro_dia_com_impressoes: date | None = date(2026, 11, 6),
 ) -> PainelAlcance:
-    return PainelAlcance(date(2026, 11, 6), date(2026, 12, 3), videos, titulos_disponiveis)
+    return PainelAlcance(
+        inicio, date(2026, 12, 3), videos, titulos_disponiveis, primeiro_dia_com_impressoes
+    )
 
 
 def _alcance(
@@ -1216,6 +1221,52 @@ def test_canal_ver_alcance_mostra_periodo_titulo_e_numeros_em_portugues(
     assert "O Chamado de Cthulhu" in saida
     assert "4.123" in saida
     assert "2,1%" in saida
+
+
+def test_canal_ver_alcance_mostra_os_dias_realmente_cobertos_e_avisa_quando_pediu_mais(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    painel = _painel([_video("a", 500, 5)], inicio=date(2026, 11, 3), primeiro_dia_com_impressoes=None)
+    _alcance(monkeypatch, painel)
+
+    assert main(["canal", "ver-alcance", "--dias", "90"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "03/11/2026 a 03/12/2026 (31 dias" in saida
+    assert "Você pediu 90 dias, mas só há 31 guardados" in saida
+    assert "90 dias;" not in saida
+
+
+def test_canal_ver_alcance_nao_avisa_quando_tem_todos_os_dias_pedidos(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, _painel([_video("a", 500, 5)]))  # 06/11 a 03/12 = 28 dias
+
+    main(["canal", "ver-alcance"])
+
+    assert "Você pediu" not in capsys.readouterr().out
+
+
+def test_canal_ver_alcance_diz_desde_quando_houve_impressoes(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    painel = _painel([_video("a", 500, 5)], primeiro_dia_com_impressoes=date(2026, 11, 25))
+    _alcance(monkeypatch, painel)
+
+    main(["canal", "ver-alcance"])
+
+    saida = capsys.readouterr().out
+    assert "Impressões registradas desde 25/11/2026 (9 dias)" in saida
+
+
+def test_canal_ver_alcance_nao_repete_o_desde_quando_as_impressoes_cobrem_o_periodo_todo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, _painel([_video("a", 500, 5)]))  # primeiro dia = início do período
+
+    main(["canal", "ver-alcance"])
+
+    assert "Impressões registradas desde" not in capsys.readouterr().out
 
 
 def test_canal_ver_alcance_marca_poucos_dados_com_nota_de_rodape(

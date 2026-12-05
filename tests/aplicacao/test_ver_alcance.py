@@ -116,4 +116,47 @@ def test_janela_sem_nenhuma_impressao_nao_gasta_cota_com_titulos() -> None:
 
     assert painel.videos == []
     assert fonte.pedidos == []
-    assert (painel.inicio, painel.fim) == (date(2026, 10, 28), date(2026, 11, 24))
+    assert painel.primeiro_dia_com_impressoes is None
+
+
+def test_historico_mais_curto_que_o_pedido_mostra_so_o_que_existe_de_verdade() -> None:
+    fim = date(2026, 12, 3)
+    repositorio = _RepositorioFalso([_linha(fim, "a", 5)], _dias(date(2026, 11, 3), fim))
+
+    painel = ver_alcance(repositorio, _FonteDeTitulos({"a": "A"}), dias=90)
+
+    assert painel.inicio == date(2026, 11, 3)  # primeiro dia baixado, não 05/09
+    assert painel.dias_cobertos == 31
+
+
+def test_com_historico_de_sobra_os_dias_cobertos_sao_os_pedidos() -> None:
+    fim = date(2026, 12, 3)
+    repositorio = _RepositorioFalso([_linha(fim, "a", 5)], _dias(date(2026, 11, 3), fim))
+
+    painel = ver_alcance(repositorio, _FonteDeTitulos({"a": "A"}), dias=7)
+
+    assert (painel.inicio, painel.dias_cobertos) == (date(2026, 11, 27), 7)
+
+
+def test_informa_o_primeiro_dia_com_impressoes_dentro_da_janela() -> None:
+    fim = date(2026, 12, 3)
+    repositorio = _RepositorioFalso(
+        [_linha(date(2026, 11, 25), "a", 5), _linha(date(2026, 11, 30), "b", 9), _linha(fim, "a", 1)],
+        _dias(date(2026, 11, 3), fim),
+    )
+
+    painel = ver_alcance(repositorio, _FonteDeTitulos({"a": "A", "b": "B"}), dias=28)
+
+    assert painel.primeiro_dia_com_impressoes == date(2026, 11, 25)
+
+
+def test_primeiro_dia_com_impressoes_ignora_o_que_esta_fora_da_janela() -> None:
+    fim = date(2026, 12, 3)
+    repositorio = _RepositorioFalso(
+        [_linha(date(2026, 11, 20), "a", 5), _linha(date(2026, 11, 30), "a", 9)],
+        _dias(date(2026, 11, 3), fim),
+    )
+
+    painel = ver_alcance(repositorio, _FonteDeTitulos({"a": "A"}), dias=7)
+
+    assert painel.primeiro_dia_com_impressoes == date(2026, 11, 30)

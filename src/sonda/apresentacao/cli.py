@@ -87,7 +87,22 @@ LARGURA_DO_TITULO = 44
 def _ver_alcance(dias: int) -> int:
     painel = ver_alcance(composicao.repositorio_alcance(), composicao.fonte_de_candidatos(), dias)
     periodo = f"{painel.inicio:%d/%m/%Y} a {painel.fim:%d/%m/%Y}"
-    print(f"Alcance dos vídeos de {periodo} ({dias} dias; dados guardados até {painel.fim:%d/%m/%Y})")
+    print(
+        f"Alcance dos vídeos de {periodo} "
+        f"({painel.dias_cobertos} dias; dados guardados até {painel.fim:%d/%m/%Y})"
+    )
+    if painel.dias_cobertos < dias:
+        print(
+            f"Você pediu {dias} dias, mas só há {painel.dias_cobertos} guardados "
+            f"(desde {painel.inicio:%d/%m/%Y})."
+        )
+    primeiro = painel.primeiro_dia_com_impressoes
+    if primeiro is not None and primeiro > painel.inicio:
+        dias_com_impressoes = (painel.fim - primeiro).days + 1
+        print(
+            f"Impressões registradas desde {primeiro:%d/%m/%Y} ({dias_com_impressoes} dias); "
+            "nos dias anteriores não houve nenhuma."
+        )
     if not painel.videos:
         print("Nenhum vídeo teve impressões nesse período.")
         return 0
