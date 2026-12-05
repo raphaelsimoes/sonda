@@ -12,10 +12,12 @@ from sonda.aplicacao.portas import (
     GerenciadorJobs,
     GravadorRelatorios,
     RegistroConsumo,
+    RepositorioAlcance,
     RepositorioCandidatos,
     RepositorioLista,
     RepositorioPalavras,
 )
+from sonda.infraestrutura.alcance_sqlite import RepositorioAlcanceSqlite
 from sonda.infraestrutura.candidatos_sqlite import RepositorioCandidatosSqlite
 from sonda.infraestrutura.config import Configuracao, carregar_configuracao
 from sonda.infraestrutura.consumo_sqlite import RegistroConsumoSqlite
@@ -27,6 +29,7 @@ from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
 from sonda.infraestrutura.youtube.login import fazer_login as _fazer_login
 from sonda.infraestrutura.youtube.login import localizar_cliente, obter_credenciais
+from sonda.infraestrutura.youtube.rede import explicar_erro_de_rede as _explicar_erro_de_rede
 from sonda.infraestrutura.youtube.relatorios_em_lote import RelatoriosEmLote
 from sonda.infraestrutura.youtube.transporte import TransporteGoogle
 
@@ -37,6 +40,11 @@ PASTA_RELATORIOS = RAIZ_DO_PROJETO / "relatorios"
 PASTA_SEGREDOS = RAIZ_DO_PROJETO / "config" / "segredos"
 CAMINHO_CHAVE = PASTA_SEGREDOS / "chave_data_api.txt"
 CAMINHO_TOKEN = PASTA_SEGREDOS / "token_analytics.json"
+
+
+def explicar_erro_de_rede(erro: BaseException) -> str | None:
+    """Mensagem em português para falha de rede ou certificado; None para qualquer outro erro."""
+    return _explicar_erro_de_rede(erro)
 
 
 def configuracao() -> Configuracao:
@@ -96,4 +104,13 @@ def fazer_login() -> None:
 
 def gerenciador_de_jobs() -> GerenciadorJobs:
     """Jobs da Reporting API, com o login do canal (renova o token se preciso)."""
+    return relatorios_em_lote()
+
+
+def relatorios_em_lote() -> RelatoriosEmLote:
+    """A Reporting API inteira (jobs e download), com o login do canal."""
     return RelatoriosEmLote.com_credenciais(obter_credenciais(CAMINHO_TOKEN))
+
+
+def repositorio_alcance() -> RepositorioAlcance:
+    return RepositorioAlcanceSqlite(CAMINHO_BANCO)

@@ -1,14 +1,19 @@
+import gzip
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from types import SimpleNamespace
 from typing import Any
 
 import httplib2
 import pytest
 from googleapiclient.errors import HttpError
 
+from sonda.dominio.alcance import AlcanceDiario
+from sonda.dominio.relatorio_lote import RelatorioGerado
 from sonda.infraestrutura.youtube.relatorios_em_lote import (
     ErroReportingApi,
     RelatoriosEmLote,
+    baixador_da_sessao,
 )
 
 
@@ -180,3 +185,99 @@ def test_relatorios_do_job_le_os_horarios_junta_paginas_e_pede_pelo_job() -> Non
 
 def test_job_sem_relatorios_ainda_devolve_lista_vazia() -> None:
     assert RelatoriosEmLote(ServicoFalso(reports=[{}])).relatorios_do_job("job-1") == []
+
+
+def test_relatorios_do_job_guarda_o_endereco_do_arquivo() -> None:
+    servico = ServicoFalso(
+        reports=[
+            {
+                "reports": [
+                    _item_de_relatorio(
+                        "2026-12-03T08:00:00Z", "2026-12-04T08:00:00Z", "2026-12-04T20:00:00Z"
+                    )
+                ]
+            }
+        ]
+    )
+
+    [relatorio] = RelatoriosEmLote(servico).relatorios_do_job("job-1")
+
+    assert relatorio.endereco == "https://youtubereporting.googleapis.com/v1/media/x"
+
+
+# --- baixar o conteúdo de um relatório -------------------------------------------------
+
+CSV = (
+    "date,channel_id,video_id,video_thumbnail_impressions,video_thumbnail_impressions_ctr\n"
+    "20261203,UCcanal,video_aaaaa,19,0\n"
+)
+
+
+def _relatorio_com_endereco(endereco: str = "https://exemplo/arquivo") -> RelatorioGerado:
+    return RelatorioGerado(
+        inicio=datetime(2026, 12, 3, 8, tzinfo=UTC),
+        fim=datetime(2026, 12, 4, 8, tzinfo=UTC),
+        pronto_em=datetime(2026, 12, 4, 20, tzinfo=UTC),
+        endereco=endereco,
+    )
+
+
+def _com_baixador(baixador: Any) -> RelatoriosEmLote:
+    return RelatoriosEmLote(ServicoFalso(), baixador=baixador)
+
+
+def test_baixar_le_o_csv_pelo_endereco_do_relatorio() -> None:
+    pedidos: list[str] = []
+
+    def baixador(endereco: str) -> bytes:
+        pedidos.append(endereco)
+        return CSV.encode()
+
+    linhas = _com_baixador(baixador).baixar(_relatorio_com_endereco("https://exemplo/a"))
+
+    assert pedidos == ["https://exemplo/a"]
+    assert linhas == [AlcanceDiario(date(2026, 12, 3), "video_aaaaa", 19, 0.0)]
+
+
+def test_baixar_descompacta_quando_o_arquivo_vem_em_gzip() -> None:
+    linhas = _com_baixador(lambda endereco: gzip.compress(CSV.encode())).baixar(
+        _relatorio_com_endereco()
+    )
+
+    assert [linha.video_id for linha in linhas] == ["video_aaaaa"]
+
+
+def test_baixar_arquivo_vazio_devolve_lista_vazia() -> None:
+    assert _com_baixador(lambda endereco: b"").baixar(_relatorio_com_endereco()) == []
+
+
+def test_baixar_sem_baixador_explica_em_vez_de_quebrar() -> None:
+    with pytest.raises(ErroReportingApi, match="baixar"):
+        RelatoriosEmLote(ServicoFalso()).baixar(_relatorio_com_endereco())
+
+
+class _SessaoFalsa:
+    def __init__(self, status: int, conteudo: bytes = b"") -> None:
+        self._status, self._conteudo = status, conteudo
+        self.pedidos: list[str] = []
+
+    def get(self, endereco: str, timeout: float) -> Any:
+        self.pedidos.append(endereco)
+        return SimpleNamespace(status_code=self._status, content=self._conteudo)
+
+
+def test_baixador_da_sessao_devolve_o_conteudo_quando_da_certo() -> None:
+    sessao = _SessaoFalsa(200, b"abc")
+
+    assert baixador_da_sessao(sessao)("https://exemplo/a") == b"abc"
+    assert sessao.pedidos == ["https://exemplo/a"]
+
+
+def test_baixador_da_sessao_com_erro_diz_o_status_sem_mostrar_o_endereco() -> None:
+    sessao = _SessaoFalsa(403)
+
+    with pytest.raises(ErroReportingApi, match="403") as erro:
+        baixador_da_sessao(sessao)("https://exemplo/segredo?token=ya29.Segredo")
+
+    assert "ya29" not in str(erro.value)
+    assert "exemplo" not in str(erro.value)

@@ -1,4 +1,5 @@
 import re
+import ssl
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
@@ -17,6 +18,7 @@ from sonda.infraestrutura.config import Configuracao, CotaConfig
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
 from sonda.aplicacao.ativar_relatorio_alcance import ResultadoAtivacao
+from sonda.aplicacao.baixar_alcance import ResultadoDownload
 from sonda.aplicacao.consultar_relatorios_alcance import ConsultaAlcance, SemJobDeAlcance
 from sonda.dominio.relatorio_lote import RelatorioGerado
 from sonda.infraestrutura.youtube.login import ClienteAusente, LoginAusente
@@ -1116,6 +1118,57 @@ def test_canal_sem_acao_mostra_as_acoes(capsys: pytest.CaptureFixture[str]) -> N
     assert "canal ativar-ctr" in capsys.readouterr().err
 
 
+# --- sonda canal baixar-ctr -----------------------------------------------
+
+
+def _baixar(monkeypatch: pytest.MonkeyPatch, resultado: ResultadoDownload | Exception) -> None:
+    def baixar(jobs: object, fonte: object, repositorio: object) -> ResultadoDownload:
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    monkeypatch.setattr(composicao, "relatorios_em_lote", lambda: object())
+    monkeypatch.setattr(composicao, "repositorio_alcance", lambda: object())
+    monkeypatch.setattr("sonda.apresentacao.cli.baixar_alcance", baixar)
+
+
+def test_canal_baixar_ctr_conta_o_que_veio_e_o_que_ja_estava(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar(monkeypatch, ResultadoDownload(dias_novos=30, dias_ja_guardados=1, linhas_novas=120))
+
+    assert main(["canal", "baixar-ctr"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "30 dias novos" in saida
+    assert "120 linhas" in saida
+    assert "1 já estava guardado" in saida
+
+
+def test_canal_baixar_ctr_com_tudo_guardado_diz_que_nao_ha_novidade(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar(monkeypatch, ResultadoDownload(dias_novos=0, dias_ja_guardados=31, linhas_novas=0))
+
+    assert main(["canal", "baixar-ctr"]) == 0
+
+    assert "Nada novo" in capsys.readouterr().out
+
+
+def test_canal_baixar_ctr_sem_job_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar(monkeypatch, SemJobDeAlcance("Ainda não há job. Rode: ... canal ativar-ctr"))
+
+    assert main(["canal", "baixar-ctr"]) == 1
+    assert "canal ativar-ctr" in capsys.readouterr().err
+
+
+def test_canal_sem_acao_tambem_cita_o_baixar_ctr(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["canal"]) == 1
+    assert "canal baixar-ctr" in capsys.readouterr().err
+
+
 # --- sonda canal ver-ctr --------------------------------------------------
 
 
@@ -1155,6 +1208,28 @@ def test_canal_ver_ctr_lista_periodo_e_quantidade(
     assert "2 relatórios" in saida
     assert "02/12/2026" in saida
     assert "03/12/2026" in saida
+
+
+def test_falha_de_certificado_vira_mensagem_clara_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _consulta(monkeypatch, ssl.SSLCertVerificationError("CERTIFICATE_VERIFY_FAILED"))
+
+    assert main(["canal", "ver-ctr"]) == 1
+
+    erro = capsys.readouterr().err
+    assert "certificado" in erro
+    assert "outra rede" in erro
+    assert "Traceback" not in erro
+
+
+def test_erro_que_nao_e_de_rede_continua_aparecendo_com_traceback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _consulta(monkeypatch, ZeroDivisionError("bug de verdade"))
+
+    with pytest.raises(ZeroDivisionError):
+        main(["canal", "ver-ctr"])
 
 
 def test_canal_ver_ctr_sem_job_explica_sem_traceback(

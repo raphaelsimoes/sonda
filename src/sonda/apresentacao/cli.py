@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 
 from sonda import composicao
 from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
+from sonda.aplicacao.baixar_alcance import baixar_alcance
 from sonda.aplicacao.consultar_relatorios_alcance import consultar_relatorios_de_alcance
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
@@ -65,12 +66,28 @@ def _canal(args: argparse.Namespace) -> int:
         return _ativar_ctr()
     if args.acao == "ver-ctr":
         return _ver_ctr()
+    if args.acao == "baixar-ctr":
+        return _baixar_ctr()
     print(
-        "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr "
-        "ou canal ver-ctr",
+        "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr, "
+        "canal ver-ctr ou canal baixar-ctr",
         file=sys.stderr,
     )
     return 1
+
+
+def _baixar_ctr() -> int:
+    servico = composicao.relatorios_em_lote()
+    resultado = baixar_alcance(servico, servico, composicao.repositorio_alcance())
+    if resultado.dias_novos == 0:
+        print(f"Nada novo: os {resultado.dias_ja_guardados} dias já estavam guardados.")
+        return 0
+    dias = "1 dia novo" if resultado.dias_novos == 1 else f"{resultado.dias_novos} dias novos"
+    print(f"Baixei {dias} de impressões e CTR ({resultado.linhas_novas} linhas).")
+    if resultado.dias_ja_guardados:
+        ja = resultado.dias_ja_guardados
+        print(f"{ja} já estava guardado." if ja == 1 else f"{ja} já estavam guardados.")
+    return 0
 
 
 def _ativar_ctr() -> int:
@@ -510,6 +527,11 @@ def criar_parser() -> argparse.ArgumentParser:
     acoes_canal.add_parser("ativar-ctr", help=ajuda_ctr, description=ajuda_ctr)
     ajuda_ver = "Mostra quais relatórios de impressões e CTR o YouTube já gerou (só consulta)."
     acoes_canal.add_parser("ver-ctr", help=ajuda_ver, description=ajuda_ver)
+    ajuda_baixar = (
+        "Baixa e guarda no banco os relatórios de impressões e CTR que ainda faltam "
+        "(só os dias novos)."
+    )
+    acoes_canal.add_parser("baixar-ctr", help=ajuda_baixar, description=ajuda_baixar)
     configurar = subparsers.choices["configurar"]
     configurar.set_defaults(executar=_configurar)
     acoes_configurar = configurar.add_subparsers(dest="acao", metavar="acao")
@@ -634,6 +656,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         return args.executar(args)
     except ErroSonda as erro:
         print(erro, file=sys.stderr)
+        return 1
+    except Exception as erro:
+        mensagem = composicao.explicar_erro_de_rede(erro)
+        if mensagem is None:
+            raise
+        print(mensagem, file=sys.stderr)
         return 1
 
 

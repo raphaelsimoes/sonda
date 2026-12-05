@@ -3,18 +3,26 @@
 As mensagens de erro nunca incluem a URL da chamada nem o token.
 """
 
+import gzip
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
 
+from google.auth.transport.requests import AuthorizedSession
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 
+from sonda.dominio.alcance import AlcanceDiario
 from sonda.dominio.erros import ErroSonda
 from sonda.dominio.relatorio_lote import RelatorioGerado
+from sonda.infraestrutura.youtube.csv_alcance import ler_csv_alcance
 
 MOTIVOS_DE_API_DESATIVADA = frozenset({"accessNotConfigured", "SERVICE_DISABLED"})
+PRAZO_DO_DOWNLOAD_EM_SEGUNDOS = 60
+INICIO_DE_GZIP = b"\x1f\x8b"
+
+Baixador = Callable[[str], bytes]
 
 
 class ErroReportingApi(ErroSonda):
@@ -24,13 +32,24 @@ class ErroReportingApi(ErroSonda):
 class RelatoriosEmLote:
     """Implementa GerenciadorJobs sobre um serviço `youtubereporting` do googleapiclient."""
 
-    def __init__(self, servico: Any) -> None:
+    def __init__(self, servico: Any, baixador: Baixador | None = None) -> None:
         self._servico = servico
+        self._baixador = baixador
 
     @classmethod
     def com_credenciais(cls, credenciais: Credentials) -> "RelatoriosEmLote":
         # A definição da API vem embutida na biblioteca: montar o serviço não usa rede.
-        return cls(build("youtubereporting", "v1", credentials=credenciais, cache_discovery=False))
+        servico = build("youtubereporting", "v1", credentials=credenciais, cache_discovery=False)
+        return cls(servico, baixador_da_sessao(AuthorizedSession(credenciais)))
+
+    def baixar(self, relatorio: RelatorioGerado) -> list[AlcanceDiario]:
+        """Implementa a porta FonteAlcance: baixa o arquivo do relatório e lê as linhas."""
+        if self._baixador is None:
+            raise ErroReportingApi("Este serviço foi criado sem um jeito de baixar arquivos.")
+        conteudo = self._baixador(relatorio.endereco)
+        if conteudo.startswith(INICIO_DE_GZIP):
+            conteudo = gzip.decompress(conteudo)
+        return ler_csv_alcance(conteudo.decode("utf-8"))
 
     def tipos_disponiveis(self) -> list[str]:
         itens = self._todas_as_paginas(self._servico.reportTypes().list, "reportTypes")
@@ -54,6 +73,7 @@ class RelatoriosEmLote:
                 inicio=datetime.fromisoformat(item["startTime"]),
                 fim=datetime.fromisoformat(item["endTime"]),
                 pronto_em=datetime.fromisoformat(item["createTime"]),
+                endereco=item.get("downloadUrl", ""),
             )
             for item in itens
         ]
@@ -75,6 +95,20 @@ class RelatoriosEmLote:
             return requisicao().execute()
         except HttpError as erro:
             raise _traduzir(erro) from None
+
+
+def baixador_da_sessao(sessao: Any) -> Baixador:
+    """Baixa pelo endereço usando uma sessão já autenticada (a mensagem nunca traz o endereço)."""
+
+    def baixar(endereco: str) -> bytes:
+        resposta = sessao.get(endereco, timeout=PRAZO_DO_DOWNLOAD_EM_SEGUNDOS)
+        if resposta.status_code != 200:
+            raise ErroReportingApi(
+                f"Erro {resposta.status_code} ao baixar o relatório da Reporting API."
+            )
+        return bytes(resposta.content)
+
+    return baixar
 
 
 def _traduzir(erro: HttpError) -> ErroReportingApi:

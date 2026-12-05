@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 from typing import Protocol
 
+from sonda.dominio.alcance import AlcanceDiario
 from sonda.dominio.aparicoes import Achado
 from sonda.dominio.candidatos import Candidato
 from sonda.dominio.janelas import Janela
@@ -63,6 +64,22 @@ class RepositorioLista(Protocol):
     def carregar(self) -> list[Canal]: ...
 
     def salvar(self, canais: list[Canal]) -> None: ...
+
+
+class FonteAlcance(Protocol):
+    """Baixa o conteúdo de um relatório de alcance já gerado."""
+
+    def baixar(self, relatorio: RelatorioGerado) -> list[AlcanceDiario]: ...
+
+
+class RepositorioAlcance(Protocol):
+    """Alcance diário já guardado; um dia baixado conta mesmo sem nenhuma linha."""
+
+    def dias_baixados(self) -> set[date]: ...
+
+    def guardar_dia(self, dia: date, linhas: Sequence[AlcanceDiario]) -> None: ...
+
+    def carregar(self) -> list[AlcanceDiario]: ...
 
 
 class GerenciadorJobs(Protocol):

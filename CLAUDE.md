@@ -25,6 +25,7 @@ Este repositório fica em `Gabinete do Indizível\09. Ferramentas\sonda`. A past
 - Arquitetura em camadas, Clean Code e SOLID só onde compensa (`docs/REQUISITOS.md`, seção 10).
 - Nunca fazer commit nem push: quem faz sou eu. Ao fim de cada etapa, só sugerir a mensagem de commit. Sem remoto por ora.
 - Perguntar no máximo uma coisa por vez.
+- **Pensar na tela do app.** O app é o produto final. Ao sugerir uma funcionalidade nova ou uma mudança numa existente, sempre dizer como ela ficaria na tela (o que o usuário vê, o botão, a mensagem, o estado de erro) e desenhar o comando da Fase 1 para ser reaproveitado pela Fase 2. O usuário nunca deve precisar rodar script solto, editar arquivo nem colar saída: isso é problema da ferramenta, não dele.
 
 ## Estilo de resposta
 Português do Brasil, tom caloroso e direto, respostas curtas, passos numerados, sem repetir o contexto. Comandos em PowerShell, cada um em seu bloco.
