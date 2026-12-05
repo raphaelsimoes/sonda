@@ -23,6 +23,7 @@ from sonda.aplicacao.ver_alcance import PainelAlcance, SemAlcanceGuardado, Video
 from sonda.aplicacao.baixar_desempenho import ResultadoDesempenho
 from sonda.aplicacao.ver_funil import PainelFunil, VideoNoFunil
 from sonda.dominio.desempenho import DesempenhoVideo
+from sonda.aplicacao.gerar_relatorio_canal import ResultadoRelatorioCanal
 from sonda.aplicacao.baixar_trafego import ResultadoTrafego
 from sonda.aplicacao.ver_trafego import PainelTrafego
 from sonda.dominio.fontes_de_trafego import FonteDeTrafego, TrafegoDoVideo
@@ -2035,3 +2036,88 @@ def test_canal_ver_fontes_sem_desempenho_explica_sem_traceback(
 
     assert main(["canal", "ver-fontes"]) == 1
     assert "canal baixar-desempenho" in capsys.readouterr().err
+
+
+# --- sonda canal relatorio ------------------------------------------------
+
+
+def _relatorio_canal_cli(
+    monkeypatch: pytest.MonkeyPatch, resultado: ResultadoRelatorioCanal | Exception
+) -> list[int]:
+    recebidos: list[int] = []
+
+    def gerar(
+        alcance: object, desempenho: object, retencao: object, trafego: object, fonte: object,
+        gravador: object, dias: int, agora: object,
+    ) -> ResultadoRelatorioCanal:
+        recebidos.append(dias)
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    def montaria_antecipada() -> object:
+        raise AssertionError("o relatório não pode ler a chave antes de precisar dos títulos")
+
+    for nome in (
+        "repositorio_alcance", "repositorio_desempenho", "repositorio_retencao",
+        "repositorio_trafego", "fonte_de_titulos", "gravador_do_relatorio_do_canal",
+    ):
+        monkeypatch.setattr(composicao, nome, lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_candidatos", montaria_antecipada)
+    monkeypatch.setattr("sonda.apresentacao.cli.gerar_relatorio_canal", gerar)
+    return recebidos
+
+
+def test_canal_relatorio_mostra_os_arquivos_e_a_quantidade_de_videos(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _relatorio_canal_cli(
+        monkeypatch, ResultadoRelatorioCanal([Path("a_canal.md"), Path("a_canal.csv")], 5, 0)
+    )
+
+    assert main(["canal", "relatorio"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "Relatório do canal gerado (5 vídeos)" in saida
+    assert "a_canal.md" in saida and "a_canal.csv" in saida
+    assert "Faltam" not in saida
+    assert recebidos == [28]
+
+
+def test_canal_relatorio_aceita_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _relatorio_canal_cli(monkeypatch, ResultadoRelatorioCanal([Path("x.md")], 1, 0))
+
+    assert main(["canal", "relatorio", "--dias", "7"]) == 0
+    assert recebidos == [7]
+
+
+def test_canal_relatorio_avisa_quando_faltam_dados_e_onde_estao_os_comandos(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _relatorio_canal_cli(monkeypatch, ResultadoRelatorioCanal([Path("x.md")], 5, 9))
+
+    main(["canal", "relatorio"])
+
+    saida = capsys.readouterr().out
+    assert "Faltam 9 dados" in saida
+    assert "O que falta baixar" in saida
+
+
+def test_canal_relatorio_com_um_video_e_um_dado_usa_o_singular(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _relatorio_canal_cli(monkeypatch, ResultadoRelatorioCanal([Path("x.md")], 1, 1))
+
+    main(["canal", "relatorio"])
+
+    saida = capsys.readouterr().out
+    assert "(1 vídeo)" in saida and "Falta 1 dado" in saida
+
+
+def test_canal_relatorio_sem_alcance_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _relatorio_canal_cli(monkeypatch, SemAlcanceGuardado("Rode: ... canal baixar-ctr"))
+
+    assert main(["canal", "relatorio"]) == 1
+    assert "canal baixar-ctr" in capsys.readouterr().err

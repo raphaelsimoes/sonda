@@ -56,3 +56,33 @@ def test_maior_queda_sem_queda_nenhuma_devolve_none() -> None:
 
 def test_maior_queda_com_menos_de_dois_pontos_devolve_none() -> None:
     assert maior_queda(_curva(1.0)) is None
+
+
+# --- momentos-chave -------------------------------------------------------
+
+from sonda.dominio.retencao import momento_do_video, momentos_da_curva  # noqa: E402
+
+
+def test_momentos_com_duracao_usam_segundos_meio_e_fim() -> None:
+    momentos = momentos_da_curva(780)
+
+    assert [rotulo for rotulo, _ in momentos] == [
+        "0:15", "0:30", "1:00", "1:30", "Meio (6:30)", "Fim (13:00)",
+    ]
+    assert momentos[0][1] == pytest.approx(15 / 780)
+    assert momentos[-2][1] == 0.5 and momentos[-1][1] == 1.0
+
+
+def test_momentos_nao_passam_do_fim_do_video() -> None:
+    assert [r for r, _ in momentos_da_curva(45)] == ["0:15", "0:30", "Meio (0:22)", "Fim (0:45)"]
+
+
+def test_momentos_sem_duracao_usam_porcentagem_do_video() -> None:
+    assert [r for r, _ in momentos_da_curva(None)] == [
+        "5% do vídeo", "10% do vídeo", "25% do vídeo", "50% do vídeo", "75% do vídeo", "100% do vídeo",
+    ]
+
+
+def test_momento_do_video_em_tempo_ou_porcentagem() -> None:
+    assert momento_do_video(0.5, 780) == "6:30"
+    assert momento_do_video(0.5, None) == "50% do vídeo"

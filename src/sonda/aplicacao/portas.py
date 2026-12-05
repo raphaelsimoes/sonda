@@ -17,6 +17,7 @@ from sonda.dominio.janelas import Janela
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.palavras import Idioma, Palavra
 from sonda.dominio.relatorio import RelatorioOutliers
+from sonda.dominio.relatorio_canal import RelatorioCanal
 from sonda.dominio.relatorio_lote import RelatorioGerado
 from sonda.dominio.retencao import CurvaDeRetencao
 
@@ -41,6 +42,10 @@ class FonteBusca(Protocol):
 
 class GravadorRelatorios(Protocol):
     def gravar_outliers(self, relatorio: RelatorioOutliers) -> list[Path]: ...
+
+
+class GravadorRelatorioDoCanal(Protocol):
+    def gravar_canal(self, relatorio: RelatorioCanal) -> list[Path]: ...
 
 
 class RegistroConsumo(Protocol):

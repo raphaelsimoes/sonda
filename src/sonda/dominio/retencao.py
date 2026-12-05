@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from sonda.dominio.formatacao import duracao_mmss
+
 
 @dataclass(frozen=True)
 class PontoDeRetencao:
@@ -40,3 +42,20 @@ def maior_queda(curva: CurvaDeRetencao) -> tuple[float, float, float] | None:
         if queda > 0 and (melhor is None or queda > melhor[2]):
             melhor = (anterior.razao_do_video, seguinte.razao_do_video, queda)
     return melhor
+
+
+def momentos_da_curva(duracao: float | None) -> list[tuple[str, float]]:
+    """(rótulo, posição de 0 a 1) dos momentos-chave: 0:15, 0:30, 1:00 e 1:30 (só os que cabem
+    no vídeo), meio e fim; sem a duração, posições em porcentagem do vídeo."""
+    if duracao is None:
+        return [(f"{p}% do vídeo", p / 100) for p in (5, 10, 25, 50, 75, 100)]
+    segundos = [(duracao_mmss(s), s / duracao) for s in (15, 30, 60, 90) if s < duracao]
+    return [
+        *segundos,
+        (f"Meio ({duracao_mmss(duracao / 2)})", 0.5),
+        (f"Fim ({duracao_mmss(duracao)})", 1.0),
+    ]
+
+
+def momento_do_video(razao: float, duracao: float | None) -> str:
+    return f"{razao * 100:.0f}% do vídeo" if duracao is None else duracao_mmss(razao * duracao)

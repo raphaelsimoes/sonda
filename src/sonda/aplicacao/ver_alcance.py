@@ -9,6 +9,7 @@ from datetime import date
 
 from sonda.aplicacao.portas import FonteDetalhesDeVideos, RepositorioAlcance
 from sonda.dominio.erros import ErroSonda
+from sonda.dominio.modelos import Video
 from sonda.dominio.periodo_guardado import periodo_dos_dados
 from sonda.dominio.resumo_alcance import ResumoAlcance, resumir_alcance
 
@@ -56,14 +57,19 @@ def ver_alcance(
     return PainelAlcance(inicio, fim, videos, disponiveis, primeiro)
 
 
-def buscar_titulos(ids: list[str], fonte: FonteDetalhesDeVideos) -> tuple[dict[str, str], bool]:
-    """Títulos pelo ID; se a fonte falhar, devolve ({}, False) em vez de interromper."""
+def buscar_videos(ids: list[str], fonte: FonteDetalhesDeVideos) -> tuple[dict[str, Video], bool]:
+    """Dados públicos pelo ID; se a fonte falhar, devolve ({}, False) em vez de interromper."""
     if not ids:
         return {}, True
     try:
-        return {video.id: video.titulo for video in fonte.videos_por_ids(ids)}, True
+        return {video.id: video for video in fonte.videos_por_ids(ids)}, True
     except ErroSonda:
         return {}, False
+
+
+def buscar_titulos(ids: list[str], fonte: FonteDetalhesDeVideos) -> tuple[dict[str, str], bool]:
+    videos, disponiveis = buscar_videos(ids, fonte)
+    return {i: video.titulo for i, video in videos.items()}, disponiveis
 
 
 def titulo_sem_dados(video_id: str, titulos_disponiveis: bool) -> str:

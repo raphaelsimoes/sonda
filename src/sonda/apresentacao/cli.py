@@ -12,10 +12,18 @@ from sonda.aplicacao.baixar_alcance import baixar_alcance
 from sonda.aplicacao.baixar_desempenho import baixar_desempenho
 from sonda.aplicacao.baixar_retencao import baixar_retencao
 from sonda.aplicacao.baixar_trafego import baixar_trafego
+from sonda.aplicacao.gerar_relatorio_canal import gerar_relatorio_canal
 from sonda.aplicacao.ver_trafego import ver_trafego
 from sonda.dominio.fontes_de_trafego import rotulo_da_fonte
 from sonda.aplicacao.ver_retencao import ver_retencao
-from sonda.dominio.retencao import CurvaDeRetencao, audiencia_em, maior_queda
+from sonda.dominio.formatacao import duracao_mmss, milhares, percentual, porcentagem
+from sonda.dominio.retencao import (
+    CurvaDeRetencao,
+    audiencia_em,
+    maior_queda,
+    momento_do_video,
+    momentos_da_curva,
+)
 from sonda.aplicacao.ver_alcance import PainelAlcance, ver_alcance
 from sonda.aplicacao.ver_funil import PainelFunil, ver_funil
 from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS
@@ -92,6 +100,8 @@ def _canal(args: argparse.Namespace) -> int:
         return _baixar_fontes(args.dias, args.video)
     if args.acao == "ver-fontes":
         return _ver_fontes(args.dias, args.video)
+    if args.acao == "relatorio":
+        return _relatorio_do_canal(args.dias)
     print(
         "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr, "
         "canal ver-ctr, canal baixar-ctr, canal ver-alcance, canal baixar-desempenho "
@@ -116,8 +126,8 @@ def _ver_alcance(dias: int) -> int:
         resumo = video.resumo
         marca = "*" if resumo.poucos_dados else " "
         print(
-            f"  {_cortar(video.titulo):<{LARGURA_DO_TITULO}} {_milhares(resumo.impressoes):>10} "
-            f"{_milhares(resumo.cliques):>8} {_porcentagem(resumo.ctr):>7}{marca}"
+            f"  {_cortar(video.titulo):<{LARGURA_DO_TITULO}} {milhares(resumo.impressoes):>10} "
+            f"{milhares(resumo.cliques):>8} {porcentagem(resumo.ctr):>7}{marca}"
         )
     if any(video.resumo.poucos_dados for video in painel.videos):
         print(f"* Menos de {LIMITE_POUCOS_DADOS} impressões no período: o CTR ainda diz pouco.")
@@ -170,14 +180,14 @@ def _ver_funil(dias: int) -> int:
     for video in painel.videos:
         alcance, desempenho = video.alcance, video.desempenho
         marca = "*" if alcance and alcance.poucos_dados else " "
-        impressoes = _milhares(alcance.impressoes) if alcance else "-"
-        ctr = _porcentagem(alcance.ctr) if alcance else "-"
+        impressoes = milhares(alcance.impressoes) if alcance else "-"
+        ctr = porcentagem(alcance.ctr) if alcance else "-"
         print(
             f"  {_cortar(video.titulo):<{LARGURA_DO_TITULO}} {impressoes:>10} {ctr:>7}{marca}"
-            f"{_milhares(desempenho.views) if desempenho else '-':>7} "
-            f"{_duracao(desempenho.duracao_media) if desempenho else '-':>8} "
-            f"{_percentual(desempenho.percentual_medio) if desempenho else '-':>8} "
-            f"{_milhares(desempenho.inscritos_ganhos) if desempenho else '-':>9}"
+            f"{milhares(desempenho.views) if desempenho else '-':>7} "
+            f"{duracao_mmss(desempenho.duracao_media) if desempenho else '-':>8} "
+            f"{percentual(desempenho.percentual_medio) if desempenho else '-':>8} "
+            f"{milhares(desempenho.inscritos_ganhos) if desempenho else '-':>9}"
         )
     if any(v.alcance and v.alcance.poucos_dados for v in painel.videos):
         print(f"* Menos de {LIMITE_POUCOS_DADOS} impressões no período: o CTR ainda diz pouco.")
@@ -266,11 +276,35 @@ def _ver_fontes(dias: int, video_id: str | None) -> int:
         for fonte in trafego.fontes:
             parte = fonte.views / total if total else 0.0
             print(
-                f"  {rotulo_da_fonte(fonte.tipo):<{LARGURA_DA_FONTE}} {_milhares(fonte.views):>7} "
-                f"{_porcentagem(parte):>12} {_milhares(fonte.minutos_assistidos):>9}"
+                f"  {rotulo_da_fonte(fonte.tipo):<{LARGURA_DA_FONTE}} {milhares(fonte.views):>7} "
+                f"{porcentagem(parte):>12} {milhares(fonte.minutos_assistidos):>9}"
             )
     if not painel.titulos_disponiveis:
         print("Não consegui buscar os títulos (Data API); mostrei o ID do vídeo.")
+    return 0
+
+
+def _relatorio_do_canal(dias: int) -> int:
+    resultado = gerar_relatorio_canal(
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.repositorio_retencao(),
+        composicao.repositorio_trafego(),
+        composicao.fonte_de_titulos(),
+        composicao.gravador_do_relatorio_do_canal(),
+        dias,
+        composicao.agora().astimezone(),
+    )
+    videos = "1 vídeo" if resultado.videos == 1 else f"{resultado.videos} vídeos"
+    print(f"Relatório do canal gerado ({videos}).")
+    for caminho in resultado.caminhos:
+        print(f"  {caminho}")
+    if resultado.pendencias:
+        falta = "Falta 1 dado" if resultado.pendencias == 1 else f"Faltam {resultado.pendencias} dados"
+        print(
+            f"{falta} no relatório (retenção, fontes ou desempenho ainda não baixados); "
+            "a seção \"O que falta baixar\" traz os comandos."
+        )
     return 0
 
 
@@ -287,7 +321,7 @@ def _ver_retencao(dias: int, video_id: str | None) -> int:
         dias,
         video_id,
     )
-    duracao = f" ({_duracao(painel.duracao.total_seconds())})" if painel.duracao else ""
+    duracao = f" ({duracao_mmss(painel.duracao.total_seconds())})" if painel.duracao else ""
     print(f'Retenção de "{painel.titulo}"{duracao}')
     cobertos = (painel.fim - painel.inicio).days + 1
     print(f"Período de {painel.inicio:%d/%m/%Y} a {painel.fim:%d/%m/%Y} ({cobertos} dias)")
@@ -308,7 +342,7 @@ def _ver_retencao(dias: int, video_id: str | None) -> int:
 
 def _imprimir_curva(curva: CurvaDeRetencao, duracao: float | None) -> None:
     print(f"  {'Momento':<18} {'Ainda assistindo':<{LARGURA_DA_BARRA + 6}} vs. parecidos")
-    for rotulo, razao in _momentos(duracao):
+    for rotulo, razao in momentos_da_curva(duracao):
         audiencia = audiencia_em(curva, razao)
         barra = "█" * round(min(audiencia, 1.0) * LARGURA_DA_BARRA)
         relativo = _relativo_perto_de(curva, razao)
@@ -320,7 +354,7 @@ def _imprimir_curva(curva: CurvaDeRetencao, duracao: float | None) -> None:
     if queda is not None:
         inicio, fim, tamanho = queda
         print(
-            f"Maior queda: entre {_momento(inicio, duracao)} e {_momento(fim, duracao)} "
+            f"Maior queda: entre {momento_do_video(inicio, duracao)} e {momento_do_video(fim, duracao)} "
             f"({tamanho * 100:.0f} pontos de audiência)"
         )
     print("vs. parecidos: 50 = mediana dos vídeos de duração parecida; acima de 50 retém melhor.")
@@ -328,47 +362,15 @@ def _imprimir_curva(curva: CurvaDeRetencao, duracao: float | None) -> None:
         print("Sem a duração do vídeo (Data API), mostrei as posições em % do vídeo.")
 
 
-def _momentos(duracao: float | None) -> list[tuple[str, float]]:
-    if duracao is None:
-        return [(f"{p}% do vídeo", p / 100) for p in (5, 10, 25, 50, 75, 100)]
-    segundos = [(_duracao(s), s / duracao) for s in (15, 30, 60, 90) if s < duracao]
-    return [
-        *segundos,
-        (f"Meio ({_duracao(duracao / 2)})", 0.5),
-        (f"Fim ({_duracao(duracao)})", 1.0),
-    ]
-
-
-def _momento(razao: float, duracao: float | None) -> str:
-    return f"{razao * 100:.0f}% do vídeo" if duracao is None else _duracao(razao * duracao)
-
-
 def _relativo_perto_de(curva: CurvaDeRetencao, razao: float) -> float | None:
     mais_perto = min(curva.pontos, key=lambda p: abs(p.razao_do_video - razao))
     return mais_perto.desempenho_relativo
-
-
-def _duracao(segundos: float) -> str:
-    total = round(segundos)
-    return f"{total // 60}:{total % 60:02d}"
-
-
-def _percentual(valor: float) -> str:
-    return f"{valor:.0f}%"
 
 
 def _cortar(titulo: str) -> str:
     if len(titulo) <= LARGURA_DO_TITULO:
         return titulo
     return titulo[: LARGURA_DO_TITULO - 1].rstrip() + "…"
-
-
-def _milhares(numero: int) -> str:
-    return f"{numero:,}".replace(",", ".")
-
-
-def _porcentagem(fracao: float) -> str:
-    return f"{fracao * 100:.1f}".replace(".", ",") + "%"
 
 
 def _baixar_ctr() -> int:
@@ -866,6 +868,13 @@ def criar_parser() -> argparse.ArgumentParser:
     ver_retencao_parser = acoes_canal.add_parser(
         "ver-retencao", help=ajuda_ver_retencao, description=ajuda_ver_retencao
     )
+    ajuda_relatorio_canal = (
+        "Gera o relatório do canal (.md e .csv) com funil, retenção e fontes de tráfego, lendo o "
+        "que já foi baixado (só 1 unidade de cota da Data API para títulos e durações)."
+    )
+    relatorio_canal_parser = acoes_canal.add_parser(
+        "relatorio", help=ajuda_relatorio_canal, description=ajuda_relatorio_canal
+    )
     ajuda_baixar_fontes = (
         "Baixa as fontes de tráfego de um vídeo (Analytics API), no mesmo período do alcance "
         "guardado. Sem --video, usa o mais visto."
@@ -896,6 +905,7 @@ def criar_parser() -> argparse.ArgumentParser:
         ver_retencao_parser,
         baixar_fontes_parser,
         ver_fontes_parser,
+        relatorio_canal_parser,
     ):
         parser_do_periodo.add_argument(
             "--dias",

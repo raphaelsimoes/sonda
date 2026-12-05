@@ -58,13 +58,13 @@ def ver_funil(
         VideoNoFunil(
             titulos.get(i, titulo_sem_dados(i, disponiveis)), resumos.get(i), desempenhos.get(i)
         )
-        for i in sorted(ids, key=lambda i: _ordem(resumos.get(i), desempenhos.get(i), i))
+        for i in sorted(ids, key=lambda i: ordem_do_funil(resumos.get(i), desempenhos.get(i), i))
     ]
     primeiro = min((l.dia for l in linhas), default=None)
     return PainelFunil(inicio, fim, videos, disponiveis, baixado is not None, primeiro)
 
 
-def _ordem(
+def ordem_do_funil(
     alcance: ResumoAlcance | None, desempenho: DesempenhoVideo | None, video_id: str
 ) -> tuple[int, int, str]:
     views = desempenho.views if desempenho else 0
