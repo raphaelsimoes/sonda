@@ -9,6 +9,8 @@ from datetime import UTC, datetime
 from sonda import composicao
 from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
 from sonda.aplicacao.baixar_alcance import baixar_alcance
+from sonda.aplicacao.ver_alcance import ver_alcance
+from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS
 from sonda.aplicacao.consultar_relatorios_alcance import consultar_relatorios_de_alcance
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
@@ -68,12 +70,54 @@ def _canal(args: argparse.Namespace) -> int:
         return _ver_ctr()
     if args.acao == "baixar-ctr":
         return _baixar_ctr()
+    if args.acao == "ver-alcance":
+        return _ver_alcance(args.dias)
     print(
         "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr, "
-        "canal ver-ctr ou canal baixar-ctr",
+        "canal ver-ctr, canal baixar-ctr ou canal ver-alcance",
         file=sys.stderr,
     )
     return 1
+
+
+DIAS_DO_ALCANCE_PADRAO = 28
+LARGURA_DO_TITULO = 44
+
+
+def _ver_alcance(dias: int) -> int:
+    painel = ver_alcance(composicao.repositorio_alcance(), composicao.fonte_de_candidatos(), dias)
+    periodo = f"{painel.inicio:%d/%m/%Y} a {painel.fim:%d/%m/%Y}"
+    print(f"Alcance dos vídeos de {periodo} ({dias} dias; dados guardados até {painel.fim:%d/%m/%Y})")
+    if not painel.videos:
+        print("Nenhum vídeo teve impressões nesse período.")
+        return 0
+    print(f"  {'Vídeo':<{LARGURA_DO_TITULO}} {'Impressões':>10} {'Cliques':>8} {'CTR':>7}")
+    for video in painel.videos:
+        resumo = video.resumo
+        marca = "*" if resumo.poucos_dados else " "
+        print(
+            f"  {_cortar(video.titulo):<{LARGURA_DO_TITULO}} {_milhares(resumo.impressoes):>10} "
+            f"{_milhares(resumo.cliques):>8} {_porcentagem(resumo.ctr):>7}{marca}"
+        )
+    if any(video.resumo.poucos_dados for video in painel.videos):
+        print(f"* Menos de {LIMITE_POUCOS_DADOS} impressões no período: o CTR ainda diz pouco.")
+    if not painel.titulos_disponiveis:
+        print("Não consegui buscar os títulos (Data API); mostrei o ID de cada vídeo.")
+    return 0
+
+
+def _cortar(titulo: str) -> str:
+    if len(titulo) <= LARGURA_DO_TITULO:
+        return titulo
+    return titulo[: LARGURA_DO_TITULO - 1].rstrip() + "…"
+
+
+def _milhares(numero: int) -> str:
+    return f"{numero:,}".replace(",", ".")
+
+
+def _porcentagem(fracao: float) -> str:
+    return f"{fracao * 100:.1f}".replace(".", ",") + "%"
 
 
 def _baixar_ctr() -> int:
@@ -532,6 +576,19 @@ def criar_parser() -> argparse.ArgumentParser:
         "(só os dias novos)."
     )
     acoes_canal.add_parser("baixar-ctr", help=ajuda_baixar, description=ajuda_baixar)
+    ajuda_alcance = (
+        "Mostra impressões, cliques e CTR por vídeo, lendo o que já foi baixado "
+        "(só 1 unidade de cota da Data API para os títulos)."
+    )
+    ver_alcance_parser = acoes_canal.add_parser(
+        "ver-alcance", help=ajuda_alcance, description=ajuda_alcance
+    )
+    ver_alcance_parser.add_argument(
+        "--dias",
+        type=_inteiro_positivo,
+        default=DIAS_DO_ALCANCE_PADRAO,
+        help=f"Quantos dias olhar, até o último dia guardado (padrão: {DIAS_DO_ALCANCE_PADRAO}).",
+    )
     configurar = subparsers.choices["configurar"]
     configurar.set_defaults(executar=_configurar)
     acoes_configurar = configurar.add_subparsers(dest="acao", metavar="acao")

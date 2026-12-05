@@ -22,6 +22,12 @@ class FonteVideos(Protocol):
     def videos_do_canal(self, canal_id: str) -> Sequence[Video]: ...
 
 
+class FonteDetalhesDeVideos(Protocol):
+    """Dados públicos de vídeos pelo ID (título etc.); a Data API cobra 1 unidade por 50 IDs."""
+
+    def videos_por_ids(self, ids: Sequence[str]) -> list[Video]: ...
+
+
 class FonteCanais(Protocol):
     def canal(self, canal_id: str) -> Canal: ...
 

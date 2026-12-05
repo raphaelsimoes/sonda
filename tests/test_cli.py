@@ -19,6 +19,8 @@ from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
 from sonda.aplicacao.ativar_relatorio_alcance import ResultadoAtivacao
 from sonda.aplicacao.baixar_alcance import ResultadoDownload
+from sonda.aplicacao.ver_alcance import PainelAlcance, SemAlcanceGuardado, VideoComAlcance
+from sonda.dominio.resumo_alcance import ResumoAlcance
 from sonda.aplicacao.consultar_relatorios_alcance import ConsultaAlcance, SemJobDeAlcance
 from sonda.dominio.relatorio_lote import RelatorioGerado
 from sonda.infraestrutura.youtube.login import ClienteAusente, LoginAusente
@@ -1166,6 +1168,126 @@ def test_canal_baixar_ctr_sem_job_explica_sem_traceback(
 
 def test_canal_sem_acao_tambem_cita_o_baixar_ctr(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["canal"]) == 1
+    assert "canal baixar-ctr" in capsys.readouterr().err
+
+
+# --- sonda canal ver-alcance ----------------------------------------------
+
+
+def _painel(
+    videos: list[VideoComAlcance], titulos_disponiveis: bool = True
+) -> PainelAlcance:
+    return PainelAlcance(date(2026, 11, 6), date(2026, 12, 3), videos, titulos_disponiveis)
+
+
+def _alcance(
+    monkeypatch: pytest.MonkeyPatch, resultado: PainelAlcance | Exception
+) -> list[int]:
+    """Troca o caso de uso por um falso; devolve a lista onde fica o `dias` recebido."""
+    recebidos: list[int] = []
+
+    def ver(repositorio: object, fonte: object, dias: int) -> PainelAlcance:
+        recebidos.append(dias)
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    monkeypatch.setattr(composicao, "repositorio_alcance", lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_candidatos", lambda: object())
+    monkeypatch.setattr("sonda.apresentacao.cli.ver_alcance", ver)
+    return recebidos
+
+
+def _video(titulo: str, impressoes: int, cliques: int) -> VideoComAlcance:
+    ctr = cliques / impressoes if impressoes else 0.0
+    return VideoComAlcance(titulo, ResumoAlcance("id", impressoes, cliques, ctr))
+
+
+def test_canal_ver_alcance_mostra_periodo_titulo_e_numeros_em_portugues(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, _painel([_video("O Chamado de Cthulhu", 4123, 88)]))
+
+    assert main(["canal", "ver-alcance"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "06/11/2026 a 03/12/2026" in saida
+    assert "28 dias" in saida
+    assert "O Chamado de Cthulhu" in saida
+    assert "4.123" in saida
+    assert "2,1%" in saida
+
+
+def test_canal_ver_alcance_marca_poucos_dados_com_nota_de_rodape(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, _painel([_video("Vídeo grande", 5000, 100), _video("Vídeo novo", 19, 0)]))
+
+    assert main(["canal", "ver-alcance"]) == 0
+
+    linhas = capsys.readouterr().out.splitlines()
+    assert not any("Vídeo grande" in l and "*" in l for l in linhas)
+    assert any("Vídeo novo" in l and "*" in l for l in linhas)
+    assert any("100 impressões" in l for l in linhas)
+
+
+def test_canal_ver_alcance_sem_rodape_quando_nenhum_video_tem_poucos_dados(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, _painel([_video("Vídeo grande", 5000, 100)]))
+
+    main(["canal", "ver-alcance"])
+
+    assert "100 impressões" not in capsys.readouterr().out
+
+
+def test_canal_ver_alcance_avisa_quando_os_titulos_nao_vieram(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, _painel([_video("a1b2c3", 500, 5)], titulos_disponiveis=False))
+
+    assert main(["canal", "ver-alcance"]) == 0
+
+    assert "títulos" in capsys.readouterr().out
+
+
+def test_canal_ver_alcance_corta_titulo_muito_longo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, _painel([_video("Título " * 20, 500, 5)]))
+
+    main(["canal", "ver-alcance"])
+
+    assert "…" in capsys.readouterr().out
+
+
+def test_canal_ver_alcance_passa_o_numero_de_dias_pedido(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    recebidos = _alcance(monkeypatch, _painel([_video("a", 500, 5)]))
+
+    main(["canal", "ver-alcance"])
+    main(["canal", "ver-alcance", "--dias", "7"])
+
+    assert recebidos == [28, 7]
+
+
+def test_canal_ver_alcance_sem_video_na_janela_explica(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, _painel([]))
+
+    assert main(["canal", "ver-alcance"]) == 0
+
+    assert "Nenhum vídeo teve impressões" in capsys.readouterr().out
+
+
+def test_canal_ver_alcance_sem_dados_manda_baixar_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _alcance(monkeypatch, SemAlcanceGuardado("Ainda não há dados. Rode: ... canal baixar-ctr"))
+
+    assert main(["canal", "ver-alcance"]) == 1
     assert "canal baixar-ctr" in capsys.readouterr().err
 
 
