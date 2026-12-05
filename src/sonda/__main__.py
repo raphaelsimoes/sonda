@@ -2,6 +2,6 @@
 
 import sys
 
-from sonda.apresentacao.cli import main
+from sonda.apresentacao.cli import executar
 
-sys.exit(main())
+sys.exit(executar())

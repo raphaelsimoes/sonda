@@ -32,6 +32,9 @@ from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.segredos import ler_chave
 from sonda.infraestrutura.youtube.analytics_api import AnalyticsApi
 from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
+from sonda.infraestrutura.youtube.certificados import (
+    confiar_nos_certificados_do_sistema as _confiar_nos_certificados_do_sistema,
+)
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
 from sonda.infraestrutura.youtube.login import fazer_login as _fazer_login
 from sonda.infraestrutura.youtube.login import localizar_cliente, obter_credenciais
@@ -42,10 +45,27 @@ from sonda.infraestrutura.youtube.transporte import TransporteGoogle
 RAIZ_DO_PROJETO = Path(__file__).resolve().parents[2]
 CAMINHO_CONFIG = RAIZ_DO_PROJETO / "config" / "sonda.toml"
 CAMINHO_BANCO = RAIZ_DO_PROJETO / "dados" / "sonda.db"
+CAMINHO_PACOTE_DE_CERTIFICADOS = RAIZ_DO_PROJETO / "dados" / "certificados_do_sistema.pem"
 PASTA_RELATORIOS = RAIZ_DO_PROJETO / "relatorios"
 PASTA_SEGREDOS = RAIZ_DO_PROJETO / "config" / "segredos"
 CAMINHO_CHAVE = PASTA_SEGREDOS / "chave_data_api.txt"
 CAMINHO_TOKEN = PASTA_SEGREDOS / "token_analytics.json"
+
+
+def _confiar_nos_certificados(destino: Path) -> None:
+    _confiar_nos_certificados_do_sistema(destino)
+
+
+def confiar_nos_certificados_do_windows() -> None:
+    """Faz o Google ser acessado também com os certificados do Windows (antivírus que inspeciona HTTPS).
+
+    A verificação nunca é desligada. Se não der para gravar o pacote, segue sem ele: o app abre e
+    o erro de certificado, se vier, aparece com a mensagem clara.
+    """
+    try:
+        _confiar_nos_certificados(CAMINHO_PACOTE_DE_CERTIFICADOS)
+    except OSError:
+        pass
 
 
 def explicar_erro_de_rede(erro: BaseException) -> str | None:

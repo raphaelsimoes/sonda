@@ -15,3 +15,31 @@ def test_fonte_de_titulos_nao_exige_a_chave_ate_alguem_pedir_titulos(
 
     with pytest.raises(ChaveAusente):
         fonte.videos_por_ids(["abc"])
+
+
+def test_confiar_nos_certificados_do_windows_grava_o_pacote_na_pasta_de_dados(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    pacote = tmp_path / "dados" / "certificados_do_sistema.pem"
+    chamadas: list[Path] = []
+    monkeypatch.setattr(composicao, "CAMINHO_PACOTE_DE_CERTIFICADOS", pacote)
+    monkeypatch.setattr(composicao, "_confiar_nos_certificados", chamadas.append)
+
+    composicao.confiar_nos_certificados_do_windows()
+
+    assert chamadas == [pacote]
+
+
+def test_falha_ao_gravar_o_pacote_nao_impede_o_app_de_abrir(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def falhar(destino: Path) -> None:
+        raise PermissionError("pasta bloqueada")
+
+    monkeypatch.setattr(composicao, "_confiar_nos_certificados", falhar)
+
+    composicao.confiar_nos_certificados_do_windows()  # não pode levantar
+
+
+def test_pacote_de_certificados_fica_em_dados_que_o_git_ignora() -> None:
+    assert composicao.CAMINHO_PACOTE_DE_CERTIFICADOS.parent == composicao.CAMINHO_BANCO.parent

@@ -1629,3 +1629,21 @@ def test_canal_ver_funil_sem_alcance_explica_sem_traceback(
 
     assert main(["canal", "ver-funil"]) == 1
     assert "canal baixar-ctr" in capsys.readouterr().err
+
+
+# --- executar (ponto de entrada real) -------------------------------------
+
+
+def test_executar_prepara_os_certificados_antes_de_rodar_o_comando(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from sonda.apresentacao import cli
+
+    ordem: list[str] = []
+    monkeypatch.setattr(
+        composicao, "confiar_nos_certificados_do_windows", lambda: ordem.append("certificados")
+    )
+    monkeypatch.setattr(cli, "main", lambda argv=None: ordem.append(f"main {argv}") or 7)
+
+    assert cli.executar(["canal", "ver-funil"]) == 7
+    assert ordem == ["certificados", "main ['canal', 'ver-funil']"]

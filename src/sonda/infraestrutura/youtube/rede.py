@@ -21,10 +21,12 @@ ERROS_DE_REDE = (
 )
 
 MENSAGEM_DE_CERTIFICADO = (
-    "Não consegui falar com o Google: o certificado de segurança da conexão não foi aceito. "
-    "Isso costuma acontecer em redes que inspecionam o tráfego (empresa, escola, alguns "
-    "provedores). Tente em outra rede, como o hotspot do celular. O que já estava guardado "
-    "continua guardado."
+    "Não consegui falar com o Google: o certificado de segurança da conexão não foi aceito, "
+    "mesmo depois de eu usar também os certificados do Windows. Isso costuma ser um antivírus "
+    "que inspeciona conexões seguras (Norton, por exemplo) ou uma rede de empresa ou escola. "
+    "Veja se o antivírus tem uma opção de proteção de HTTPS ou de e-mail e web para pausar ou "
+    "excluir esta conexão, ou tente outra rede, como o hotspot do celular. "
+    "O que já estava guardado continua guardado."
 )
 MENSAGEM_DE_CONEXAO = (
     "Não consegui falar com o Google. Confira a internet e tente de novo. "

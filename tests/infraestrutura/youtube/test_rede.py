@@ -13,12 +13,15 @@ def _certificado() -> ssl.SSLCertVerificationError:
     return ssl.SSLCertVerificationError("CERTIFICATE_VERIFY_FAILED ya29.Segredo")
 
 
-def test_certificado_nao_confiavel_sugere_trocar_de_rede() -> None:
+def test_certificado_nao_confiavel_aponta_antivirus_e_diz_o_que_o_app_ja_tentou() -> None:
     mensagem = explicar_erro_de_rede(_certificado())
 
     assert mensagem is not None
     assert "certificado" in mensagem
-    assert "outra rede" in mensagem
+    assert "antivírus" in mensagem
+    assert "certificados do Windows" in mensagem  # o que o app já tentou
+    assert "outra rede" in mensagem  # continua como plano B
+    assert "ya29" not in mensagem
 
 
 def test_acha_o_certificado_mesmo_embrulhado_por_outras_bibliotecas() -> None:

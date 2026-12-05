@@ -817,6 +817,12 @@ def _configurar_palavras(palavras: argparse.ArgumentParser) -> None:
     )
 
 
+def executar(argv: Sequence[str] | None = None) -> int:
+    """Ponto de entrada real: prepara a rede e roda o comando."""
+    composicao.confiar_nos_certificados_do_windows()
+    return main(argv)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = criar_parser().parse_args(argv)
     try:
