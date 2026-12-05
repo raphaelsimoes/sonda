@@ -13,6 +13,7 @@ from googleapiclient.errors import HttpError
 
 from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.erros import ErroSonda
+from sonda.dominio.fontes_de_trafego import FonteDeTrafego, TrafegoDoVideo
 from sonda.dominio.retencao import CurvaDeRetencao, PontoDeRetencao
 
 MOTIVOS_DE_API_DESATIVADA = frozenset({"accessNotConfigured", "SERVICE_DISABLED"})
@@ -24,6 +25,7 @@ METRICAS = (
     "subscribersGained",
 )
 METRICAS_DE_RETENCAO = ("audienceWatchRatio", "relativeRetentionPerformance")
+METRICAS_DE_TRAFEGO = ("views", "estimatedMinutesWatched")
 LIMITE_DE_VIDEOS_POR_CONSULTA = 200
 
 
@@ -79,6 +81,31 @@ class AnalyticsApi:
             for linha in resposta.get("rows", [])
         ]
         return CurvaDeRetencao(video_id, sorted(pontos, key=lambda p: p.razao_do_video))
+
+    def trafego_do_video(self, video_id: str, inicio: date, fim: date) -> TrafegoDoVideo:
+        """Fontes de tráfego de UM vídeo, das mais vistas para as menos vistas."""
+        resposta = self._executar(
+            lambda: self._servico.reports().query(
+                ids="channel==MINE",
+                startDate=inicio.isoformat(),
+                endDate=fim.isoformat(),
+                metrics=",".join(METRICAS_DE_TRAFEGO),
+                dimensions="insightTrafficSourceType",
+                filters=f"video=={video_id}",
+            )
+        )
+        posicao = _posicoes(
+            resposta.get("columnHeaders", []), "insightTrafficSourceType", METRICAS_DE_TRAFEGO
+        )
+        fontes = [
+            FonteDeTrafego(
+                str(linha[posicao["insightTrafficSourceType"]]),
+                int(linha[posicao["views"]]),
+                int(linha[posicao["estimatedMinutesWatched"]]),
+            )
+            for linha in resposta.get("rows", [])
+        ]
+        return TrafegoDoVideo(video_id, sorted(fontes, key=lambda f: (-f.views, f.tipo)))
 
     @staticmethod
     def _executar(requisicao: Callable[[], Any]) -> dict[str, Any]:

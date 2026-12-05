@@ -11,6 +11,9 @@ from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
 from sonda.aplicacao.baixar_alcance import baixar_alcance
 from sonda.aplicacao.baixar_desempenho import baixar_desempenho
 from sonda.aplicacao.baixar_retencao import baixar_retencao
+from sonda.aplicacao.baixar_trafego import baixar_trafego
+from sonda.aplicacao.ver_trafego import ver_trafego
+from sonda.dominio.fontes_de_trafego import rotulo_da_fonte
 from sonda.aplicacao.ver_retencao import ver_retencao
 from sonda.dominio.retencao import CurvaDeRetencao, audiencia_em, maior_queda
 from sonda.aplicacao.ver_alcance import PainelAlcance, ver_alcance
@@ -85,6 +88,10 @@ def _canal(args: argparse.Namespace) -> int:
         return _baixar_retencao(args.dias, args.video)
     if args.acao == "ver-retencao":
         return _ver_retencao(args.dias, args.video)
+    if args.acao == "baixar-fontes":
+        return _baixar_fontes(args.dias, args.video)
+    if args.acao == "ver-fontes":
+        return _ver_fontes(args.dias, args.video)
     print(
         "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr, "
         "canal ver-ctr, canal baixar-ctr, canal ver-alcance, canal baixar-desempenho "
@@ -215,6 +222,59 @@ def _baixar_retencao(dias: int, video_id: str | None) -> int:
     return 0
 
 
+def _baixar_fontes(dias: int, video_id: str | None) -> int:
+    resultado = baixar_trafego(
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.fonte_de_trafego(),
+        composicao.repositorio_trafego(),
+        dias,
+        video_id,
+    )
+    periodo = f"{resultado.inicio:%d/%m/%Y} a {resultado.fim:%d/%m/%Y}"
+    if resultado.fontes == 0:
+        print(f"O YouTube não devolveu fontes de tráfego do vídeo {resultado.video_id} de {periodo}.")
+        return 0
+    fontes = "1 fonte" if resultado.fontes == 1 else f"{resultado.fontes} fontes"
+    print(f"Baixei as fontes de tráfego do vídeo {resultado.video_id} ({fontes}) de {periodo}.")
+    return 0
+
+
+def _ver_fontes(dias: int, video_id: str | None) -> int:
+    painel = ver_trafego(
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.repositorio_trafego(),
+        composicao.fonte_de_titulos(),
+        dias,
+        video_id,
+    )
+    print(f'Fontes de tráfego de "{painel.titulo}"')
+    cobertos = (painel.fim - painel.inicio).days + 1
+    print(f"Período de {painel.inicio:%d/%m/%Y} a {painel.fim:%d/%m/%Y} ({cobertos} dias)")
+    trafego = painel.trafego
+    if trafego is None:
+        print(
+            "Ainda não baixei as fontes deste vídeo nesse período. Rode: poetry run python -m "
+            f"sonda canal baixar-fontes --video {painel.video_id} --dias {dias}"
+        )
+    elif not trafego.fontes:
+        print("O YouTube não devolveu fontes de tráfego para este vídeo nesse período.")
+    else:
+        total = sum(f.views for f in trafego.fontes)
+        print(f"  {'Fonte':<{LARGURA_DA_FONTE}} {'Views':>7} {'% das views':>12} {'Minutos':>9}")
+        for fonte in trafego.fontes:
+            parte = fonte.views / total if total else 0.0
+            print(
+                f"  {rotulo_da_fonte(fonte.tipo):<{LARGURA_DA_FONTE}} {_milhares(fonte.views):>7} "
+                f"{_porcentagem(parte):>12} {_milhares(fonte.minutos_assistidos):>9}"
+            )
+    if not painel.titulos_disponiveis:
+        print("Não consegui buscar os títulos (Data API); mostrei o ID do vídeo.")
+    return 0
+
+
+LARGURA_DA_FONTE = 34
 LARGURA_DA_BARRA = 20
 
 
@@ -806,7 +866,26 @@ def criar_parser() -> argparse.ArgumentParser:
     ver_retencao_parser = acoes_canal.add_parser(
         "ver-retencao", help=ajuda_ver_retencao, description=ajuda_ver_retencao
     )
-    for parser_de_video in (baixar_retencao_parser, ver_retencao_parser):
+    ajuda_baixar_fontes = (
+        "Baixa as fontes de tráfego de um vídeo (Analytics API), no mesmo período do alcance "
+        "guardado. Sem --video, usa o mais visto."
+    )
+    baixar_fontes_parser = acoes_canal.add_parser(
+        "baixar-fontes", help=ajuda_baixar_fontes, description=ajuda_baixar_fontes
+    )
+    ajuda_ver_fontes = (
+        "Mostra de onde vieram as views de um vídeo, lendo o que já foi baixado "
+        "(só 1 unidade de cota da Data API para o título). Sem --video, usa o mais visto."
+    )
+    ver_fontes_parser = acoes_canal.add_parser(
+        "ver-fontes", help=ajuda_ver_fontes, description=ajuda_ver_fontes
+    )
+    for parser_de_video in (
+        baixar_retencao_parser,
+        ver_retencao_parser,
+        baixar_fontes_parser,
+        ver_fontes_parser,
+    ):
         parser_de_video.add_argument(
             "--video", default=None, help="ID do vídeo (padrão: o mais visto do período)."
         )
@@ -815,6 +894,8 @@ def criar_parser() -> argparse.ArgumentParser:
         ver_funil_parser,
         baixar_retencao_parser,
         ver_retencao_parser,
+        baixar_fontes_parser,
+        ver_fontes_parser,
     ):
         parser_do_periodo.add_argument(
             "--dias",

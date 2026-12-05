@@ -12,6 +12,7 @@ from sonda.dominio.alcance import AlcanceDiario
 from sonda.dominio.aparicoes import Achado
 from sonda.dominio.candidatos import Candidato
 from sonda.dominio.desempenho import DesempenhoVideo
+from sonda.dominio.fontes_de_trafego import TrafegoDoVideo
 from sonda.dominio.janelas import Janela
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.palavras import Idioma, Palavra
@@ -116,6 +117,20 @@ class RepositorioRetencao(Protocol):
     def guardar(self, inicio: date, fim: date, curva: CurvaDeRetencao) -> None: ...
 
     def carregar(self, video_id: str, inicio: date, fim: date) -> CurvaDeRetencao | None: ...
+
+
+class FonteTrafego(Protocol):
+    """Fontes de tráfego de UM vídeo num período (Analytics API, consulta direta)."""
+
+    def trafego_do_video(self, video_id: str, inicio: date, fim: date) -> TrafegoDoVideo: ...
+
+
+class RepositorioTrafego(Protocol):
+    """Fontes já baixadas, por vídeo e período; None = nunca baixadas, sem fontes = vazio."""
+
+    def guardar(self, inicio: date, fim: date, trafego: TrafegoDoVideo) -> None: ...
+
+    def carregar(self, video_id: str, inicio: date, fim: date) -> TrafegoDoVideo | None: ...
 
 
 class GerenciadorJobs(Protocol):

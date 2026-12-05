@@ -23,6 +23,9 @@ from sonda.aplicacao.ver_alcance import PainelAlcance, SemAlcanceGuardado, Video
 from sonda.aplicacao.baixar_desempenho import ResultadoDesempenho
 from sonda.aplicacao.ver_funil import PainelFunil, VideoNoFunil
 from sonda.dominio.desempenho import DesempenhoVideo
+from sonda.aplicacao.baixar_trafego import ResultadoTrafego
+from sonda.aplicacao.ver_trafego import PainelTrafego
+from sonda.dominio.fontes_de_trafego import FonteDeTrafego, TrafegoDoVideo
 from sonda.aplicacao.baixar_retencao import ResultadoRetencao
 from sonda.aplicacao.escolher_video import SemDesempenhoGuardado
 from sonda.aplicacao.ver_retencao import PainelRetencao
@@ -1859,4 +1862,176 @@ def test_canal_ver_retencao_sem_desempenho_explica_sem_traceback(
     _retencao(monkeypatch, SemDesempenhoGuardado("Rode: ... canal baixar-desempenho"))
 
     assert main(["canal", "ver-retencao"]) == 1
+    assert "canal baixar-desempenho" in capsys.readouterr().err
+
+
+# --- sonda canal baixar-fontes --------------------------------------------
+
+
+def _baixar_fontes(
+    monkeypatch: pytest.MonkeyPatch, resultado: ResultadoTrafego | Exception
+) -> list[tuple[int, str | None]]:
+    recebidos: list[tuple[int, str | None]] = []
+
+    def baixar(
+        alcance: object, desempenho: object, fonte: object, repositorio: object, dias: int,
+        video_id: str | None,
+    ) -> ResultadoTrafego:
+        recebidos.append((dias, video_id))
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    for nome in ("repositorio_alcance", "repositorio_desempenho", "fonte_de_trafego", "repositorio_trafego"):
+        monkeypatch.setattr(composicao, nome, lambda: object())
+    monkeypatch.setattr("sonda.apresentacao.cli.baixar_trafego", baixar)
+    return recebidos
+
+
+def test_canal_baixar_fontes_diz_o_video_a_quantidade_e_o_periodo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _baixar_fontes(
+        monkeypatch, ResultadoTrafego("abc123", date(2026, 11, 25), date(2026, 12, 3), 6)
+    )
+
+    assert main(["canal", "baixar-fontes"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "abc123" in saida and "6 fontes" in saida and "25/11/2026 a 03/12/2026" in saida
+    assert recebidos == [(28, None)]
+
+
+def test_canal_baixar_fontes_aceita_video_e_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _baixar_fontes(
+        monkeypatch, ResultadoTrafego("xyz", date(2026, 11, 27), date(2026, 12, 3), 1)
+    )
+
+    assert main(["canal", "baixar-fontes", "--video", "xyz", "--dias", "7"]) == 0
+    assert recebidos == [(7, "xyz")]
+
+
+def test_canal_baixar_fontes_sem_nenhuma_diz_isso(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar_fontes(monkeypatch, ResultadoTrafego("abc", date(2026, 11, 25), date(2026, 12, 3), 0))
+
+    assert main(["canal", "baixar-fontes"]) == 0
+    assert "não devolveu fontes" in capsys.readouterr().out
+
+
+def test_canal_baixar_fontes_sem_desempenho_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar_fontes(monkeypatch, SemDesempenhoGuardado("Rode: ... canal baixar-desempenho"))
+
+    assert main(["canal", "baixar-fontes"]) == 1
+    assert "canal baixar-desempenho" in capsys.readouterr().err
+
+
+# --- sonda canal ver-fontes -----------------------------------------------
+
+TRAFEGO_DE_TESTE = TrafegoDoVideo(
+    "abc",
+    [
+        FonteDeTrafego("YT_SEARCH", 300, 1200),
+        FonteDeTrafego("RELATED_VIDEO", 150, 480),
+        FonteDeTrafego("ALGO_NOVO", 50, 20),
+    ],
+)
+
+
+def _painel_trafego(
+    trafego: TrafegoDoVideo | None = TRAFEGO_DE_TESTE, titulos_disponiveis: bool = True
+) -> PainelTrafego:
+    return PainelTrafego(
+        "abc", "Lovecraft inventou o horror cósmico?", date(2026, 11, 25), date(2026, 12, 3),
+        trafego, titulos_disponiveis,
+    )
+
+
+def _fontes(
+    monkeypatch: pytest.MonkeyPatch, resultado: PainelTrafego | Exception
+) -> list[tuple[int, str | None]]:
+    recebidos: list[tuple[int, str | None]] = []
+
+    def ver(
+        alcance: object, desempenho: object, repositorio: object, fonte: object, dias: int,
+        video_id: str | None,
+    ) -> PainelTrafego:
+        recebidos.append((dias, video_id))
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    def montaria_antecipada() -> object:
+        raise AssertionError("ver-fontes não pode ler a chave antes de precisar do título")
+
+    for nome in ("repositorio_alcance", "repositorio_desempenho", "repositorio_trafego", "fonte_de_titulos"):
+        monkeypatch.setattr(composicao, nome, lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_candidatos", montaria_antecipada)
+    monkeypatch.setattr("sonda.apresentacao.cli.ver_trafego", ver)
+    return recebidos
+
+
+def test_canal_ver_fontes_mostra_fontes_em_portugues_com_views_percentual_e_minutos(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _fontes(monkeypatch, _painel_trafego())
+
+    assert main(["canal", "ver-fontes"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "Lovecraft inventou o horror cósmico?" in saida
+    assert "25/11/2026 a 03/12/2026" in saida
+    linha_busca = next(l for l in saida.splitlines() if "Busca do YouTube" in l)
+    assert "300" in linha_busca and "60,0%" in linha_busca and "1.200" in linha_busca
+    linha_relacionados = next(l for l in saida.splitlines() if "Vídeos relacionados" in l)
+    assert "30,0%" in linha_relacionados and "480" in linha_relacionados
+    assert "ALGO_NOVO" in saida  # fonte desconhecida aparece com o código
+    assert recebidos == [(28, None)]
+
+
+def test_canal_ver_fontes_passa_video_e_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _fontes(monkeypatch, _painel_trafego())
+
+    assert main(["canal", "ver-fontes", "--video", "abc", "--dias", "9"]) == 0
+    assert recebidos == [(9, "abc")]
+
+
+def test_canal_ver_fontes_nao_baixadas_ensina_o_comando_com_o_video(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _fontes(monkeypatch, _painel_trafego(trafego=None))
+
+    assert main(["canal", "ver-fontes", "--dias", "20"]) == 0
+
+    assert "canal baixar-fontes --video abc --dias 20" in capsys.readouterr().out
+
+
+def test_canal_ver_fontes_vazias_diz_isso(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _fontes(monkeypatch, _painel_trafego(trafego=TrafegoDoVideo("abc", [])))
+
+    assert main(["canal", "ver-fontes"]) == 0
+    assert "não devolveu fontes" in capsys.readouterr().out
+
+
+def test_canal_ver_fontes_avisa_quando_o_titulo_falha(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _fontes(monkeypatch, _painel_trafego(titulos_disponiveis=False))
+
+    main(["canal", "ver-fontes"])
+
+    assert "Não consegui buscar os títulos" in capsys.readouterr().out
+
+
+def test_canal_ver_fontes_sem_desempenho_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _fontes(monkeypatch, SemDesempenhoGuardado("Rode: ... canal baixar-desempenho"))
+
+    assert main(["canal", "ver-fontes"]) == 1
     assert "canal baixar-desempenho" in capsys.readouterr().err

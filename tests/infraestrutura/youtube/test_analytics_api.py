@@ -206,3 +206,62 @@ def test_retencao_com_erro_http_nao_mostra_o_endereco() -> None:
         AnalyticsApi(servico).retencao_do_video("abc", date(2026, 11, 6), date(2026, 12, 3))
 
     assert "Segredo" not in str(erro.value)
+
+
+# --- fontes de tráfego ----------------------------------------------------
+
+CABECALHOS_TRAFEGO = [
+    {"name": nome} for nome in ("insightTrafficSourceType", "views", "estimatedMinutesWatched")
+]
+
+
+def test_pede_as_fontes_de_trafego_de_um_so_video() -> None:
+    servico = ServicoFalso({"columnHeaders": CABECALHOS_TRAFEGO, "rows": []})
+
+    AnalyticsApi(servico).trafego_do_video("abc", date(2026, 11, 6), date(2026, 12, 3))
+
+    assert servico.consultas == [
+        {
+            "ids": "channel==MINE",
+            "startDate": "2026-11-06",
+            "endDate": "2026-12-03",
+            "metrics": "views,estimatedMinutesWatched",
+            "dimensions": "insightTrafficSourceType",
+            "filters": "video==abc",
+        }
+    ]
+
+
+def test_le_as_fontes_e_ordena_das_mais_vistas_para_as_menos() -> None:
+    resposta = {
+        "columnHeaders": CABECALHOS_TRAFEGO,
+        "rows": [["SUBSCRIBER", 10, 30], ["YT_SEARCH", 50, 120], ["EXT_URL", 10, 5]],
+    }
+
+    trafego = AnalyticsApi(ServicoFalso(resposta)).trafego_do_video(
+        "abc", date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert trafego.video_id == "abc"
+    assert [(f.tipo, f.views, f.minutos_assistidos) for f in trafego.fontes] == [
+        ("YT_SEARCH", 50, 120),
+        ("EXT_URL", 10, 5),  # empate em views: ordem alfabética do tipo
+        ("SUBSCRIBER", 10, 30),
+    ]
+
+
+def test_trafego_sem_linhas_devolve_lista_vazia() -> None:
+    trafego = AnalyticsApi(ServicoFalso({"columnHeaders": CABECALHOS_TRAFEGO})).trafego_do_video(
+        "abc", date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert trafego.fontes == []
+
+
+def test_trafego_sem_a_coluna_pedida_vira_erro_claro() -> None:
+    resposta = {"columnHeaders": CABECALHOS_TRAFEGO[:2], "rows": [["YT_SEARCH", 1]]}
+
+    with pytest.raises(ErroAnalyticsApi, match="estimatedMinutesWatched"):
+        AnalyticsApi(ServicoFalso(resposta)).trafego_do_video(
+            "abc", date(2026, 11, 6), date(2026, 12, 3)
+        )
