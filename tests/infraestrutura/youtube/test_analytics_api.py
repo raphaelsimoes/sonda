@@ -1,0 +1,138 @@
+import json
+from datetime import date
+from typing import Any
+
+import httplib2
+import pytest
+from googleapiclient.errors import HttpError
+
+from sonda.dominio.desempenho import DesempenhoVideo
+from sonda.infraestrutura.youtube.analytics_api import AnalyticsApi, ErroAnalyticsApi
+
+CABECALHOS = [
+    {"name": nome}
+    for nome in (
+        "video",
+        "views",
+        "estimatedMinutesWatched",
+        "averageViewDuration",
+        "averageViewPercentage",
+        "subscribersGained",
+    )
+]
+
+
+def _erro_http(status: int, motivo: str) -> HttpError:
+    corpo = {"error": {"code": status, "message": motivo, "errors": [{"reason": motivo}]}}
+    url = "https://youtubeanalytics.googleapis.com/v2/reports?access_token=ya29.Segredo"
+    return HttpError(httplib2.Response({"status": status}), json.dumps(corpo).encode(), url)
+
+
+class _Requisicao:
+    def __init__(self, resposta: Any) -> None:
+        self._resposta = resposta
+
+    def execute(self) -> Any:
+        if isinstance(self._resposta, Exception):
+            raise self._resposta
+        return self._resposta
+
+
+class ServicoFalso:
+    """Imita servico.reports().query(**parametros)."""
+
+    def __init__(self, resposta: Any) -> None:
+        self.consultas: list[dict[str, Any]] = []
+        self._resposta = resposta
+
+    def reports(self) -> "ServicoFalso":
+        return self
+
+    def query(self, **parametros: Any) -> _Requisicao:
+        self.consultas.append(parametros)
+        return _Requisicao(self._resposta)
+
+
+def test_pede_as_metricas_por_video_do_periodo_ordenadas_por_views() -> None:
+    servico = ServicoFalso({"columnHeaders": CABECALHOS, "rows": []})
+
+    AnalyticsApi(servico).desempenho_por_video(date(2026, 11, 6), date(2026, 12, 3))
+
+    assert servico.consultas == [
+        {
+            "ids": "channel==MINE",
+            "startDate": "2026-11-06",
+            "endDate": "2026-12-03",
+            "metrics": "views,estimatedMinutesWatched,averageViewDuration,"
+            "averageViewPercentage,subscribersGained",
+            "dimensions": "video",
+            "sort": "-views",
+            "maxResults": 200,
+        }
+    ]
+
+
+def test_le_cada_linha_pelo_nome_da_coluna() -> None:
+    resposta = {
+        "columnHeaders": CABECALHOS,
+        "rows": [["abc", 120, 300, 150.5, 42.25, 3], ["def", 8, 10, 75.0, 30.0, 0]],
+    }
+
+    videos = AnalyticsApi(ServicoFalso(resposta)).desempenho_por_video(
+        date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert videos == [
+        DesempenhoVideo("abc", views=120, minutos_assistidos=300, duracao_media=150.5,
+                        percentual_medio=42.25, inscritos_ganhos=3),
+        DesempenhoVideo("def", views=8, minutos_assistidos=10, duracao_media=75.0,
+                        percentual_medio=30.0, inscritos_ganhos=0),
+    ]
+
+
+def test_ordem_das_colunas_na_resposta_nao_importa() -> None:
+    resposta = {
+        "columnHeaders": [{"name": "views"}, {"name": "video"}] + CABECALHOS[2:],
+        "rows": [[120, "abc", 300, 150.5, 42.25, 3]],
+    }
+
+    (video,) = AnalyticsApi(ServicoFalso(resposta)).desempenho_por_video(
+        date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert (video.video_id, video.views) == ("abc", 120)
+
+
+def test_periodo_sem_nenhum_video_devolve_lista_vazia() -> None:
+    resposta = {"columnHeaders": CABECALHOS}  # a API omite "rows" quando não há dados
+
+    assert AnalyticsApi(ServicoFalso(resposta)).desempenho_por_video(
+        date(2026, 11, 6), date(2026, 12, 3)
+    ) == []
+
+
+def test_coluna_que_falta_na_resposta_vira_erro_claro() -> None:
+    resposta = {"columnHeaders": CABECALHOS[:3], "rows": [["abc", 1, 2]]}
+
+    with pytest.raises(ErroAnalyticsApi, match="averageViewDuration"):
+        AnalyticsApi(ServicoFalso(resposta)).desempenho_por_video(
+            date(2026, 11, 6), date(2026, 12, 3)
+        )
+
+
+def test_api_desativada_diz_onde_ativar() -> None:
+    servico = ServicoFalso(_erro_http(403, "accessNotConfigured"))
+
+    with pytest.raises(ErroAnalyticsApi, match="YouTube Analytics API não está ativada"):
+        AnalyticsApi(servico).desempenho_por_video(date(2026, 11, 6), date(2026, 12, 3))
+
+
+def test_outro_erro_http_mostra_so_status_e_motivo_sem_o_endereco() -> None:
+    servico = ServicoFalso(_erro_http(400, "badRequest"))
+
+    with pytest.raises(ErroAnalyticsApi) as erro:
+        AnalyticsApi(servico).desempenho_por_video(date(2026, 11, 6), date(2026, 12, 3))
+
+    assert "400" in str(erro.value)
+    assert "Segredo" not in str(erro.value)
+    assert "googleapis" not in str(erro.value)

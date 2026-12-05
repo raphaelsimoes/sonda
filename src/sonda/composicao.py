@@ -8,6 +8,7 @@ from sonda.aplicacao.fonte_sob_demanda import FonteDetalhesSobDemanda
 from sonda.aplicacao.portas import (
     FonteBusca,
     FonteCandidatos,
+    FonteDesempenho,
     FonteDetalhesDeVideos,
     FonteCanais,
     FonteVideos,
@@ -16,6 +17,7 @@ from sonda.aplicacao.portas import (
     RegistroConsumo,
     RepositorioAlcance,
     RepositorioCandidatos,
+    RepositorioDesempenho,
     RepositorioLista,
     RepositorioPalavras,
 )
@@ -23,10 +25,12 @@ from sonda.infraestrutura.alcance_sqlite import RepositorioAlcanceSqlite
 from sonda.infraestrutura.candidatos_sqlite import RepositorioCandidatosSqlite
 from sonda.infraestrutura.config import Configuracao, carregar_configuracao
 from sonda.infraestrutura.consumo_sqlite import RegistroConsumoSqlite
+from sonda.infraestrutura.desempenho_sqlite import RepositorioDesempenhoSqlite
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.segredos import ler_chave
+from sonda.infraestrutura.youtube.analytics_api import AnalyticsApi
 from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
 from sonda.infraestrutura.youtube.login import fazer_login as _fazer_login
@@ -121,3 +125,12 @@ def relatorios_em_lote() -> RelatoriosEmLote:
 
 def repositorio_alcance() -> RepositorioAlcance:
     return RepositorioAlcanceSqlite(CAMINHO_BANCO)
+
+
+def fonte_de_desempenho() -> FonteDesempenho:
+    """Analytics API (consulta direta), com o login do canal (renova o token se preciso)."""
+    return AnalyticsApi.com_credenciais(obter_credenciais(CAMINHO_TOKEN))
+
+
+def repositorio_desempenho() -> RepositorioDesempenho:
+    return RepositorioDesempenhoSqlite(CAMINHO_BANCO)

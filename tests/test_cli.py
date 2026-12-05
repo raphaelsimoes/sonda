@@ -20,6 +20,9 @@ from sonda.infraestrutura.youtube.data_api import CanalNaoEncontrado
 from sonda.aplicacao.ativar_relatorio_alcance import ResultadoAtivacao
 from sonda.aplicacao.baixar_alcance import ResultadoDownload
 from sonda.aplicacao.ver_alcance import PainelAlcance, SemAlcanceGuardado, VideoComAlcance
+from sonda.aplicacao.baixar_desempenho import ResultadoDesempenho
+from sonda.aplicacao.ver_funil import PainelFunil, VideoNoFunil
+from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.resumo_alcance import ResumoAlcance
 from sonda.aplicacao.consultar_relatorios_alcance import ConsultaAlcance, SemJobDeAlcance
 from sonda.dominio.relatorio_lote import RelatorioGerado
@@ -1416,3 +1419,213 @@ def test_canal_ver_ctr_sem_job_explica_sem_traceback(
 
     assert main(["canal", "ver-ctr"]) == 1
     assert "canal ativar-ctr" in capsys.readouterr().err
+
+
+# --- sonda canal baixar-desempenho ----------------------------------------
+
+
+def _baixar_desempenho(
+    monkeypatch: pytest.MonkeyPatch, resultado: ResultadoDesempenho | Exception
+) -> list[int]:
+    recebidos: list[int] = []
+
+    def baixar(alcance: object, fonte: object, repositorio: object, dias: int) -> ResultadoDesempenho:
+        recebidos.append(dias)
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    monkeypatch.setattr(composicao, "repositorio_alcance", lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_desempenho", lambda: object())
+    monkeypatch.setattr(composicao, "repositorio_desempenho", lambda: object())
+    monkeypatch.setattr("sonda.apresentacao.cli.baixar_desempenho", baixar)
+    return recebidos
+
+
+def test_canal_baixar_desempenho_conta_os_videos_e_diz_o_periodo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _baixar_desempenho(
+        monkeypatch, ResultadoDesempenho(date(2026, 11, 6), date(2026, 12, 3), 4)
+    )
+
+    assert main(["canal", "baixar-desempenho"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "4 vídeos" in saida
+    assert "06/11/2026 a 03/12/2026" in saida
+    assert recebidos == [28]
+
+
+def test_canal_baixar_desempenho_aceita_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _baixar_desempenho(
+        monkeypatch, ResultadoDesempenho(date(2026, 11, 27), date(2026, 12, 3), 1)
+    )
+
+    assert main(["canal", "baixar-desempenho", "--dias", "7"]) == 0
+    assert recebidos == [7]
+
+
+def test_canal_baixar_desempenho_sem_nenhum_video_diz_isso(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar_desempenho(monkeypatch, ResultadoDesempenho(date(2026, 11, 6), date(2026, 12, 3), 0))
+
+    assert main(["canal", "baixar-desempenho"]) == 0
+    assert "Nenhum vídeo teve views" in capsys.readouterr().out
+
+
+def test_canal_baixar_desempenho_sem_alcance_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _baixar_desempenho(monkeypatch, SemAlcanceGuardado("Rode: ... canal baixar-ctr"))
+
+    assert main(["canal", "baixar-desempenho"]) == 1
+    assert "canal baixar-ctr" in capsys.readouterr().err
+
+
+# --- sonda canal ver-funil ------------------------------------------------
+
+
+def _funil(
+    monkeypatch: pytest.MonkeyPatch, resultado: PainelFunil | Exception
+) -> list[int]:
+    recebidos: list[int] = []
+
+    def ver(alcance: object, desempenho: object, fonte: object, dias: int) -> PainelFunil:
+        recebidos.append(dias)
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    def montaria_antecipada() -> object:
+        raise AssertionError("ver-funil não pode ler a chave antes de precisar dos títulos")
+
+    monkeypatch.setattr(composicao, "repositorio_alcance", lambda: object())
+    monkeypatch.setattr(composicao, "repositorio_desempenho", lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_titulos", lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_candidatos", montaria_antecipada)
+    monkeypatch.setattr("sonda.apresentacao.cli.ver_funil", ver)
+    return recebidos
+
+
+def _painel_funil(
+    videos: list[VideoNoFunil],
+    desempenho_baixado: bool = True,
+    titulos_disponiveis: bool = True,
+    inicio: date = date(2026, 11, 6),
+) -> PainelFunil:
+    return PainelFunil(
+        inicio, date(2026, 12, 3), videos, titulos_disponiveis, desempenho_baixado, inicio
+    )
+
+
+def _no_funil(
+    titulo: str = "O Chamado de Cthulhu",
+    alcance: ResumoAlcance | None = ResumoAlcance("id", 4123, 88, 88 / 4123),
+    desempenho: DesempenhoVideo | None = DesempenhoVideo("id", 1234, 600, 125.0, 43.4, 7),
+) -> VideoNoFunil:
+    return VideoNoFunil(titulo, alcance, desempenho)
+
+
+def test_canal_ver_funil_mostra_o_funil_inteiro_em_portugues(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _funil(monkeypatch, _painel_funil([_no_funil()]))
+
+    assert main(["canal", "ver-funil"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "06/11/2026 a 03/12/2026" in saida
+    assert "O Chamado de Cthulhu" in saida
+    assert "4.123" in saida  # impressões
+    assert "2,1%" in saida  # CTR
+    assert "1.234" in saida  # views
+    assert "2:05" in saida  # duração média (125 s)
+    assert "43%" in saida  # % média assistida
+    assert recebidos == [28]
+
+
+def test_canal_ver_funil_aceita_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _funil(monkeypatch, _painel_funil([_no_funil()]))
+
+    assert main(["canal", "ver-funil", "--dias", "7"]) == 0
+    assert recebidos == [7]
+
+
+def test_canal_ver_funil_sem_desempenho_baixado_mostra_o_alcance_e_ensina_a_baixar(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _funil(monkeypatch, _painel_funil([_no_funil(desempenho=None)], desempenho_baixado=False))
+
+    assert main(["canal", "ver-funil", "--dias", "20"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "4.123" in saida
+    assert "canal baixar-desempenho --dias 20" in saida
+
+
+def test_canal_ver_funil_video_sem_impressoes_ou_sem_views_mostra_traco(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    videos = [_no_funil("Só views", alcance=None), _no_funil("Só impressões", desempenho=None)]
+    _funil(monkeypatch, _painel_funil(videos))
+
+    main(["canal", "ver-funil"])
+
+    linhas = capsys.readouterr().out.splitlines()
+    so_views = next(l for l in linhas if "Só views" in l)
+    so_impressoes = next(l for l in linhas if "Só impressões" in l)
+    assert "4.123" not in so_views and "1.234" in so_views and " -" in so_views
+    assert "4.123" in so_impressoes and "1.234" not in so_impressoes and " -" in so_impressoes
+
+
+def test_canal_ver_funil_marca_poucos_dados_e_explica(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    pouco = _no_funil(alcance=ResumoAlcance("id", 40, 1, 0.025))
+    _funil(monkeypatch, _painel_funil([pouco]))
+
+    main(["canal", "ver-funil"])
+
+    saida = capsys.readouterr().out
+    assert "2,5%*" in saida
+    assert "Menos de 100 impressões" in saida
+
+
+def test_canal_ver_funil_avisa_quando_os_titulos_falham(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _funil(monkeypatch, _painel_funil([_no_funil("abc123")], titulos_disponiveis=False))
+
+    main(["canal", "ver-funil"])
+
+    assert "Não consegui buscar os títulos" in capsys.readouterr().out
+
+
+def test_canal_ver_funil_avisa_historico_curto(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _funil(monkeypatch, _painel_funil([_no_funil()], inicio=date(2026, 11, 25)))
+
+    main(["canal", "ver-funil", "--dias", "28"])
+
+    assert "Você pediu 28 dias, mas só há 9 guardados" in capsys.readouterr().out
+
+
+def test_canal_ver_funil_sem_nenhum_video_diz_isso(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _funil(monkeypatch, _painel_funil([]))
+
+    assert main(["canal", "ver-funil"]) == 0
+    assert "Nenhum vídeo" in capsys.readouterr().out
+
+
+def test_canal_ver_funil_sem_alcance_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _funil(monkeypatch, SemAlcanceGuardado("Rode: ... canal baixar-ctr"))
+
+    assert main(["canal", "ver-funil"]) == 1
+    assert "canal baixar-ctr" in capsys.readouterr().err

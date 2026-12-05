@@ -5,10 +5,11 @@ Os títulos vêm da Data API; se ela falhar, os números aparecem do mesmo jeito
 """
 
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date
 
 from sonda.aplicacao.portas import FonteDetalhesDeVideos, RepositorioAlcance
 from sonda.dominio.erros import ErroSonda
+from sonda.dominio.periodo_guardado import periodo_dos_dados
 from sonda.dominio.resumo_alcance import ResumoAlcance, resumir_alcance
 
 
@@ -43,20 +44,20 @@ def ver_alcance(
         raise SemAlcanceGuardado(
             "Ainda não há dados de alcance guardados. Rode: poetry run python -m sonda canal baixar-ctr"
         )
-    fim = max(guardados)
-    inicio = max(fim - timedelta(days=dias - 1), min(guardados))
+    inicio, fim = periodo_dos_dados(guardados, dias)
     linhas = [l for l in repositorio.carregar() if inicio <= l.dia <= fim]
     resumos = resumir_alcance(linhas)
-    titulos, disponiveis = _titulos([r.video_id for r in resumos], fonte)
+    titulos, disponiveis = buscar_titulos([r.video_id for r in resumos], fonte)
     videos = [
-        VideoComAlcance(titulos.get(r.video_id, _sem_titulo(r.video_id, disponiveis)), r)
+        VideoComAlcance(titulos.get(r.video_id, titulo_sem_dados(r.video_id, disponiveis)), r)
         for r in resumos
     ]
     primeiro = min((l.dia for l in linhas), default=None)
     return PainelAlcance(inicio, fim, videos, disponiveis, primeiro)
 
 
-def _titulos(ids: list[str], fonte: FonteDetalhesDeVideos) -> tuple[dict[str, str], bool]:
+def buscar_titulos(ids: list[str], fonte: FonteDetalhesDeVideos) -> tuple[dict[str, str], bool]:
+    """Títulos pelo ID; se a fonte falhar, devolve ({}, False) em vez de interromper."""
     if not ids:
         return {}, True
     try:
@@ -65,5 +66,5 @@ def _titulos(ids: list[str], fonte: FonteDetalhesDeVideos) -> tuple[dict[str, st
         return {}, False
 
 
-def _sem_titulo(video_id: str, titulos_disponiveis: bool) -> str:
+def titulo_sem_dados(video_id: str, titulos_disponiveis: bool) -> str:
     return f"Vídeo indisponível ({video_id})" if titulos_disponiveis else video_id

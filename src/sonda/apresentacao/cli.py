@@ -9,7 +9,9 @@ from datetime import UTC, datetime
 from sonda import composicao
 from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
 from sonda.aplicacao.baixar_alcance import baixar_alcance
-from sonda.aplicacao.ver_alcance import ver_alcance
+from sonda.aplicacao.baixar_desempenho import baixar_desempenho
+from sonda.aplicacao.ver_alcance import PainelAlcance, ver_alcance
+from sonda.aplicacao.ver_funil import PainelFunil, ver_funil
 from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS
 from sonda.aplicacao.consultar_relatorios_alcance import consultar_relatorios_de_alcance
 from sonda.aplicacao.calcular_outliers import calcular_outliers
@@ -72,9 +74,14 @@ def _canal(args: argparse.Namespace) -> int:
         return _baixar_ctr()
     if args.acao == "ver-alcance":
         return _ver_alcance(args.dias)
+    if args.acao == "baixar-desempenho":
+        return _baixar_desempenho(args.dias)
+    if args.acao == "ver-funil":
+        return _ver_funil(args.dias)
     print(
         "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr, "
-        "canal ver-ctr, canal baixar-ctr ou canal ver-alcance",
+        "canal ver-ctr, canal baixar-ctr, canal ver-alcance, canal baixar-desempenho "
+        "ou canal ver-funil",
         file=sys.stderr,
     )
     return 1
@@ -86,23 +93,7 @@ LARGURA_DO_TITULO = 44
 
 def _ver_alcance(dias: int) -> int:
     painel = ver_alcance(composicao.repositorio_alcance(), composicao.fonte_de_titulos(), dias)
-    periodo = f"{painel.inicio:%d/%m/%Y} a {painel.fim:%d/%m/%Y}"
-    print(
-        f"Alcance dos vídeos de {periodo} "
-        f"({painel.dias_cobertos} dias; dados guardados até {painel.fim:%d/%m/%Y})"
-    )
-    if painel.dias_cobertos < dias:
-        print(
-            f"Você pediu {dias} dias, mas só há {painel.dias_cobertos} guardados "
-            f"(desde {painel.inicio:%d/%m/%Y})."
-        )
-    primeiro = painel.primeiro_dia_com_impressoes
-    if primeiro is not None and primeiro > painel.inicio:
-        dias_com_impressoes = (painel.fim - primeiro).days + 1
-        print(
-            f"Impressões registradas desde {primeiro:%d/%m/%Y} ({dias_com_impressoes} dias); "
-            "nos dias anteriores não houve nenhuma."
-        )
+    _cabecalho_do_periodo("Alcance", painel, dias)
     if not painel.videos:
         print("Nenhum vídeo teve impressões nesse período.")
         return 0
@@ -119,6 +110,91 @@ def _ver_alcance(dias: int) -> int:
     if not painel.titulos_disponiveis:
         print("Não consegui buscar os títulos (Data API); mostrei o ID de cada vídeo.")
     return 0
+
+
+def _cabecalho_do_periodo(rotulo: str, painel: PainelAlcance | PainelFunil, dias: int) -> None:
+    """Período realmente coberto pelos dados guardados, com os avisos de histórico curto."""
+    periodo = f"{painel.inicio:%d/%m/%Y} a {painel.fim:%d/%m/%Y}"
+    print(
+        f"{rotulo} dos vídeos de {periodo} "
+        f"({painel.dias_cobertos} dias; dados guardados até {painel.fim:%d/%m/%Y})"
+    )
+    if painel.dias_cobertos < dias:
+        print(
+            f"Você pediu {dias} dias, mas só há {painel.dias_cobertos} guardados "
+            f"(desde {painel.inicio:%d/%m/%Y})."
+        )
+    primeiro = painel.primeiro_dia_com_impressoes
+    if primeiro is not None and primeiro > painel.inicio:
+        dias_com_impressoes = (painel.fim - primeiro).days + 1
+        print(
+            f"Impressões registradas desde {primeiro:%d/%m/%Y} ({dias_com_impressoes} dias); "
+            "nos dias anteriores não houve nenhuma."
+        )
+
+
+def _ver_funil(dias: int) -> int:
+    painel = ver_funil(
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.fonte_de_titulos(),
+        dias,
+    )
+    _cabecalho_do_periodo("Funil", painel, dias)
+    if not painel.desempenho_baixado:
+        print(
+            "Ainda não baixei views, retenção e inscritos desse período. Rode: "
+            f"poetry run python -m sonda canal baixar-desempenho --dias {dias}"
+        )
+    if not painel.videos:
+        print("Nenhum vídeo teve impressões ou views nesse período.")
+        return 0
+    print(
+        f"  {'Vídeo':<{LARGURA_DO_TITULO}} {'Impressões':>10} {'CTR':>7} "
+        f"{'Views':>7} {'Duração':>8} {'Retenção':>8} {'Inscritos':>9}"
+    )
+    for video in painel.videos:
+        alcance, desempenho = video.alcance, video.desempenho
+        marca = "*" if alcance and alcance.poucos_dados else " "
+        impressoes = _milhares(alcance.impressoes) if alcance else "-"
+        ctr = _porcentagem(alcance.ctr) if alcance else "-"
+        print(
+            f"  {_cortar(video.titulo):<{LARGURA_DO_TITULO}} {impressoes:>10} {ctr:>7}{marca}"
+            f"{_milhares(desempenho.views) if desempenho else '-':>7} "
+            f"{_duracao(desempenho.duracao_media) if desempenho else '-':>8} "
+            f"{_percentual(desempenho.percentual_medio) if desempenho else '-':>8} "
+            f"{_milhares(desempenho.inscritos_ganhos) if desempenho else '-':>9}"
+        )
+    if any(v.alcance and v.alcance.poucos_dados for v in painel.videos):
+        print(f"* Menos de {LIMITE_POUCOS_DADOS} impressões no período: o CTR ainda diz pouco.")
+    if not painel.titulos_disponiveis:
+        print("Não consegui buscar os títulos (Data API); mostrei o ID de cada vídeo.")
+    return 0
+
+
+def _baixar_desempenho(dias: int) -> int:
+    resultado = baixar_desempenho(
+        composicao.repositorio_alcance(),
+        composicao.fonte_de_desempenho(),
+        composicao.repositorio_desempenho(),
+        dias,
+    )
+    periodo = f"{resultado.inicio:%d/%m/%Y} a {resultado.fim:%d/%m/%Y}"
+    if resultado.videos == 0:
+        print(f"Nenhum vídeo teve views de {periodo}.")
+        return 0
+    videos = "1 vídeo" if resultado.videos == 1 else f"{resultado.videos} vídeos"
+    print(f"Baixei o desempenho de {videos} de {periodo}.")
+    return 0
+
+
+def _duracao(segundos: float) -> str:
+    total = round(segundos)
+    return f"{total // 60}:{total % 60:02d}"
+
+
+def _percentual(valor: float) -> str:
+    return f"{valor:.0f}%"
 
 
 def _cortar(titulo: str) -> str:
@@ -604,6 +680,25 @@ def criar_parser() -> argparse.ArgumentParser:
         default=DIAS_DO_ALCANCE_PADRAO,
         help=f"Quantos dias olhar, até o último dia guardado (padrão: {DIAS_DO_ALCANCE_PADRAO}).",
     )
+    ajuda_baixar_desempenho = (
+        "Baixa views, tempo assistido, retenção e inscritos por vídeo (Analytics API), "
+        "no mesmo período do alcance guardado."
+    )
+    baixar_desempenho_parser = acoes_canal.add_parser(
+        "baixar-desempenho", help=ajuda_baixar_desempenho, description=ajuda_baixar_desempenho
+    )
+    ajuda_funil = (
+        "Mostra o funil por vídeo (impressões, CTR, views, duração, retenção, inscritos), "
+        "lendo o que já foi baixado (só 1 unidade de cota da Data API para os títulos)."
+    )
+    ver_funil_parser = acoes_canal.add_parser("ver-funil", help=ajuda_funil, description=ajuda_funil)
+    for parser_do_periodo in (baixar_desempenho_parser, ver_funil_parser):
+        parser_do_periodo.add_argument(
+            "--dias",
+            type=_inteiro_positivo,
+            default=DIAS_DO_ALCANCE_PADRAO,
+            help=f"Quantos dias olhar, até o último dia guardado (padrão: {DIAS_DO_ALCANCE_PADRAO}).",
+        )
     configurar = subparsers.choices["configurar"]
     configurar.set_defaults(executar=_configurar)
     acoes_configurar = configurar.add_subparsers(dest="acao", metavar="acao")

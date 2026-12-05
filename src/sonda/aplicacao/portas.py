@@ -11,6 +11,7 @@ from typing import Protocol
 from sonda.dominio.alcance import AlcanceDiario
 from sonda.dominio.aparicoes import Achado
 from sonda.dominio.candidatos import Candidato
+from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.janelas import Janela
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.palavras import Idioma, Palavra
@@ -86,6 +87,20 @@ class RepositorioAlcance(Protocol):
     def guardar_dia(self, dia: date, linhas: Sequence[AlcanceDiario]) -> None: ...
 
     def carregar(self) -> list[AlcanceDiario]: ...
+
+
+class FonteDesempenho(Protocol):
+    """Desempenho por vídeo num período (Analytics API, consulta direta)."""
+
+    def desempenho_por_video(self, inicio: date, fim: date) -> list[DesempenhoVideo]: ...
+
+
+class RepositorioDesempenho(Protocol):
+    """Desempenho já baixado, por período; None = período nunca baixado, [] = baixado e vazio."""
+
+    def guardar(self, inicio: date, fim: date, videos: Sequence[DesempenhoVideo]) -> None: ...
+
+    def carregar(self, inicio: date, fim: date) -> list[DesempenhoVideo] | None: ...
 
 
 class GerenciadorJobs(Protocol):
