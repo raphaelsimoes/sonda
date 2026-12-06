@@ -103,10 +103,15 @@ def tarefa_remover_canais(ids: list[str]) -> Tarefa:
     return tarefa
 
 
-def painel_nicho(abrir_pasta: Callable[[Path], None]) -> Callable[[], None]:
+def estado_do_nicho() -> dict:
+    """Os outliers lidos, compartilhados entre as abas que os usam (Nicho e Palavras-chave)."""
+    return {"outliers": None, "lidos_em": None, "filtro": FiltroDeTipo.TODOS}
+
+
+def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None) -> Callable[[], None]:
     """Desenha a aba e devolve a função que a refaz quando a lista mudou fora dela (ex.: aprovar candidato)."""
     canais = listar_canais(composicao.repositorio_lista())
-    dados: dict = {"outliers": None, "lidos_em": None, "filtro": FiltroDeTipo.TODOS}
+    dados = estado_do_nicho() if dados is None else dados
     leitura, saida, edicao = SituacaoDaTarefa(), SituacaoDaTarefa(), SituacaoDaTarefa()
     refs: dict = {}
 

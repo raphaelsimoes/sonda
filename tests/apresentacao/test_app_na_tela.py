@@ -17,6 +17,7 @@ from sonda.dominio.erros import ErroSonda
 from sonda.dominio.estado_configuracao import EstadoConfiguracao
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.outliers import Limiares
+from sonda.dominio.palavras import Idioma, Palavra
 from sonda.dominio.tipo_video import TipoVideo
 from sonda.dominio.relatorio_canal import RelatorioCanal, VideoDoRelatorio
 from sonda.dominio.resumo_alcance import ResumoAlcance
@@ -823,3 +824,142 @@ async def test_fila_vazia_explica(user: User, fila: dict) -> None:
     await user.open("/")
 
     await user.should_see("Nenhum candidato a decidir.")
+
+
+# --- Aba Palavras-chave (3ª parte do Nicho, cont.) -----------------------------------------
+
+
+class _PalavrasFalsas:
+    def __init__(self, itens: list[Palavra]) -> None:
+        self.itens = list(itens)
+
+    def carregar(self) -> list[Palavra]:
+        return list(self.itens)
+
+    def salvar(self, itens: list[Palavra]) -> None:
+        self.itens = list(itens)
+
+
+@pytest.fixture
+def palavras(monkeypatch: pytest.MonkeyPatch) -> _PalavrasFalsas:
+    repositorio = _PalavrasFalsas([Palavra("lovecraft", Idioma.PT)])
+    monkeypatch.setattr(composicao, "repositorio_palavras", lambda: repositorio)
+    return repositorio
+
+
+def _tabela(user: User, primeira_coluna: str):
+    (tabela,) = [t for t in user.find(ui.table).elements if t.columns and t.columns[0]["name"] == primeira_coluna]
+    return tabela
+
+
+async def test_aba_palavras_mostra_o_resumo_e_as_palavras(user: User, palavras: _PalavrasFalsas) -> None:
+    await user.open("/")
+
+    await user.should_see("Palavras-chave")
+    await user.should_see("1 palavra cadastrada (1 em português, 0 em inglês).")
+    assert [(l["idioma"], l["termo"]) for l in _tabela(user, "idioma").rows] == [("pt", "lovecraft")]
+
+
+async def test_adicionar_palavra_grava_e_atualiza_a_lista(user: User, palavras: _PalavrasFalsas) -> None:
+    await user.open("/")
+
+    user.find(marker="termo-novo").type("mitos de cthulhu")
+    user.find(kind=ui.button, content="Adicionar palavra").click()
+    await asyncio.sleep(0.8)
+
+    assert palavras.itens[-1] == Palavra("mitos de cthulhu", Idioma.PT)
+    await user.should_see("Adicionada: [pt] mitos de cthulhu")
+    await user.should_see("2 palavras cadastradas (2 em português, 0 em inglês).")
+
+
+async def test_adicionar_palavra_vazia_ou_repetida_explica(user: User, palavras: _PalavrasFalsas) -> None:
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Adicionar palavra").click()
+    await user.should_see("O termo não pode ficar vazio.")
+    user.find(marker="termo-novo").type("Lovecraft")
+    user.find(kind=ui.button, content="Adicionar palavra").click()
+    await user.should_see("já está cadastrada")
+
+    assert len(palavras.itens) == 1
+
+
+async def test_remover_palavras_selecionadas(user: User, palavras: _PalavrasFalsas) -> None:
+    await user.open("/")
+    tabela = _tabela(user, "idioma")
+    tabela.selected = [tabela.rows[0]]
+    await asyncio.sleep(0.8)
+
+    user.find(kind=ui.button, content="Remover palavras selecionadas").click()
+    await asyncio.sleep(0.8)
+
+    assert palavras.itens == []
+    await user.should_see("Removida: [pt] lovecraft")
+    await user.should_see("Nenhuma palavra cadastrada.")
+
+
+class _FonteComTitulosParecidos(_FonteDeVideosFalsa):
+    """Três outliers com a palavra "grande" no título: a sugestão exige 2 títulos ou mais."""
+
+    def videos_do_canal(self, canal_id: str) -> list[Video]:
+        base = super().videos_do_canal(canal_id)[:12]
+        inicio = datetime(2026, 1, 1, tzinfo=UTC) + timedelta(days=12)
+        extras = [
+            Video(f"e{i}", canal_id, 5000, inicio + timedelta(days=i), TipoVideo.LONGO, titulo, "Canal Um")
+            for i, titulo in enumerate(("O grande mistério", "O grande segredo", "O grande abismo"))
+        ]
+        return [*base, *extras]
+
+
+@pytest.fixture
+def nicho_com_sugestoes(nicho: dict, monkeypatch: pytest.MonkeyPatch) -> dict:
+    fonte = _FonteComTitulosParecidos()
+    monkeypatch.setattr(composicao, "fonte_de_videos", lambda: fonte)
+    return {**nicho, "fonte": fonte}
+
+
+async def test_sugerir_sem_outliers_lidos_confirma_o_custo_le_e_mostra_as_sugestoes(
+    user: User, nicho_com_sugestoes: dict, palavras: _PalavrasFalsas
+) -> None:
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Sugerir palavras").click()
+    await user.should_see("cerca de 9 unidades")
+    assert nicho_com_sugestoes["fonte"].chamadas == []
+    user.find(kind=ui.button, content="Sim, ler os canais para sugerir").click()
+    await asyncio.sleep(1.5)
+
+    assert nicho_com_sugestoes["fonte"].chamadas == ["UC1"]
+    assert _tabela(user, "numero").rows  # apareceram sugestões
+
+
+async def test_sugerir_reaproveita_os_outliers_ja_lidos_na_aba_nicho(
+    user: User, nicho_com_sugestoes: dict, palavras: _PalavrasFalsas
+) -> None:
+    await user.open("/")
+    user.find(kind=ui.button, content="Ver outliers").click()
+    user.find(kind=ui.button, content="Sim, ler os canais").click()
+    await asyncio.sleep(1.5)
+
+    user.find(kind=ui.button, content="Sugerir palavras").click()
+    await asyncio.sleep(1.0)
+
+    assert nicho_com_sugestoes["fonte"].chamadas == ["UC1"]  # nenhuma leitura nova
+    assert _tabela(user, "numero").rows
+
+
+async def test_cadastrar_sugestoes_marcadas(user: User, nicho_com_sugestoes: dict, palavras: _PalavrasFalsas) -> None:
+    await user.open("/")
+    user.find(kind=ui.button, content="Sugerir palavras").click()
+    user.find(kind=ui.button, content="Sim, ler os canais para sugerir").click()
+    await asyncio.sleep(1.5)
+    tabela = _tabela(user, "numero")
+    escolhida = tabela.rows[0]
+    tabela.selected = [escolhida]
+    await asyncio.sleep(0.8)
+
+    user.find(kind=ui.button, content="Cadastrar sugestões marcadas").click()
+    await asyncio.sleep(0.8)
+
+    assert any(p.termo == escolhida["termo"] for p in palavras.itens)
+    await user.should_see(f"Cadastrada: [{'pt'}] {escolhida['termo']}")

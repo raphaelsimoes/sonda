@@ -19,7 +19,8 @@ from sonda.apresentacao.painel_ajustes import painel_ajustes
 from sonda.apresentacao.painel_candidatos import painel_candidatos
 from sonda.apresentacao.painel_configuracao import painel_configuracao
 from sonda.apresentacao.painel_detalhe import desenhar_detalhe
-from sonda.apresentacao.painel_nicho import painel_nicho
+from sonda.apresentacao.painel_nicho import estado_do_nicho, painel_nicho
+from sonda.apresentacao.painel_palavras import painel_palavras
 from sonda.apresentacao.painel_configuracao import tarefa_entrar as _tarefa_entrar_de_novo
 from sonda.apresentacao.tarefa_na_tela import (
     TEXTO_DA_CONFIRMACAO,
@@ -123,6 +124,7 @@ def _pagina() -> None:
         aba_canal = ui.tab("Meu canal")
         aba_nicho = ui.tab("Nicho")
         aba_candidatos = ui.tab("Candidatos")
+        aba_palavras = ui.tab("Palavras-chave")
         aba_configuracao = ui.tab("Configuração")
         aba_ajustes = ui.tab("Ajustes")
     # Enquanto falta algo na configuração, o app abre direto nela.
@@ -131,9 +133,12 @@ def _pagina() -> None:
         with ui.tab_panel(aba_canal):
             recarregar_canal = _meu_canal()
         with ui.tab_panel(aba_nicho):
-            recarregar_nicho = painel_nicho(lambda pasta: abrir_pasta(pasta))
+            dados_do_nicho = estado_do_nicho()
+            recarregar_nicho = painel_nicho(lambda pasta: abrir_pasta(pasta), dados_do_nicho)
         with ui.tab_panel(aba_candidatos):
             painel_candidatos(ao_mudar_a_lista=recarregar_nicho)
+        with ui.tab_panel(aba_palavras):
+            painel_palavras(dados_do_nicho, ao_ler_outliers=recarregar_nicho)
         with ui.tab_panel(aba_configuracao):
             painel_configuracao()
         with ui.tab_panel(aba_ajustes):
