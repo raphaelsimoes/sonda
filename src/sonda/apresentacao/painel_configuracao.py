@@ -66,7 +66,8 @@ def painel_configuracao() -> None:
 
     async def rodar(tarefa: Tarefa) -> None:
         await run.io_bound(executar_tarefa, tarefa, situacao)
-        passos.refresh()
+        resumo.refresh()
+        marca.refresh()
         mensagem.refresh()
         ajustar_botoes()
 
@@ -96,46 +97,65 @@ def painel_configuracao() -> None:
             ui.button("Cancelar", on_click=cancelar_troca).props(estilo.PROP_BOTAO_SECUNDARIO)
             ui.button("Sim, trocar", on_click=confirmar_troca)
 
-    @ui.refreshable
-    def passos() -> None:
-        estado = composicao.estado_da_configuracao()
-        ui.label(resumo_da_configuracao(estado)).classes(estilo.SUBTITULO)
-        for passo in passos_da_configuracao(estado):
-            with ui.row().classes(estilo.LINHA_CENTRALIZADA):
-                ui.icon("check_circle" if passo.pronto else "radio_button_unchecked").props(
-                    estilo.PROP_ICONE_PRONTO if passo.pronto else estilo.PROP_ICONE_PENDENTE
-                )
-                ui.label(f"{passo.nome}: {passo.detalhe}")
-
-    passos()
-
     with ui.expansion("Como criar a chave e o client no Google Cloud", icon="help").classes(estilo.LARGURA_TOTAL):
         for numero, texto in enumerate(GUIA_DO_CLOUD_CONSOLE, start=1):
             ui.label(f"{numero}. {texto}").classes(estilo.TEXTO)
 
-    ui.label("1. Chave da Data API").classes(estilo.TITULO_DE_SECAO)
-    campo = ui.input("Cole a chave aqui", password=True, password_toggle_button=True).classes(estilo.CAMPO_LARGO)
-    ui.label("Salvar e testar faz 1 consulta à Data API (1 unidade de cota).").classes(
-        estilo.DISCRETO
-    )
-    botao_chave = ui.button(
-        "Salvar e testar", icon="vpn_key", on_click=lambda: rodar(tarefa_salvar_chave(campo.value or ""))
-    )
+    @ui.refreshable
+    def resumo() -> None:
+        ui.label(resumo_da_configuracao(composicao.estado_da_configuracao())).classes(estilo.SUBTITULO)
 
-    ui.label("2. Client OAuth").classes(estilo.TITULO_DE_SECAO)
-    envio = ui.upload(
-        label="Escolher o arquivo JSON do client", auto_upload=True, max_files=1, on_upload=receber_arquivo
-    ).props(estilo.PROP_ENVIO_DE_JSON)
+    resumo()
 
-    ui.label("3. Login do canal").classes(estilo.TITULO_DE_SECAO)
-    botao_login = ui.button("Entrar com o Google", icon="login", on_click=lambda: rodar(tarefa_entrar))
+    @ui.refreshable
+    def marca(indice: int) -> None:
+        """A marca de concluído (ou pendente) e o que falta no passo; o passo 4 não tem estado a marcar."""
+        passo = passos_da_configuracao(composicao.estado_da_configuracao())[indice]
+        with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+            ui.icon("check_circle" if passo.pronto else "radio_button_unchecked").props(
+                estilo.PROP_ICONE_PRONTO if passo.pronto else estilo.PROP_ICONE_PENDENTE
+            )
+            ui.label(passo.detalhe).classes(estilo.DISCRETO)
 
-    ui.label("4. Impressões e CTR").classes(estilo.TITULO_DE_SECAO)
-    ui.label(
-        "Pede ao YouTube o relatório diário de impressões e CTR. Só é preciso uma vez, e vale "
-        "fazer logo no começo, porque os dados só passam a existir depois disso."
-    ).classes(estilo.DISCRETO)
-    botao_ativar = ui.button("Ativar impressões e CTR", icon="bolt", on_click=lambda: rodar(tarefa_ativar_alcance))
+    with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+        ui.label("1. Chave da Data API").classes(estilo.TITULO_DO_CARTAO)
+        marca(0)
+        campo = ui.input("Cole a chave aqui", password=True, password_toggle_button=True).classes(
+            estilo.CAMPO_LARGO
+        )
+        ui.label("Salvar e testar faz 1 consulta à Data API (1 unidade de cota).").classes(estilo.DISCRETO)
+        botao_chave = ui.button(
+            "Salvar e testar", icon="vpn_key", on_click=lambda: rodar(tarefa_salvar_chave(campo.value or ""))
+        )
+
+    with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+        ui.label("2. Client OAuth").classes(estilo.TITULO_DO_CARTAO)
+        marca(1)
+        envio = (
+            ui.upload(
+                label="Arraste o arquivo JSON do client para cá ou clique para escolher",
+                auto_upload=True,
+                max_files=1,
+                on_upload=receber_arquivo,
+            )
+            .props(estilo.PROP_ENVIO_DE_JSON)
+            .classes(estilo.AREA_DE_ENVIO)
+        )
+
+    with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+        ui.label("3. Login do canal").classes(estilo.TITULO_DO_CARTAO)
+        marca(2)
+        botao_login = ui.button("Entrar com o Google", icon="login", on_click=lambda: rodar(tarefa_entrar))
+
+    with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+        ui.label("4. Impressões e CTR").classes(estilo.TITULO_DO_CARTAO)
+        ui.label(
+            "Pede ao YouTube o relatório diário de impressões e CTR. Só é preciso uma vez, e vale "
+            "fazer logo no começo, porque os dados só passam a existir depois disso."
+        ).classes(estilo.DISCRETO)
+        botao_ativar = ui.button(
+            "Ativar impressões e CTR", icon="bolt", on_click=lambda: rodar(tarefa_ativar_alcance)
+        )
 
     @ui.refreshable
     def mensagem() -> None:

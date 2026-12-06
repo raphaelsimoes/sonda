@@ -203,7 +203,7 @@ async def test_faltando_configuracao_o_app_abre_na_aba_configuracao(user: User) 
 
     await user.should_see("Faltam 3 passos.")
     await user.should_see("Salvar e testar")
-    await user.should_see("Escolher o arquivo JSON do client")
+    await user.should_see("Arraste o arquivo JSON do client")
     await user.should_see("Entrar com o Google")
     await user.should_see("Ativar impressões e CTR")
     await user.should_see("Como criar a chave e o client no Google Cloud")
@@ -449,6 +449,64 @@ async def test_aba_ajustes_mostra_o_limite_de_hoje_e_salva_um_novo(
     await user.should_see("Salvo: o CTR de vídeos com menos de 250 impressões leva asterisco.")
     await user.should_see("Hoje: abaixo de 250 impressões (ajustado por você; o padrão é 100).")
     assert ajustes.valores == {"limite_poucos_dados": "250"}
+
+
+async def test_cartao_aparencia_mostra_o_tema_de_hoje(user: User) -> None:
+    await user.open("/")
+
+    await user.should_see("Aparência")
+    await user.should_see("Hoje: Neutro escuro, com a cor de destaque do tema.")
+
+
+async def test_trocar_o_tema_guarda_e_refaz_a_pagina_na_mesma_tela(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sonda.apresentacao import app as modulo_app
+
+    ajustes = _AjustesFalsos()
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: ajustes)
+    recarregadas: list[str] = []
+    monkeypatch.setattr(modulo_app.ui.navigate, "reload", lambda: recarregadas.append("reload"))
+    await user.open("/")
+
+    (seletor,) = user.find(marker="seletor-de-tema").elements
+    seletor.set_value("gabinete")
+
+    assert ajustes.valores["tema"] == "gabinete"
+    assert recarregadas == ["reload"]
+    assert modulo_app._RETOMAR == {"tela": "Ajustes"}
+
+
+async def test_cor_incompleta_nao_troca_nada_e_cor_completa_troca(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sonda.apresentacao import app as modulo_app
+
+    ajustes = _AjustesFalsos()
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: ajustes)
+    monkeypatch.setattr(modulo_app.ui.navigate, "reload", lambda: None)
+    await user.open("/")
+
+    (campo,) = user.find(marker="cor-de-destaque").elements
+    campo.set_value("#F5D9")
+    assert "cor_de_destaque" not in ajustes.valores
+    campo.set_value("#f5d90a")
+
+    assert ajustes.valores["cor_de_destaque"] == "#F5D90A"
+
+
+async def test_restaurar_padrao_apaga_tema_e_cor(user: User, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sonda.apresentacao import app as modulo_app
+
+    ajustes = _AjustesFalsos()
+    ajustes.valores.update({"tema": "gabinete", "cor_de_destaque": "#F5D90A"})
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: ajustes)
+    monkeypatch.setattr(modulo_app.ui.navigate, "reload", lambda: None)
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Restaurar padrão").click()
+
+    assert ajustes.valores == {}
 
 
 async def test_aba_ajustes_recusa_valor_invalido_e_nao_grava(

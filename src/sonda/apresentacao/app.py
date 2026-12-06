@@ -132,11 +132,23 @@ def abrir_pasta(pasta: Path) -> None:
     os.startfile(pasta)
 
 
+_RETOMAR: dict[str, str] = {}  # a tela a reabrir depois de trocar a aparência (a página é refeita)
+
+
+def _recarregar_na_tela(tela: str) -> None:
+    """A aparência vale na hora: refaz a página, voltando à mesma tela."""
+    _RETOMAR["tela"] = tela
+    ui.navigate.reload()
+
+
 def _pagina() -> None:
     aplicar_aparencia()
     dados_do_canal: dict = {"relatorio": None, "erro": None, "filtro": FiltroDeTipo.TODOS}
     # Enquanto falta algo na configuração, o app abre direto nela.
-    ativo = {"tela": chave_inicial(abrir_na_configuracao(composicao.estado_da_configuracao()))}
+    ativo = {
+        "tela": _RETOMAR.pop("tela", None)
+        or chave_inicial(abrir_na_configuracao(composicao.estado_da_configuracao()))
+    }
 
     def ir_para(tela: str) -> None:
         ativo["tela"] = tela
@@ -185,7 +197,7 @@ def _pagina() -> None:
             with ui.tab_panel("Configuração"):
                 painel_configuracao()
             with ui.tab_panel("Ajustes"):
-                painel_ajustes(ao_mudar=recarregar_canal)
+                painel_ajustes(ao_mudar=recarregar_canal, ao_trocar_aparencia=lambda: _recarregar_na_tela("Ajustes"))
 
 
 def _item_do_menu(item: ItemDoMenu, ativo: str, ir_para: Callable[[str], None]) -> None:

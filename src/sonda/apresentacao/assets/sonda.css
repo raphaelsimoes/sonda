@@ -122,3 +122,7 @@ body {
 .sonda-titulo-do-cartao { font-family: var(--f-titulo); font-size: 18px; font-weight: 700; color: var(--texto); }
 .sonda-linha-de-campos { display: flex; flex-wrap: wrap; gap: 14px; width: 100%; }
 .sonda-campo-medio { width: 200px; }
+
+/* --- Configuração --- */
+.sonda-area-de-envio { width: 100%; max-width: 100%; background: var(--campo); border: 2px dashed var(--linha); border-radius: 12px; box-shadow: none; }
+.sonda-area-de-envio:hover { border-color: var(--destaque); }

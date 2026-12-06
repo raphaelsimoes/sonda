@@ -101,6 +101,7 @@ CARTAO_DE_SECAO = "sonda-cartao sonda-cartao-de-secao"
 TITULO_DO_CARTAO = "sonda-titulo-do-cartao"
 LINHA_DE_CAMPOS = "sonda-linha-de-campos items-center"
 CAMPO_MEDIO = "sonda-campo-medio"
+AREA_DE_ENVIO = "sonda-area-de-envio"
 
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"
