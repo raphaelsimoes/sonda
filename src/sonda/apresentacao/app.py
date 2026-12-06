@@ -1,6 +1,7 @@
 """Janela do app (Fase 2): NiceGUI em modo nativo. Só liga a tela aos casos de uso da Fase 1."""
 
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from nicegui import run, ui
@@ -14,6 +15,7 @@ from sonda.aplicacao.ver_alcance import SemAlcanceGuardado
 from sonda.apresentacao.configuracao_na_tela import abrir_na_configuracao
 from sonda.apresentacao import estilo
 from sonda.apresentacao.detalhe_do_video import montar_detalhe
+from sonda.apresentacao.painel_ajustes import painel_ajustes
 from sonda.apresentacao.painel_configuracao import painel_configuracao
 from sonda.apresentacao.painel_detalhe import desenhar_detalhe
 from sonda.apresentacao.painel_configuracao import tarefa_entrar as _tarefa_entrar_de_novo
@@ -118,16 +120,20 @@ def _pagina() -> None:
     with ui.tabs() as abas:
         aba_canal = ui.tab("Meu canal")
         aba_configuracao = ui.tab("Configuração")
+        aba_ajustes = ui.tab("Ajustes")
     # Enquanto falta algo na configuração, o app abre direto nela.
     inicial = aba_configuracao if abrir_na_configuracao(composicao.estado_da_configuracao()) else aba_canal
     with ui.tab_panels(abas, value=inicial).classes(estilo.LARGURA_TOTAL):
         with ui.tab_panel(aba_canal):
-            _meu_canal()
+            recarregar_canal = _meu_canal()
         with ui.tab_panel(aba_configuracao):
             painel_configuracao()
+        with ui.tab_panel(aba_ajustes):
+            painel_ajustes(ao_mudar=recarregar_canal)
 
 
-def _meu_canal() -> None:
+def _meu_canal() -> Callable[[], None]:
+    """Desenha a aba e devolve a função que recarrega a tabela (usada quando um ajuste muda)."""
     situacao = SituacaoDaTarefa()
     saida = SituacaoDaTarefa()  # o relatório tem a própria situação: não apaga o resumo da atualização
     dados: dict = {"relatorio": None, "erro": None, "filtro": FiltroDeTipo.TODOS}
@@ -257,6 +263,12 @@ def _meu_canal() -> None:
 
     ui.toggle([f.value for f in FiltroDeTipo], value=FiltroDeTipo.TODOS.value, on_change=mudar_filtro)
     conteudo()
+
+    def recarregar_e_redesenhar() -> None:
+        recarregar()
+        conteudo.refresh()
+
+    return recarregar_e_redesenhar
 
 
 def abrir() -> int:

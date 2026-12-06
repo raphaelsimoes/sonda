@@ -409,3 +409,80 @@ async def test_clicar_numa_linha_abre_o_detalhe_do_video_sem_gastar_cota(user: U
     await user.should_see("Impressões")
     await user.should_see("ainda não foi baixada")
     await user.should_see("Fechar")
+
+
+class _AjustesFalsos:
+    def __init__(self) -> None:
+        self.valores: dict[str, str] = {}
+
+    def ler(self, chave: str) -> str | None:
+        return self.valores.get(chave)
+
+    def gravar(self, chave: str, valor: str) -> None:
+        self.valores[chave] = valor
+
+    def apagar(self, chave: str) -> None:
+        self.valores.pop(chave, None)
+
+
+async def test_aba_ajustes_mostra_o_limite_de_hoje_e_salva_um_novo(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ajustes = _AjustesFalsos()
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: ajustes)
+    await user.open("/")
+    await user.should_see("Hoje: abaixo de 100 impressões (valor padrão).")
+
+    user.find(kind=ui.number).clear().type("250")
+    user.find(kind=ui.button, content="Salvar limite").click()
+
+    await user.should_see("Salvo: o CTR de vídeos com menos de 250 impressões leva asterisco.")
+    await user.should_see("Hoje: abaixo de 250 impressões (ajustado por você; o padrão é 100).")
+    assert ajustes.valores == {"limite_poucos_dados": "250"}
+
+
+async def test_aba_ajustes_recusa_valor_invalido_e_nao_grava(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ajustes = _AjustesFalsos()
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: ajustes)
+    await user.open("/")
+
+    user.find(kind=ui.number).clear().type("0")
+    user.find(kind=ui.button, content="Salvar limite").click()
+
+    await user.should_see("O limite de poucos dados precisa ser pelo menos 1 impressão.")
+    assert ajustes.valores == {}
+
+
+async def test_aba_ajustes_voltar_ao_padrao_apaga_o_ajuste(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ajustes = _AjustesFalsos()
+    ajustes.valores["limite_poucos_dados"] = "250"
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: ajustes)
+    await user.open("/")
+    await user.should_see("ajustado por você")
+
+    user.find(kind=ui.button, content="Voltar ao padrão").click()
+
+    await user.should_see("Voltou ao valor padrão: 100 impressões.")
+    await user.should_see("Hoje: abaixo de 100 impressões (valor padrão).")
+    assert ajustes.valores == {}
+
+
+async def test_mudar_o_limite_recarrega_a_tabela_do_meu_canal(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ajustes = _AjustesFalsos()
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: ajustes)
+    carregamentos: list[int] = []
+    monkeypatch.setattr(app, "carregar_relatorio", lambda: carregamentos.append(1) or _relatorio())
+    await user.open("/")
+    antes = len(carregamentos)
+
+    user.find(kind=ui.number).clear().type("250")
+    user.find(kind=ui.button, content="Salvar limite").click()
+    await asyncio.sleep(0.5)
+
+    assert len(carregamentos) == antes + 1
