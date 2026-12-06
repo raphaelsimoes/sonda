@@ -1,0 +1,132 @@
+"""A aba "Candidatos": a fila de canais achados na descoberta, para aprovar, adiar ou rejeitar.
+
+Só liga botões aos casos de uso; os textos vêm de `candidatos_na_tela`. Decidir nunca gasta cota.
+"""
+
+from collections.abc import Callable
+
+from nicegui import run, ui
+
+from sonda import composicao
+from sonda.apresentacao import estilo
+from sonda.apresentacao.candidatos_na_tela import (
+    TEXTO_DE_FILA_VAZIA,
+    decidir_varios,
+    linhas_de_candidatos,
+)
+from sonda.apresentacao.tarefa_na_tela import Desfecho, Progresso, SituacaoDaTarefa, Tarefa, executar_tarefa
+from sonda.dominio.candidatos import Decisao
+
+COLUNAS = [
+    {"name": "situacao", "label": "Situação", "field": "situacao", "align": "left"},
+    {"name": "razao", "label": "Razão", "field": "razao", "align": "right"},
+    {"name": "canal", "label": "Canal", "field": "canal", "align": "left"},
+    {"name": "video", "label": "Vídeo que chamou a atenção", "field": "video", "align": "left"},
+    {"name": "termos", "label": "Termos", "field": "termos", "align": "left"},
+    {"name": "endereco", "label": "Endereço", "field": "endereco", "align": "left"},
+]
+
+
+def tarefa_decidir(ids: list[str], decisao: Decisao) -> Tarefa:
+    def tarefa(progresso: Progresso) -> Desfecho:
+        resultado = decidir_varios(
+            ids, decisao, composicao.repositorio_candidatos(), composicao.repositorio_lista()
+        )
+        falhas = []
+        if resultado.desconhecidos:
+            falhas.append(
+                "Não estão entre os candidatos (nada foi feito com eles): " + ", ".join(resultado.desconhecidos)
+            )
+        return Desfecho(resultado.linhas, falhas)
+
+    return tarefa
+
+
+def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> None:
+    """Desenha a aba; `ao_mudar_a_lista` avisa a aba Nicho que a lista de acompanhamento mudou."""
+    situacao = SituacaoDaTarefa()
+    refs: dict = {"tabela": None}
+
+    def selecionados() -> list[str]:
+        tabela = refs["tabela"]
+        return [linha["canal_id"] for linha in tabela.selected] if tabela else []
+
+    async def decidir(decisao: Decisao) -> None:
+        ids = selecionados()
+        await run.io_bound(executar_tarefa, tarefa_decidir(ids, decisao), situacao)
+        ao_mudar_a_lista()
+        fila.refresh()
+        mensagem.refresh()
+        ajustar_botoes()
+
+    async def rejeitar() -> None:
+        confirmacao.close()
+        await decidir(Decisao.REJEITADO)
+
+    def pedir_rejeicao() -> None:
+        quantos = len(selecionados())
+        texto_da_confirmacao.set_text(
+            f"Rejeitar {quantos} {'canal' if quantos == 1 else 'canais'} para sempre? "
+            "Rejeitado nunca mais volta como candidato (para decidir depois, use Adiar)."
+        )
+        confirmacao.open()
+
+    with ui.dialog() as confirmacao, ui.card():
+        texto_da_confirmacao = ui.label().classes(estilo.CAIXA_DE_TEXTO)
+        with ui.row().classes(estilo.LINHA_A_DIREITA):
+            ui.button("Cancelar", on_click=confirmacao.close).props(estilo.PROP_BOTAO_SECUNDARIO)
+            ui.button("Sim, rejeitar", on_click=rejeitar).props(estilo.PROP_BOTAO_DE_ALERTA)
+
+    ui.label(
+        "Canais achados pela descoberta. Marque as linhas e decida: aprovar põe o canal na lista de "
+        "acompanhamento, adiar deixa para depois, rejeitar descarta para sempre. Decidir não gasta cota."
+    ).classes(estilo.DISCRETO)
+
+    @ui.refreshable
+    def fila() -> None:
+        linhas = linhas_de_candidatos(composicao.repositorio_candidatos())
+        refs["tabela"] = None
+        if not linhas:
+            ui.label(TEXTO_DE_FILA_VAZIA).classes(estilo.TEXTO_COM_MARGEM)
+            return
+        ui.label(f"{len(linhas)} {'candidato' if len(linhas) == 1 else 'candidatos'} a decidir.").classes(
+            estilo.SUBTITULO
+        )
+        refs["tabela"] = ui.table(
+            columns=COLUNAS,
+            rows=[vars(linha) for linha in linhas],
+            row_key="canal_id",
+            selection="multiple",
+            on_select=lambda _: ajustar_botoes(),
+        ).classes(estilo.LARGURA_TOTAL)
+
+    fila()
+    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+        botao_aprovar = ui.button(
+            "Aprovar selecionados", icon="check", on_click=lambda: decidir(Decisao.APROVADO)
+        )
+        botao_adiar = ui.button("Adiar selecionados", icon="schedule", on_click=lambda: decidir(Decisao.ADIADO)).props(
+            estilo.PROP_BOTAO_SECUNDARIO
+        )
+        botao_rejeitar = ui.button("Rejeitar selecionados", icon="block", on_click=pedir_rejeicao).props(
+            estilo.PROP_BOTAO_DE_ALERTA
+        )
+
+    @ui.refreshable
+    def mensagem() -> None:
+        if situacao.erro:
+            ui.label(situacao.erro).classes(estilo.ERRO)
+        for linha in situacao.resumo:
+            ui.label(linha).classes(estilo.TEXTO)
+        for linha in situacao.falhas:
+            ui.label(linha).classes(estilo.AVISO)
+
+    mensagem()
+
+    def ajustar_botoes() -> None:
+        pode = bool(selecionados()) and not situacao.rodando
+        for botao in (botao_aprovar, botao_adiar, botao_rejeitar):
+            botao.set_enabled(pode)
+
+    ajustar_botoes()
+    ui.timer(0.5, ajustar_botoes)

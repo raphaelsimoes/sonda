@@ -103,8 +103,8 @@ def tarefa_remover_canais(ids: list[str]) -> Tarefa:
     return tarefa
 
 
-def painel_nicho(abrir_pasta: Callable[[Path], None]) -> None:
-    """Desenha a aba dentro do contêiner atual."""
+def painel_nicho(abrir_pasta: Callable[[Path], None]) -> Callable[[], None]:
+    """Desenha a aba e devolve a função que a refaz quando a lista mudou fora dela (ex.: aprovar candidato)."""
     canais = listar_canais(composicao.repositorio_lista())
     dados: dict = {"outliers": None, "lidos_em": None, "filtro": FiltroDeTipo.TODOS}
     leitura, saida, edicao = SituacaoDaTarefa(), SituacaoDaTarefa(), SituacaoDaTarefa()
@@ -119,12 +119,15 @@ def painel_nicho(abrir_pasta: Callable[[Path], None]) -> None:
 
     async def mudar_a_lista(tarefa: Tarefa) -> None:
         await run.io_bound(executar_tarefa, tarefa, edicao)
+        recarregar_a_lista()
+        edicao_na_tela.refresh()
+
+    def recarregar_a_lista() -> None:
         canais[:] = listar_canais(composicao.repositorio_lista())
         ficam = {canal.id for canal in canais}
         if dados["outliers"] is not None:  # quem saiu da lista sai dos outliers; quem entrou espera "Ver outliers"
             dados["outliers"] = [o for o in dados["outliers"] if o.video.canal_id in ficam]
         lista_na_tela.refresh()
-        edicao_na_tela.refresh()
         conteudo.refresh()
         ajustar_botoes()
 
@@ -261,3 +264,4 @@ def painel_nicho(abrir_pasta: Callable[[Path], None]) -> None:
     conteudo()
     ui.timer(0.5, ajustar_botoes)
     ajustar_botoes()
+    return recarregar_a_lista

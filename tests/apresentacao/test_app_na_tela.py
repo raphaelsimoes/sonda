@@ -11,6 +11,7 @@ from nicegui.testing import User
 from sonda import composicao
 from sonda.apresentacao import app
 from sonda.apresentacao.tarefa_na_tela import Desfecho
+from sonda.dominio.candidatos import Candidato, Decisao
 from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.erros import ErroSonda
 from sonda.dominio.estado_configuracao import EstadoConfiguracao
@@ -719,3 +720,106 @@ async def test_remover_canais_selecionados_pede_confirmacao_e_tira_da_lista(
     assert lista_do_nicho["lista"].canais == []
     await user.should_see("Removido: Canal Um (UC1)")
     await user.should_see("A lista de acompanhamento está vazia.")
+
+
+# --- Aba Candidatos (3ª parte do Nicho) --------------------------------------------------
+
+
+class _CandidatosFalsos:
+    def __init__(self, itens: list[Candidato]) -> None:
+        self.itens = list(itens)
+
+    def carregar(self) -> list[Candidato]:
+        return list(self.itens)
+
+    def salvar(self, itens: list[Candidato]) -> None:
+        self.itens = list(itens)
+
+
+def _candidato(id_: str, razao: float) -> Candidato:
+    return Candidato(Canal(id_, f"Canal {id_}"), f"v{id_}", f"Vídeo {id_}", razao, ("lovecraft",))
+
+
+@pytest.fixture
+def fila(monkeypatch: pytest.MonkeyPatch) -> dict:
+    candidatos = _CandidatosFalsos([_candidato("A", 4.0), _candidato("B", 9.0)])
+    lista = _ListaGravavel([Canal("UC1", "Canal Um")])
+    monkeypatch.setattr(composicao, "repositorio_candidatos", lambda: candidatos)
+    monkeypatch.setattr(composicao, "repositorio_lista", lambda: lista)
+    return {"candidatos": candidatos, "lista": lista}
+
+
+def _tabela_de_candidatos(user: User):
+    (tabela,) = [t for t in user.find(ui.table).elements if t.columns and t.columns[0]["name"] == "situacao"]
+    return tabela
+
+
+async def _marcar(user: User, posicao: int) -> None:
+    tabela = _tabela_de_candidatos(user)
+    tabela.selected = [tabela.rows[posicao]]
+    await asyncio.sleep(0.8)
+
+
+async def test_aba_candidatos_lista_a_fila_da_maior_razao_para_a_menor(user: User, fila: dict) -> None:
+    await user.open("/")
+
+    await user.should_see("Candidatos")
+    assert [(l["canal_id"], l["razao"], l["situacao"]) for l in _tabela_de_candidatos(user).rows] == [
+        ("B", "9,0x", "Novo"), ("A", "4,0x", "Novo"),
+    ]
+
+
+async def test_aprovar_poe_na_lista_tira_da_fila_e_atualiza_a_aba_nicho(user: User, fila: dict) -> None:
+    await user.open("/")
+    await _marcar(user, 0)
+
+    user.find(kind=ui.button, content="Aprovar selecionados").click()
+    await asyncio.sleep(0.8)
+
+    assert [c.id for c in fila["lista"].canais] == ["UC1", "B"]
+    await user.should_see("Aprovado: Canal B (B): entrou na lista de acompanhamento")
+    assert [l["canal_id"] for l in _tabela_de_candidatos(user).rows] == ["A"]
+    await user.should_see("2 canais na lista de acompanhamento.")
+
+
+async def test_adiar_mantem_na_fila_marcado_como_adiado(user: User, fila: dict) -> None:
+    await user.open("/")
+    await _marcar(user, 1)
+
+    user.find(kind=ui.button, content="Adiar selecionados").click()
+    await asyncio.sleep(0.8)
+
+    situacoes = {l["canal_id"]: l["situacao"] for l in _tabela_de_candidatos(user).rows}
+    assert situacoes == {"B": "Novo", "A": "Adiado"}
+    assert [c.id for c in fila["lista"].canais] == ["UC1"]
+
+
+async def test_rejeitar_pede_confirmacao_avisando_que_e_para_sempre(user: User, fila: dict) -> None:
+    await user.open("/")
+    await _marcar(user, 0)
+
+    user.find(kind=ui.button, content="Rejeitar selecionados").click()
+    await user.should_see("Rejeitar 1 canal para sempre?")
+    assert fila["candidatos"].itens[0].decisao is Decisao.PENDENTE  # ainda não rejeitou
+
+    user.find(kind=ui.button, content="Sim, rejeitar").click()
+    await asyncio.sleep(0.8)
+
+    assert {c.canal.id: c.decisao for c in fila["candidatos"].itens}["B"] is Decisao.REJEITADO
+    assert [l["canal_id"] for l in _tabela_de_candidatos(user).rows] == ["A"]
+
+
+async def test_botoes_de_decisao_ficam_desligados_sem_selecao(user: User, fila: dict) -> None:
+    await user.open("/")
+
+    for nome in ("Aprovar selecionados", "Adiar selecionados", "Rejeitar selecionados"):
+        (botao,) = user.find(kind=ui.button, content=nome).elements
+        assert not botao.enabled
+
+
+async def test_fila_vazia_explica(user: User, fila: dict) -> None:
+    fila["candidatos"].itens.clear()
+
+    await user.open("/")
+
+    await user.should_see("Nenhum candidato a decidir.")
