@@ -131,12 +131,29 @@ def palavras() -> _RepositorioPalavrasFalso:
     return _RepositorioPalavrasFalso()
 
 
+class _LeiturasFalsas:
+    def __init__(self) -> None:
+        self.guardada = None
+
+    def carregar(self):
+        return self.guardada
+
+    def salvar(self, leitura) -> None:
+        self.guardada = leitura
+
+
+@pytest.fixture
+def leituras() -> _LeiturasFalsas:
+    return _LeiturasFalsas()
+
+
 @pytest.fixture
 def ambiente_falso(
     monkeypatch: pytest.MonkeyPatch,
     repositorio: _RepositorioFalso,
     palavras: _RepositorioPalavrasFalso,
     candidatos: _RepositorioCandidatosFalso,
+    leituras: _LeiturasFalsas,
 ) -> pytest.MonkeyPatch:
     config = Configuracao(Limiares(3.0, 14, 10, 20), CotaConfig(100, 0.10))
     monkeypatch.setattr(composicao, "configuracao", lambda: config)
@@ -145,6 +162,7 @@ def ambiente_falso(
     monkeypatch.setattr(composicao, "repositorio_lista", lambda: repositorio)
     monkeypatch.setattr(composicao, "repositorio_palavras", lambda: palavras)
     monkeypatch.setattr(composicao, "repositorio_candidatos", lambda: candidatos)
+    monkeypatch.setattr(composicao, "repositorio_leitura_outliers", lambda: leituras)
     return monkeypatch
 
 
@@ -182,6 +200,24 @@ def test_outliers_sem_canal_usa_a_lista(
     repositorio.canais = [Canal("UCa", "Arquivo Proibido")]
     assert main(["outliers"]) == 0
     assert "https://youtu.be/UCa0" in capsys.readouterr().out
+
+
+def test_outliers_sem_canal_guarda_a_leitura_para_o_app(
+    ambiente_falso: pytest.MonkeyPatch,
+    repositorio: _RepositorioFalso,
+    leituras: _LeiturasFalsas,
+) -> None:
+    repositorio.canais = [Canal("UCa", "Arquivo Proibido")]
+    assert main(["outliers"]) == 0
+    assert [o.video.id for o in leituras.guardada.outliers] == ["UCa0"]
+    assert leituras.guardada.canais == [Canal("UCa", "Arquivo Proibido")]
+
+
+def test_outliers_de_um_canal_avulso_nao_substitui_a_leitura_guardada(
+    ambiente_falso: pytest.MonkeyPatch, leituras: _LeiturasFalsas
+) -> None:
+    assert main(["outliers", "--canal", "UCa"]) == 0
+    assert leituras.guardada is None
 
 
 def test_erro_esperado_vira_mensagem_sem_traceback(
@@ -855,6 +891,17 @@ def test_relatorio_grava_md_e_csv_e_mostra_os_caminhos(
     md = next(arquivo for arquivo in arquivos if arquivo.suffix == ".md")
     assert "https://youtu.be/UCa0" in md.read_text(encoding="utf-8")
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{4}_outliers\.md", md.name)
+
+
+def test_relatorio_da_lista_guarda_a_leitura_e_de_canal_avulso_nao(
+    pasta_de_relatorios: Path, repositorio: _RepositorioFalso, leituras: _LeiturasFalsas
+) -> None:
+    assert main(["relatorio", "--canal", "UCa"]) == 0
+    assert leituras.guardada is None
+
+    repositorio.canais = [Canal("UCa", "Arquivo Proibido")]
+    assert main(["relatorio"]) == 0
+    assert len(leituras.guardada.outliers) == 1
 
 
 def test_relatorio_sem_canal_usa_a_lista_com_o_nome_dos_canais(

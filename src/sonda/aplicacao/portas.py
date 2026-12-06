@@ -72,6 +72,14 @@ class RepositorioCandidatos(Protocol):
     def salvar(self, candidatos: list[Candidato]) -> None: ...
 
 
+class RepositorioLeituraOutliers(Protocol):
+    """Guarda só a última leitura de outliers: salvar substitui a anterior."""
+
+    def carregar(self) -> RelatorioOutliers | None: ...
+
+    def salvar(self, leitura: RelatorioOutliers) -> None: ...
+
+
 class RepositorioPalavras(Protocol):
     def carregar(self) -> list[Palavra]: ...
 

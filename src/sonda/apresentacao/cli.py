@@ -40,10 +40,9 @@ from sonda.aplicacao.gerenciar_ajustes import (
 from sonda.dominio.desempenho import rotulo_do_tipo
 from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS, ResumoAlcance
 from sonda.aplicacao.consultar_relatorios_alcance import consultar_relatorios_de_alcance
-from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
 from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta, descobrir_candidatos
-from sonda.aplicacao.gerar_relatorio import gerar_relatorio_outliers
+from sonda.aplicacao.gerar_relatorio import gerar_relatorio_outliers, ler_outliers
 from sonda.aplicacao.gerenciar_candidatos import (
     CandidatoDesconhecido,
     ResultadoDecisao,
@@ -600,22 +599,32 @@ def _linha_de_estado(pronto: bool, nome: str, se_falta: str, se_ok: str = "") ->
 
 
 def _outliers(args: argparse.Namespace) -> int:
-    canais = args.canal or [canal.id for canal in listar_canais(composicao.repositorio_lista())]
+    canais = [Canal(canal_id, canal_id) for canal_id in args.canal] or listar_canais(
+        composicao.repositorio_lista()
+    )
     if not canais:
         print(
             f"A lista de acompanhamento está vazia. Adicione canais com: {COMO_ADICIONAR}",
             file=sys.stderr,
         )
         return 1
-    config = composicao.configuracao()
-    outliers = calcular_outliers(
-        composicao.fonte_de_videos(), canais, config.limiares, datetime.now(UTC)
+    leitura = ler_outliers(
+        composicao.fonte_de_videos(),
+        canais,
+        composicao.configuracao().limiares,
+        datetime.now(UTC),
+        _leituras_a_guardar(args),
     )
-    if not outliers:
+    if not leitura.outliers:
         print("Nenhum outlier encontrado.")
-    for outlier in outliers:
+    for outlier in leitura.outliers:
         print(_linha(outlier))
     return 0
+
+
+def _leituras_a_guardar(args: argparse.Namespace):
+    """A leitura guardada (que o app mostra) é a da lista inteira; canal avulso não a substitui."""
+    return None if args.canal else composicao.repositorio_leitura_outliers()
 
 
 def _relatorio(args: argparse.Namespace) -> int:
@@ -633,6 +642,7 @@ def _relatorio(args: argparse.Namespace) -> int:
         canais,
         composicao.configuracao().limiares,
         composicao.agora().astimezone(),
+        _leituras_a_guardar(args),
     )
     if resultado.quantidade == 0:
         print("Nenhum outlier encontrado; o relatório foi gerado mesmo assim.")

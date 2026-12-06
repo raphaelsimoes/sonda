@@ -10,11 +10,12 @@ from pathlib import Path
 from nicegui import run, ui
 
 from sonda import composicao
-from sonda.aplicacao.calcular_outliers import calcular_outliers
+from sonda.aplicacao.gerar_relatorio import ler_outliers
 from sonda.aplicacao.gerenciar_lista import listar_canais
 from sonda.apresentacao import estilo
 from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
 from sonda.apresentacao.cabecalhos_na_tela import apoio_do_nicho
+from sonda.apresentacao.nota_na_tela import desenhar_nota
 from sonda.apresentacao.lista_na_tela import (
     TEXTO_DO_CUSTO_DE_ADICIONAR,
     adicionar_varios,
@@ -50,13 +51,15 @@ def _plural(quantos: int, singular: str, plural: str) -> str:
 def tarefa_ver_outliers(canais: list[Canal], dados: dict) -> Tarefa:
     def tarefa(progresso: Progresso) -> Desfecho:
         progresso(f"Lendo {_plural(len(canais), 'canal', 'canais')} na Data API...")
-        outliers = calcular_outliers(
+        leitura = ler_outliers(
             composicao.fonte_de_videos(),
-            [canal.id for canal in canais],
+            canais,
             composicao.configuracao().limiares,
             composicao.agora(),
+            composicao.repositorio_leitura_outliers(),  # a leitura nova substitui a guardada
         )
-        dados["outliers"], dados["lidos_em"] = outliers, composicao.agora()
+        _guardar_na_memoria(dados, leitura)
+        outliers = leitura.outliers
         return Desfecho(
             [f"{_plural(len(outliers), 'outlier', 'outliers')} em {_plural(len(canais), 'canal', 'canais')}."], []
         )
@@ -70,7 +73,7 @@ def tarefa_gerar_relatorio(canais: list[Canal], dados: dict) -> Tarefa:
     def tarefa(progresso: Progresso) -> Desfecho:
         outliers: list[Outlier] = dados["outliers"]
         relatorio = RelatorioOutliers(
-            dados["lidos_em"].astimezone(), composicao.configuracao().limiares, canais, outliers
+            dados["lidos_em"].astimezone(), dados["limiares"], dados["canais_lidos"], outliers
         )
         caminhos = composicao.gravador_de_relatorios().gravar_outliers(relatorio)
         rotulo = _plural(len(outliers), "outlier", "outliers")
@@ -105,9 +108,21 @@ def tarefa_remover_canais(ids: list[str]) -> Tarefa:
     return tarefa
 
 
+def _guardar_na_memoria(dados: dict, leitura: RelatorioOutliers | None) -> None:
+    dados["outliers"] = None if leitura is None else leitura.outliers
+    dados["lidos_em"] = None if leitura is None else leitura.gerado_em
+    dados["canais_lidos"] = None if leitura is None else leitura.canais
+    dados["limiares"] = None if leitura is None else leitura.limiares
+
+
 def estado_do_nicho() -> dict:
-    """Os outliers lidos, compartilhados entre as abas que os usam (Nicho e Palavras-chave)."""
-    return {"outliers": None, "lidos_em": None, "filtro": FiltroDeTipo.TODOS}
+    """Os outliers lidos, compartilhados entre as abas que os usam (Nicho, Palavras-chave e Ajuda da IA).
+
+    Já nasce com a última leitura guardada no banco (se houver): abrir o app nunca lê nada na API.
+    """
+    dados = {"filtro": FiltroDeTipo.TODOS}
+    _guardar_na_memoria(dados, composicao.repositorio_leitura_outliers().carregar())
+    return dados
 
 
 def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None) -> Callable[[], None]:
@@ -131,9 +146,7 @@ def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None)
 
     def recarregar_a_lista() -> None:
         canais[:] = listar_canais(composicao.repositorio_lista())
-        ficam = {canal.id for canal in canais}
-        if dados["outliers"] is not None:  # quem saiu da lista sai dos outliers; quem entrou espera "Ver outliers"
-            dados["outliers"] = [o for o in dados["outliers"] if o.video.canal_id in ficam]
+        # a leitura guardada não muda com a lista: a tela só avisa que ela ficou para trás
         apoio.set_text(apoio_do_nicho(canais))
         lista_na_tela.refresh()
         conteudo.refresh()
@@ -254,7 +267,16 @@ def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None)
 
     @ui.refreshable
     def conteudo() -> None:
-        tela = montar_tela_nicho(canais, dados["outliers"], dados["filtro"])
+        canais_lidos = dados["canais_lidos"]
+        tela = montar_tela_nicho(
+            canais,
+            dados["outliers"],
+            dados["filtro"],
+            dados["lidos_em"],
+            None if canais_lidos is None else [c.id for c in canais_lidos],
+        )
+        if tela.nota_da_lista:
+            desenhar_nota(tela.nota_da_lista, alerta=True)
         with ui.element("div").classes(estilo.GRADE_DE_CARTOES):
             for cartao in tela.cartoes:
                 with ui.element("div").classes(estilo.CARTAO):

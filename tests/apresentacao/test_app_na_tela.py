@@ -1443,6 +1443,69 @@ async def test_outliers_lidos_no_nicho_liberam_o_bloco_sem_nova_leitura(
     assert "## Outliers do nicho (primeiros 1 de 1;" in _previa(user)
 
 
+# --- Aba Nicho: a última leitura de outliers fica guardada no banco ----------------------
+
+
+def _guardar_leitura(canais: list[Canal]) -> None:
+    from sonda.dominio.modelos import Outlier
+    from sonda.dominio.relatorio import RelatorioOutliers
+
+    video = Video("guardado", "UC1", 7000, datetime(2026, 3, 5, tzinfo=UTC), TipoVideo.LONGO, "O guardado", "Canal Um")
+    leitura = RelatorioOutliers(
+        datetime(2026, 12, 6, 14, 2).astimezone(), _ConfigFalsa.limiares, canais, [Outlier(video, 7.5)]
+    )
+    composicao.repositorio_leitura_outliers().salvar(leitura)
+
+
+def _tabela_de_outliers(user: User):
+    (tabela,) = [t for t in user.find(ui.table).elements if t.columns and t.columns[0]["name"] == "razao"]
+    return tabela
+
+
+async def test_o_nicho_abre_ja_com_a_leitura_guardada_sem_gastar_cota(user: User, nicho: dict) -> None:
+    _guardar_leitura([Canal("UC1", "Canal Um")])
+
+    await user.open("/")
+
+    assert [l["video_id"] for l in _tabela_de_outliers(user).rows] == ["guardado"]
+    await user.should_see("lido em 06/12/2026, 14:02")
+    await user.should_not_see("A lista mudou depois desta leitura")
+    assert nicho["fonte"].chamadas == []
+
+
+async def test_ver_outliers_guarda_a_leitura_e_substitui_a_anterior(user: User, nicho: dict) -> None:
+    _guardar_leitura([Canal("UC1", "Canal Um")])
+    await user.open("/")
+    user.find(kind=ui.button, content="Ver outliers").click()
+    await user.should_see("cerca de 9 unidades")  # a confirmação de cota continua valendo
+
+    user.find(kind=ui.button, content="Sim, ler os canais").click()
+    await asyncio.sleep(1.5)
+
+    guardada = composicao.repositorio_leitura_outliers().carregar()
+    assert [o.video.id for o in guardada.outliers] == ["estrela"]
+    assert [l["video_id"] for l in _tabela_de_outliers(user).rows] == ["estrela"]
+
+
+async def test_nota_quando_a_lista_mudou_depois_da_leitura(user: User, nicho: dict) -> None:
+    _guardar_leitura([Canal("UC1", "Canal Um"), Canal("UC9", "Canal que saiu")])
+
+    await user.open("/")
+
+    await user.should_see("A lista mudou depois desta leitura; leia de novo para incluir as mudanças.")
+    assert nicho["fonte"].chamadas == []  # avisar não lê nada
+
+
+async def test_a_ajuda_da_ia_usa_a_leitura_guardada(user: User, nicho: dict, palavras: _PalavrasFalsas) -> None:
+    _guardar_leitura([Canal("UC1", "Canal Um")])
+
+    await user.open("/")
+
+    assert _caixa(user, "outliers").enabled and _caixa(user, "outliers").value
+    assert "## Outliers do nicho (primeiros 1 de 1;" in _previa(user)
+    assert nicho["fonte"].chamadas == []
+
+
 class _Resposta:
     """Algo que se pode `await`, como o retorno do ui.run_javascript."""
 

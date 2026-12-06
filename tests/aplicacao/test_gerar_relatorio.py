@@ -83,3 +83,59 @@ def test_gerar_manda_gravar_e_devolve_os_caminhos_e_a_quantidade() -> None:
     assert resultado.caminhos == [Path("a.md"), Path("a.csv")]
     assert resultado.quantidade == 1
     assert [o.video.id for o in gravador.recebidos[0].outliers] == ["UCa-0"]
+
+
+class LeiturasFalsas:
+    def __init__(self) -> None:
+        self.guardada: RelatorioOutliers | None = None
+        self.gravacoes = 0
+
+    def carregar(self) -> RelatorioOutliers | None:
+        return self.guardada
+
+    def salvar(self, leitura: RelatorioOutliers) -> None:
+        self.guardada = leitura
+        self.gravacoes += 1
+
+
+def test_ler_outliers_calcula_e_guarda_a_leitura() -> None:
+    from sonda.aplicacao.gerar_relatorio import ler_outliers
+
+    fonte = FonteVideosFalsa({"UCa": _canal_com_destaque("UCa", 9000)})
+    leituras = LeiturasFalsas()
+
+    leitura = ler_outliers(fonte, [Canal("UCa", "Canal A")], LIMIARES, AGORA, leituras)
+
+    assert [o.video.id for o in leitura.outliers] == ["UCa-0"]
+    assert leituras.guardada == leitura
+    assert (leitura.gerado_em, leitura.limiares, leitura.canais) == (AGORA, LIMIARES, [Canal("UCa", "Canal A")])
+
+
+def test_ler_outliers_sem_repositorio_so_calcula() -> None:
+    from sonda.aplicacao.gerar_relatorio import ler_outliers
+
+    fonte = FonteVideosFalsa({"UCa": _canal_com_destaque("UCa", 9000)})
+
+    assert len(ler_outliers(fonte, [Canal("UCa", "Canal A")], LIMIARES, AGORA).outliers) == 1
+
+
+def test_a_leitura_nova_substitui_a_guardada() -> None:
+    from sonda.aplicacao.gerar_relatorio import ler_outliers
+
+    leituras = LeiturasFalsas()
+    ler_outliers(FonteVideosFalsa({"UCa": _canal_com_destaque("UCa", 9000)}), [Canal("UCa", "A")], LIMIARES, AGORA, leituras)
+    ler_outliers(FonteVideosFalsa({"UCb": _canal_com_destaque("UCb", 8000)}), [Canal("UCb", "B")], LIMIARES, AGORA, leituras)
+
+    assert [o.video.canal_id for o in leituras.guardada.outliers] == ["UCb"]
+    assert leituras.gravacoes == 2
+
+
+def test_gerar_relatorio_tambem_guarda_a_leitura() -> None:
+    leituras = LeiturasFalsas()
+    fonte = FonteVideosFalsa({"UCa": _canal_com_destaque("UCa", 9000)})
+
+    gerar_relatorio_outliers(
+        fonte, GravadorFalso(), [Canal("UCa", "A")], LIMIARES, AGORA, leituras
+    )
+
+    assert leituras.guardada is not None and len(leituras.guardada.outliers) == 1

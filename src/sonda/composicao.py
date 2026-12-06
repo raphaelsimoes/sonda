@@ -27,6 +27,7 @@ from sonda.aplicacao.portas import (
     RepositorioCandidatos,
     RepositorioDesempenho,
     RepositorioLista,
+    RepositorioLeituraOutliers,
     RepositorioPalavras,
     RepositorioRetencao,
     RepositorioTrafego,
@@ -41,6 +42,7 @@ from sonda.dominio.estado_configuracao import EstadoConfiguracao
 from sonda.infraestrutura.ajustes_sqlite import RepositorioAjustesSqlite
 from sonda.infraestrutura.estado_configuracao import ler_estado_da_configuracao
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
+from sonda.infraestrutura.leitura_outliers_sqlite import RepositorioLeituraOutliersSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.retencao_sqlite import RepositorioRetencaoSqlite
@@ -129,6 +131,10 @@ def repositorio_lista() -> RepositorioLista:
 
 def repositorio_candidatos() -> RepositorioCandidatos:
     return RepositorioCandidatosSqlite(CAMINHO_BANCO)
+
+
+def repositorio_leitura_outliers() -> RepositorioLeituraOutliers:
+    return RepositorioLeituraOutliersSqlite(CAMINHO_BANCO)
 
 
 def repositorio_palavras() -> RepositorioPalavras:

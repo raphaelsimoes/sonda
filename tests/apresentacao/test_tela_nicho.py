@@ -92,3 +92,35 @@ def test_linha_de_outlier_traz_o_codigo_do_tipo() -> None:
     tela = montar_tela_nicho(CANAIS, [_outlier("a", 5.0), _outlier("b", 3.0, TipoVideo.SHORT)], FiltroDeTipo.TODOS)
 
     assert [l.tipo_codigo for l in tela.linhas] == ["longo", "short"]
+
+
+def test_o_cartao_de_outliers_mostra_quando_foi_lida_a_leitura() -> None:
+    lida_em = datetime(2026, 12, 6, 14, 2).astimezone()
+    tela = montar_tela_nicho(CANAIS, [_outlier("a", 6.0)], FiltroDeTipo.TODOS, lida_em, ["UC1", "UC2"])
+
+    cartao = tela.cartoes[1]
+    assert (cartao.rotulo, cartao.valor, cartao.apoio) == ("Outliers achados", "1", "lido em 06/12/2026, 14:02")
+    assert tela.nota_da_lista is None
+
+
+def test_sem_leitura_o_cartao_nao_inventa_data() -> None:
+    cartao = montar_tela_nicho(CANAIS, None, FiltroDeTipo.TODOS).cartoes[1]
+
+    assert (cartao.valor, cartao.apoio) == ("-", "ainda não lido")
+
+
+def test_avisa_quando_a_lista_mudou_depois_da_leitura() -> None:
+    lida_em = datetime(2026, 12, 6, 14, 2).astimezone()
+
+    entrou = montar_tela_nicho(CANAIS, [], FiltroDeTipo.TODOS, lida_em, ["UC1"])
+    saiu = montar_tela_nicho(CANAIS[:1], [], FiltroDeTipo.TODOS, lida_em, ["UC1", "UC2"])
+    trocou = montar_tela_nicho(CANAIS, [], FiltroDeTipo.TODOS, lida_em, ["UC1", "UC9"])
+    igual = montar_tela_nicho(CANAIS, [], FiltroDeTipo.TODOS, lida_em, ["UC2", "UC1"])
+
+    aviso = "A lista mudou depois desta leitura; leia de novo para incluir as mudanças."
+    assert entrou.nota_da_lista == saiu.nota_da_lista == trocou.nota_da_lista == aviso
+    assert igual.nota_da_lista is None
+
+
+def test_sem_leitura_nao_ha_nota_de_lista_mudada() -> None:
+    assert montar_tela_nicho(CANAIS, None, FiltroDeTipo.TODOS, None, None).nota_da_lista is None

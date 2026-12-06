@@ -1,7 +1,8 @@
 """O que a aba "Nicho" mostra, em texto pronto: sem NiceGUI, para ser testado sem janela."""
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from sonda.apresentacao.tela_meu_canal import CartaoDeResumo, FiltroDeTipo
 from sonda.dominio.formatacao import milhares
@@ -40,25 +41,39 @@ class TelaNicho:
     linhas: list[LinhaDeOutlier] = field(default_factory=list)
     mensagem_vazia: str | None = None
     cartoes: list[CartaoDeResumo] = field(default_factory=list)
+    nota_da_lista: str | None = None  # a lista mudou depois da última leitura
+
+
+NOTA_DA_LISTA_MUDADA = "A lista mudou depois desta leitura; leia de novo para incluir as mudanças."
 
 
 def montar_tela_nicho(
-    canais: Sequence[Canal], outliers: Sequence[Outlier] | None, filtro: FiltroDeTipo
+    canais: Sequence[Canal],
+    outliers: Sequence[Outlier] | None,
+    filtro: FiltroDeTipo,
+    lidos_em: datetime | None = None,
+    canais_lidos: Collection[str] | None = None,
 ) -> TelaNicho:
-    """`outliers` None = ainda não calculados (a tela abre sem gastar cota)."""
+    """`outliers` None = nunca lidos (a tela abre sem gastar cota); senão é a última leitura guardada."""
     lista = [LinhaDeCanal(c.id, c.nome) for c in canais]
     resumo = _resumo_da_lista(len(lista))
     cartoes = [
         CartaoDeResumo("Canais na lista", str(len(lista)), "em acompanhamento"),
-        CartaoDeResumo("Outliers achados", "-" if outliers is None else str(len(outliers)), "na última leitura"),
+        CartaoDeResumo(
+            "Outliers achados",
+            "-" if outliers is None else str(len(outliers)),
+            "ainda não lido" if lidos_em is None else f"lido em {lidos_em.astimezone():%d/%m/%Y, %H:%M}",
+        ),
     ]
+    mudou = canais_lidos is not None and {c.id for c in canais} != set(canais_lidos)
+    nota = NOTA_DA_LISTA_MUDADA if mudou and outliers is not None else None
     if not lista or outliers is None:
         aviso = None if not lista else "Os outliers ainda não foram calculados. Clique em Ver outliers."
-        return TelaNicho(resumo, lista, [], aviso, cartoes)
+        return TelaNicho(resumo, lista, [], aviso, cartoes, nota)
     escolhidos = [o for o in outliers if filtro is FiltroDeTipo.TODOS or o.video.tipo == _TIPO_DO_FILTRO[filtro]]
     return TelaNicho(
         resumo, lista, [_linha(o) for o in escolhidos],
-        None if escolhidos else _mensagem_vazia(outliers, filtro), cartoes,
+        None if escolhidos else _mensagem_vazia(outliers, filtro), cartoes, nota,
     )
 
 
