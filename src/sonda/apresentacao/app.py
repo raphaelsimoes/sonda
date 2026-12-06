@@ -31,6 +31,7 @@ from sonda.apresentacao.menu_na_tela import (
     opcoes_da_janela,
     texto_do_contador,
 )
+from sonda.apresentacao.painel_ajuda_da_ia import painel_ajuda_da_ia
 from sonda.apresentacao.painel_ajustes import painel_ajustes
 from sonda.apresentacao.painel_candidatos import painel_candidatos
 from sonda.apresentacao.painel_configuracao import painel_configuracao
@@ -197,6 +198,8 @@ def _pagina() -> None:
                 )
             with ui.tab_panel("Descobrir"):
                 painel_descobrir(ao_achar_candidatos=candidatos_mudaram)
+            with ui.tab_panel("Ajuda da IA"):
+                painel_ajuda_da_ia(dados_do_canal, dados_do_nicho)
             with ui.tab_panel("Configuração"):
                 painel_configuracao()
             with ui.tab_panel("Ajustes"):

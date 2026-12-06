@@ -121,6 +121,18 @@ details.det summary::after{content:"›";margin-left:auto;transform:rotate(90deg
 details.det[open] summary::after{transform:rotate(-90deg)}
 details.det .corpo{padding:0 16px 16px;color:var(--suave);line-height:1.6}
 .vazio{padding:40px;text-align:center;color:var(--suave)}
+/* ajuda da IA */
+.ia{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
+@media (max-width:1100px){.ia{grid-template-columns:1fr}}
+.opcao{display:flex;gap:12px;align-items:flex-start;padding:11px 12px;border:1px solid var(--linha);border-radius:10px;background:var(--campo);cursor:pointer;margin-bottom:8px}
+.opcao:hover{border-color:var(--destaque)}
+.opcao input{margin-top:2px}
+.opcao b{display:block;font-weight:600}
+.opcao small{color:var(--suave);font-size:12px}
+.opcao .tam{margin-left:auto;white-space:nowrap;color:var(--suave);font-size:12px;font-variant-numeric:tabular-nums}
+.prev{background:var(--campo);border:1px solid var(--linha);border-radius:10px;padding:14px 16px;font-family:'Courier Prime',ui-monospace,monospace;font-size:12.5px;line-height:1.55;white-space:pre-wrap;max-height:430px;overflow:auto;color:var(--texto)}
+.contagem{font-size:12px;color:var(--suave)}
+.contagem.alerta{color:var(--aviso);font-weight:600}
 /* painel lateral do detalhe */
 .veu{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:20}
 .veu.on{display:block}
@@ -150,6 +162,8 @@ details.det .corpo{padding:0 16px 16px;color:var(--suave);line-height:1.6}
 <button class="item" data-tela="candidatos" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg><span>Candidatos</span><span class="n">851</span></button>
 <button class="item" data-tela="palavras" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/></svg><span>Palavras-chave</span></button>
 <button class="item" data-tela="descobrir" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><span>Descobrir</span></button>
+<div class="grupo">Decidir</div>
+<button class="item" data-tela="ia" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></svg><span>Ajuda da IA</span></button>
 <div class="espaco"></div>
 <button class="item" data-tela="config" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/></svg><span>Configuração</span></button>
 <button class="item" data-tela="ajustes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Ajustes</span></button>
@@ -221,6 +235,33 @@ details.det .corpo{padding:0 16px 16px;color:var(--suave);line-height:1.6}
 <div class="kpis"><div class="kpi"><span class="rot">Palavras</span><div class="v">6</div></div><div class="kpi"><span class="rot">Janelas</span><div class="v">8</div></div><div class="kpi"><span class="rot">Vai gastar</span><div class="v">48</div><div class="n">buscas</div></div><div class="kpi"><span class="rot">Restam hoje</span><div class="v">90</div><div class="n">limite 100, margem de 10%</div></div></div>
 <div class="cota"><i style="width:53%"></i></div><div class="sub" style="margin:0">48 de 90 buscas disponíveis (53%). Cabe no dia de hoje.</div>
 <div class="acoes" style="margin-top:18px"><button class="btn main" type="button">Descobrir candidatos</button></div></div>
+</section>
+
+<!-- AJUDA DA IA -->
+<section class="tela" id="t-ia" aria-label="Ajuda da IA">
+<div class="cab"><div><h1>Ajuda da IA</h1><p class="sub">Monte o pacote de dados e leve à IA que você usa. O app não envia nada: você copia e cola.</p></div></div>
+<div class="nota"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><div>Seus dados ficam no PC até você colar o texto numa IA. Quem os recebe é o serviço que você escolher: confira os termos dele. A IA ajuda a decidir, mas o texto final dos seus vídeos continua sendo seu.</div></div>
+<div class="ia">
+<div style="display:flex;flex-direction:column;gap:20px">
+<div class="cartao"><h3 style="margin-bottom:14px">1. O que você quer decidir?</h3>
+<label class="opcao"><input type="radio" name="perg" value="0" checked><div><b>Qual formato priorizar no próximo vídeo?</b><small>Compara longos e Shorts e olha os outliers do nicho.</small></div></label>
+<label class="opcao"><input type="radio" name="perg" value="1"><div><b>Onde estou perdendo audiência?</b><small>Retenção, maior queda e fontes de tráfego.</small></div></label>
+<label class="opcao"><input type="radio" name="perg" value="2"><div><b>O que melhorar em título e miniatura?</b><small>CTR e impressões, vídeo a vídeo.</small></div></label>
+<label class="opcao"><input type="radio" name="perg" value="3"><div><b>Quais outliers vale adaptar ao meu canal?</b><small>Só os outliers do nicho e as palavras-chave.</small></div></label>
+<label class="opcao" style="margin-bottom:0"><input type="radio" name="perg" value="4"><div style="flex:1"><b>Outra pergunta</b><div class="campo" style="margin-top:8px"><textarea id="perg-livre" placeholder="Escreva a sua pergunta" style="min-height:64px"></textarea></div></div></label></div>
+<div class="cartao"><h3 style="margin-bottom:14px">2. O que incluir no pacote?</h3>
+<label class="opcao"><input type="checkbox" id="i-canal" checked><div><b>Funil do canal</b><small>Impressões, CTR, views e retenção por vídeo (8 vídeos)</small></div><span class="tam" id="t-canal2"></span></label>
+<label class="opcao"><input type="checkbox" id="i-det" checked><div><b>Retenção e fontes de tráfego</b><small>Dos vídeos que já tiveram esses dados baixados (1 vídeo)</small></div><span class="tam" id="t-det"></span></label>
+<label class="opcao"><input type="checkbox" id="i-nicho" checked><div style="flex:1"><b>Outliers do nicho</b><small>Os primeiros <input type="number" id="n-out" value="5" min="1" max="100" style="width:64px;min-height:30px;border-radius:6px;border:1px solid var(--linha);background:var(--fundo);padding:0 6px"> de 1.591, do maior para o menor</small></div><span class="tam" id="t-nicho2"></span></label>
+<label class="opcao"><input type="checkbox" id="i-pal" checked><div><b>Palavras-chave</b><small>As 6 cadastradas, por idioma</small></div><span class="tam" id="t-pal"></span></label>
+<label class="opcao" style="margin-bottom:0"><input type="checkbox" id="i-cautela" checked><div><b>Regras de cautela</b><small>Poucos dados, Short e longo não se comparam, texto final é seu</small></div><span class="tam" id="t-cau"></span></label></div>
+</div>
+<div class="cartao" style="position:sticky;top:20px"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px"><h3>3. Prévia do pacote</h3><span class="contagem" id="contagem"></span></div>
+<div class="prev" id="previa" tabindex="0" aria-label="Prévia do texto"></div>
+<div class="acoes" style="margin-top:14px"><button class="btn main" id="copiar" type="button"><svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copiar pacote</button><button class="btn" type="button">Salvar como .md</button><span id="msg-copia" class="estado-ok" role="status"></span></div>
+<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--linha)"><span class="rot" style="display:block;margin-bottom:8px">Depois de copiar, abra a IA que você usa e cole</span><div class="acoes"><button class="btn" type="button">Claude</button><button class="btn" type="button">ChatGPT</button><button class="btn" type="button">Gemini</button></div></div>
+</div>
+</div>
 </section>
 
 <!-- CONFIGURAÇÃO -->
@@ -328,7 +369,29 @@ function trocarTema(){raiz.setAttribute('data-tema',tema.value);raiz.style.remov
 tema.onchange=trocarTema;
 cor.oninput=()=>{raiz.style.setProperty('--destaque',cor.value);raiz.style.setProperty('--no-destaque',textoSobre(cor.value))};
 $('#restaurar').onclick=()=>{tema.value='neutro-escuro';trocarTema()};
-desenharCanal();desenharNicho();
+const PERGS=['Qual formato devo priorizar no meu próximo vídeo?','Onde estou perdendo audiência nos meus vídeos?','O que posso melhorar nos títulos e nas miniaturas?','Quais outliers do nicho vale a pena adaptar ao meu canal?'];
+function montarIA(){
+ const r=document.querySelector('input[name=perg]:checked').value;
+ const perg=r==='4'?($('#perg-livre').value.trim()||'[escreva a sua pergunta]'):PERGS[+r];
+ const partes={};
+ partes.perg='# Pedido\n'+perg+'\n';
+ partes.cau='## Regras de cautela\n- Vídeos com poucas impressões (*) têm CTR pouco confiável.\n- Short e vídeo longo não se comparam.\n- Você é só assistente: não escreva o texto final do vídeo; explique o raciocínio e diga o que ainda não dá para concluir com estes dados.\n';
+ partes.canal='## Meu canal (07/11/2026 a 04/12/2026, 28 dias)\nVídeo | Tipo | Impressões | CTR | Views | Retenção\n'+canal.map(x=>x[0]+' | '+x[1]+' | '+nf(x[2])+' | '+x[3]+' | '+(x[4]==null?'-':nf(x[4]))+' | '+(x[5]==null?'-':x[5]+'%')).join('\n')+'\n';
+ partes.det='## Retenção e fontes de tráfego\nLovecraft inventou o horror cósmico? (longo, 13:05)\nRetenção: 0:15 78% | 0:30 51% | 1:00 36% | 1:30 33% | meio 26% | fim 17%. Maior queda: entre 0:24 e 0:31 (15 pontos).\nFontes: Inscritos 85,6% | Vídeos relacionados 4,9% | Páginas de canal 4,9% | Busca do YouTube 2,0% | outras 2,6%.\n';
+ const n=Math.min(+$('#n-out').value||1,nicho.length);
+ partes.nicho='## Outliers do nicho (primeiros '+$('#n-out').value+' de 1.591; razão = views ÷ mediana do canal)\n'+nicho.slice(0,n).map(x=>x[0]+' | '+x[1]+' | '+nf(x[2])+' views | '+x[4]+' | '+x[5]).join('\n')+'\n';
+ partes.pal='## Palavras-chave\npt: lovecraft, horror cósmico, mitos de cthulhu\nen: lovecraft, cosmic horror, cthulhu mythos\n';
+ const marca={canal:'#i-canal',det:'#i-det',nicho:'#i-nicho',pal:'#i-pal',cau:'#i-cautela'};
+ const tam={canal:'#t-canal2',det:'#t-det',nicho:'#t-nicho2',pal:'#t-pal',cau:'#t-cau'};
+ let txt=partes.perg;
+ for(const k of ['cau','canal','det','nicho','pal']){ $(tam[k]).textContent='≈ '+nf(partes[k].length)+' car.'; if($(marca[k]).checked) txt+='\n'+partes[k]; }
+ $('#previa').textContent=txt;
+ const c=$('#contagem');c.textContent='≈ '+nf(txt.length)+' caracteres';c.className='contagem'+(txt.length>30000?' alerta':'');
+ return txt;
+}
+document.querySelectorAll('#t-ia input').forEach(i=>{i.addEventListener('input',montarIA);i.addEventListener('change',montarIA)});
+$('#copiar').onclick=async()=>{const t=montarIA();const m=$('#msg-copia');try{await navigator.clipboard.writeText(t);m.textContent='Copiado! Cole na IA que você usa.'}catch(e){const s=document.createRange();s.selectNodeContents($('#previa'));const g=getSelection();g.removeAllRanges();g.addRange(s);m.textContent='Selecionei o texto: use Ctrl+C.'}setTimeout(()=>m.textContent='',4000)};
+desenharCanal();desenharNicho();montarIA();
 </script>
 </body>
 </html>

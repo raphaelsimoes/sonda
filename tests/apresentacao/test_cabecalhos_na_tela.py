@@ -1,4 +1,5 @@
 from sonda.apresentacao.cabecalhos_na_tela import (
+    APOIO_DA_AJUDA_DA_IA,
     APOIO_DO_DESCOBRIR,
     APOIO_DOS_AJUSTES,
     TITULOS_DAS_TELAS,
@@ -67,3 +68,9 @@ def test_apoio_da_configuracao_diz_o_que_falta() -> None:
 def test_apoios_fixos() -> None:
     assert "palavras-chave" in APOIO_DO_DESCOBRIR and "busca" in APOIO_DO_DESCOBRIR
     assert "poucos dados" in APOIO_DOS_AJUSTES.lower() and "aparência" in APOIO_DOS_AJUSTES.lower()
+
+
+def test_apoio_da_ajuda_da_ia_diz_que_o_app_nao_envia_nada() -> None:
+    assert APOIO_DA_AJUDA_DA_IA == (
+        "Monte o pacote de dados e leve à IA que você usa. O app não envia nada: você copia e cola."
+    )

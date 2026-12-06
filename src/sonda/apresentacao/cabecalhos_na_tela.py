@@ -19,6 +19,7 @@ TITULOS_DAS_TELAS = {
     item.rotulo: item.rotulo for item in (*(i for g in GRUPOS_DO_MENU for i in g.itens), *ITENS_DE_BAIXO)
 }
 APOIO_DO_DESCOBRIR = "Busca canais do nicho pelas suas palavras-chave; é a única parte que gasta a cota de busca"
+APOIO_DA_AJUDA_DA_IA = "Monte o pacote de dados e leve à IA que você usa. O app não envia nada: você copia e cola."
 APOIO_DOS_AJUSTES = "Aparência do app e limite de poucos dados do CTR"
 
 

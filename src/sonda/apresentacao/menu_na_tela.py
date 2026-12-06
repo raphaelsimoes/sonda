@@ -36,6 +36,7 @@ GRUPOS_DO_MENU = (
             ItemDoMenu("Descobrir", "search"),
         ),
     ),
+    GrupoDoMenu("Decidir", (ItemDoMenu("Ajuda da IA", "auto_awesome"),)),
 )
 ITENS_DE_BAIXO = (ItemDoMenu("Configuração", "build"), ItemDoMenu("Ajustes", "tune"))
 

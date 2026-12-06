@@ -124,6 +124,8 @@ def test_os_nomes_do_estilo_que_as_telas_usam_existem() -> None:
         "CARTAO_DE_SECAO", "TITULO_DO_CARTAO", "LINHA_DE_CAMPOS", "CAMPO_MEDIO", "AREA_DE_ENVIO",
         "CABECALHO", "CABECALHO_TEXTOS", "TITULO_DA_TELA", "APOIO_DA_TELA", "ACOES_DO_CABECALHO",
         "GRADE_DA_RETENCAO", "GRADE_DAS_FONTES", "NOME_DA_FONTE",
+        "GRADE_DE_DUAS_COLUNAS", "COLUNA_DA_GRADE", "OPCAO_DO_PACOTE", "PREVIA_DO_PACOTE", "CONTAGEM_DA_PREVIA",
+        "CONTAGEM_EM_ALERTA",
     ):
         assert hasattr(estilo, nome), nome
 

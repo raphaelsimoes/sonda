@@ -148,3 +148,12 @@ body .q-expansion-item, body .q-expansion-item .q-item { background: transparent
 .sonda-grade-da-retencao { display: grid; grid-template-columns: 96px 1fr 56px 56px; align-items: center; gap: 8px 12px; width: 100%; }
 .sonda-grade-das-fontes { display: grid; grid-template-columns: 170px 1fr 52px 64px 64px; align-items: center; gap: 8px 12px; width: 100%; }
 .sonda-nome-da-fonte { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* --- Ajuda da IA: duas colunas (empilham em janela estreita), prévia monoespaçada e contagem --- */
+.sonda-duas-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 20px; width: 100%; align-items: start; }
+@media (max-width: 1000px) { .sonda-duas-colunas { grid-template-columns: minmax(0, 1fr); } }
+.sonda-coluna { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.sonda-opcao-do-pacote { gap: 0; }
+.sonda-previa { width: 100%; max-height: 520px; overflow: auto; padding: 12px 14px; background: var(--campo); border: 1px solid var(--linha); border-radius: 8px; color: var(--texto); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.sonda-contagem-da-previa { font-size: 13px; color: var(--suave); }
+.sonda-contagem-em-alerta { color: var(--aviso); font-weight: 600; }

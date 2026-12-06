@@ -1358,3 +1358,136 @@ async def test_sem_candidatos_o_contador_fica_escondido(user: User, fila: dict) 
     await user.open("/")
 
     await user.should_not_see(marker="contador-de-candidatos")  # escondido: nenhum número a mostrar
+
+
+# --- Ajuda da IA ------------------------------------------------------------------
+
+
+def _previa(user: User) -> str:
+    (previa,) = user.find(marker="previa-do-pacote").elements
+    return previa.text
+
+
+def _caixa(user: User, bloco: str):
+    (caixa,) = user.find(marker=f"bloco-{bloco}").elements
+    return caixa
+
+
+async def test_ajuda_da_ia_aparece_no_menu_e_monta_a_previa_com_o_que_ha_de_dado(
+    user: User, palavras: _PalavrasFalsas
+) -> None:
+    from sonda.apresentacao.ajuda_da_ia_na_tela import PERGUNTAS_PRONTAS
+
+    await user.open("/")
+    user.find(marker=marcador_do_menu("Ajuda da IA")).click()
+
+    assert _painel_ativo(user) == "Ajuda da IA"
+    previa = _previa(user)
+    assert previa.startswith("# Pedido\n\n" + PERGUNTAS_PRONTAS[0])
+    assert "## Meu canal (07/11/2026 a 04/12/2026, 28 dias)" in previa
+    assert "## Palavras-chave" in previa and "## Regras de cautela" in previa
+    assert "## Outliers" not in previa  # ainda não lidos: não entram nem gastam cota
+
+
+async def test_outliers_nao_lidos_ficam_desabilitados_e_explicam_o_motivo(
+    user: User, palavras: _PalavrasFalsas
+) -> None:
+    await user.open("/")
+
+    assert not _caixa(user, "outliers").enabled and not _caixa(user, "outliers").value
+    assert _caixa(user, "funil").enabled and _caixa(user, "funil").value
+    await user.should_see("Leia os outliers no Nicho antes (isso gasta cota, por isso o app não faz sozinho).")
+
+
+async def test_desmarcar_um_bloco_tira_a_secao_da_previa_e_mostra_o_tamanho_de_cada_um(
+    user: User, palavras: _PalavrasFalsas
+) -> None:
+    await user.open("/")
+    await user.should_see("caracteres")
+
+    caixa = _caixa(user, "funil")
+    caixa.set_value(False)
+    await asyncio.sleep(0.3)
+
+    assert "## Meu canal" not in _previa(user)
+    assert "## Palavras-chave" in _previa(user)
+    (contagem,) = user.find(marker="contagem-do-pacote").elements
+    assert contagem.text.endswith(" caracteres")
+
+
+async def test_outra_pergunta_aparece_na_previa(user: User, palavras: _PalavrasFalsas) -> None:
+    from sonda.apresentacao.ajuda_da_ia_na_tela import OUTRA_PERGUNTA
+
+    await user.open("/")
+    (escolha,) = user.find(marker="pergunta").elements
+    escolha.set_value(OUTRA_PERGUNTA)
+    (campo,) = user.find(marker="outra-pergunta").elements
+    campo.set_value("Vale a pena fazer um Short por semana?")
+    await asyncio.sleep(0.3)
+
+    assert _previa(user).startswith("# Pedido\n\nVale a pena fazer um Short por semana?")
+
+
+async def test_outliers_lidos_no_nicho_liberam_o_bloco_sem_nova_leitura(
+    user: User, nicho: dict, palavras: _PalavrasFalsas
+) -> None:
+    await user.open("/")
+    assert nicho["fonte"].chamadas == []  # abrir a tela não leu nada
+    user.find(kind=ui.button, content="Ver outliers").click()
+    user.find(kind=ui.button, content="Sim, ler os canais").click()
+    await asyncio.sleep(2.0)
+
+    assert nicho["fonte"].chamadas == ["UC1"]  # uma leitura só, a do Nicho
+    assert _caixa(user, "outliers").enabled and _caixa(user, "outliers").value
+    assert "## Outliers do nicho (primeiros 1 de 1;" in _previa(user)
+
+
+class _Resposta:
+    """Algo que se pode `await`, como o retorno do ui.run_javascript."""
+
+    def __init__(self, valor) -> None:
+        self.valor = valor
+
+    def __await__(self):
+        return self.valor
+        yield  # pragma: no cover  (faz deste método um gerador)
+
+
+def _js_falso(monkeypatch: pytest.MonkeyPatch, resposta: bool) -> list[str]:
+    from sonda.apresentacao import painel_ajuda_da_ia
+
+    codigos: list[str] = []
+
+    def executar(codigo: str, **_):
+        codigos.append(codigo)
+        return _Resposta(resposta)
+
+    monkeypatch.setattr(painel_ajuda_da_ia.ui, "run_javascript", executar)
+    return codigos
+
+
+async def test_copiar_pacote_copia_o_texto_da_previa_e_confirma(
+    user: User, palavras: _PalavrasFalsas, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await user.open("/")
+    codigos = _js_falso(monkeypatch, True)
+
+    user.find(kind=ui.button, content="Copiar pacote").click()
+    await asyncio.sleep(0.3)
+
+    assert len(codigos) == 1 and "navigator.clipboard.writeText" in codigos[0]
+    assert "# Pedido" in codigos[0]
+    await user.should_see("Copiado! Cole na IA que você usa.")
+
+
+async def test_se_a_copia_falhar_seleciona_o_texto_e_manda_usar_ctrl_c(
+    user: User, palavras: _PalavrasFalsas, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await user.open("/")
+    codigos = _js_falso(monkeypatch, False)
+
+    user.find(kind=ui.button, content="Copiar pacote").click()
+    await asyncio.sleep(0.3)
+
+    assert any("selectNodeContents" in c for c in codigos)
+    await user.should_see("use Ctrl+C para copiar")

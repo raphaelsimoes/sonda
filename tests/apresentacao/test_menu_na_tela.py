@@ -33,6 +33,7 @@ def test_o_menu_tem_os_grupos_analise_e_busca_e_embaixo_configuracao_e_ajustes()
     assert [(g.nome, [i.rotulo for i in g.itens]) for g in GRUPOS_DO_MENU] == [
         ("Análise", ["Meu canal", "Nicho"]),
         ("Busca", ["Candidatos", "Palavras-chave", "Descobrir"]),
+        ("Decidir", ["Ajuda da IA"]),
     ]
     assert [i.rotulo for i in ITENS_DE_BAIXO] == ["Configuração", "Ajustes"]
 
@@ -89,3 +90,9 @@ def test_o_logo_do_menu_existe_na_pasta_de_assets() -> None:
 
     arquivo = Path(__file__).parents[2] / "src" / "sonda" / "apresentacao" / "assets" / URL_DO_LOGO.rsplit("/", 1)[1]
     assert arquivo.is_file()
+
+
+def test_ajuda_da_ia_tem_icone_de_faiscas_e_nao_tem_contador() -> None:
+    (item,) = next(g.itens for g in GRUPOS_DO_MENU if g.nome == "Decidir")
+
+    assert (item.rotulo, item.icone, item.com_contador) == ("Ajuda da IA", "auto_awesome", False)

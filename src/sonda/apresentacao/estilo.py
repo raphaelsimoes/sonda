@@ -113,6 +113,14 @@ GRADE_DA_RETENCAO = "sonda-grade-da-retencao"
 GRADE_DAS_FONTES = "sonda-grade-das-fontes"
 NOME_DA_FONTE = "sonda-nome-da-fonte"
 
+# --- Ajuda da IA ---
+GRADE_DE_DUAS_COLUNAS = "sonda-duas-colunas"
+COLUNA_DA_GRADE = "sonda-coluna"
+OPCAO_DO_PACOTE = "sonda-opcao-do-pacote"
+PREVIA_DO_PACOTE = "sonda-previa"
+CONTAGEM_DA_PREVIA = "sonda-contagem-da-previa"
+CONTAGEM_EM_ALERTA = "sonda-contagem-da-previa sonda-contagem-em-alerta"
+
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"
 TAMANHO_DA_JANELA = (1100, 720)
