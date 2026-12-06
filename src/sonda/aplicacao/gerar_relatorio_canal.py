@@ -43,5 +43,5 @@ def gerar_relatorio_canal(
 def _pendencias(relatorio: RelatorioCanal) -> int:
     faltando = 0 if relatorio.desempenho_baixado else 1
     for video in relatorio.videos:
-        faltando += (video.retencao is None) + (video.trafego is None)
+        faltando += relatorio.retencao_pendente(video) + relatorio.trafego_pendente(video)
     return faltando

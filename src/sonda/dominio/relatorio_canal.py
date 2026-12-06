@@ -33,3 +33,13 @@ class RelatorioCanal:
     @property
     def dias_cobertos(self) -> int:
         return (self.fim - self.inicio).days + 1
+
+    def sem_views(self, video: VideoDoRelatorio) -> bool:
+        """Desempenho já baixado e o vídeo não veio nele: a API não devolve vídeo sem views."""
+        return self.desempenho_baixado and video.desempenho is None
+
+    def retencao_pendente(self, video: VideoDoRelatorio) -> bool:
+        return video.retencao is None and not self.sem_views(video)
+
+    def trafego_pendente(self, video: VideoDoRelatorio) -> bool:
+        return video.trafego is None and not self.sem_views(video)

@@ -91,7 +91,13 @@ def test_conta_o_que_falta_baixar() -> None:
     com_a, _ = _gerar(baixado=True, retencao={"a": curva}, trafego={"a": fontes})
 
     assert sem_nada.pendencias == 1 + 2 * 2  # desempenho + (retenção e fontes) × 2 vídeos
-    assert com_a.pendencias == 2  # só retenção e fontes do vídeo b
+    assert com_a.pendencias == 0  # b não teve views no período: não há o que baixar
+
+
+def test_conta_pendencia_so_de_video_que_teve_views() -> None:
+    resultado, _ = _gerar(baixado=True)
+
+    assert resultado.pendencias == 2  # retenção e fontes do vídeo a; b está sem views
 
 
 def test_sem_alcance_guardado_nao_grava_nada() -> None:
