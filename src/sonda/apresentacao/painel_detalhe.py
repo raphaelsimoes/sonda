@@ -11,15 +11,15 @@ COLUNAS_DAS_FONTES = 5
 
 def desenhar_detalhe(detalhe: DetalheDoVideo) -> None:
     """Desenha o detalhe no contêiner atual."""
-    ui.label(detalhe.titulo).classes(estilo.TITULO_DE_SECAO)
+    ui.label(detalhe.titulo).classes(estilo.PAINEL_TITULO)
     ui.label(detalhe.subtitulo).classes(estilo.DISCRETO)
     if detalhe.aviso_do_tipo:
-        ui.label(detalhe.aviso_do_tipo).classes(estilo.AVISO)
-    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+        ui.label(detalhe.aviso_do_tipo).classes(estilo.NOTA_DE_ALERTA)
+    with ui.element("div").classes(estilo.GRADE_DE_NUMEROS):
         for nome, valor in detalhe.numeros:
             with ui.column():
-                ui.label(nome).classes(estilo.DISCRETO)
-                ui.label(valor).classes(estilo.SUBTITULO)
+                ui.label(nome).classes(estilo.NUMERO_ROTULO)
+                ui.label(valor).classes(estilo.NUMERO_VALOR)
     _retencao(detalhe)
     _fontes(detalhe)
 
@@ -38,7 +38,7 @@ def _retencao(detalhe: DetalheDoVideo) -> None:
             ui.label(linha.audiencia).classes(estilo.TEXTO)
             ui.label(linha.relativo).classes(estilo.TEXTO)
     if detalhe.maior_queda:
-        ui.label(detalhe.maior_queda).classes(estilo.TEXTO_COM_MARGEM)
+        ui.label(detalhe.maior_queda).classes(estilo.DESTAQUE_DA_QUEDA)
 
 
 def _fontes(detalhe: DetalheDoVideo) -> None:

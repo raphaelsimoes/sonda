@@ -17,6 +17,11 @@ class FiltroDeTipo(Enum):
 
 
 _TIPO_DO_FILTRO = {FiltroDeTipo.LONGOS: "VIDEO_ON_DEMAND", FiltroDeTipo.SHORTS: "SHORTS"}
+_SEM_DESEMPENHO = "Views, duração e retenção ainda não foram baixadas."
+_SEM_TITULOS = "Não consegui buscar os títulos; mostrei o ID de cada vídeo."
+_TEXTOS_DE_ALERTA = {_SEM_DESEMPENHO, _SEM_TITULOS}
+_TIPO_LONGO = "VIDEO_ON_DEMAND"
+_CODIGO_DO_TIPO = {_TIPO_LONGO: "longo", "SHORTS": "short"}
 _SEM_RESULTADO = {
     FiltroDeTipo.LONGOS: "Nenhum vídeo longo no período.",
     FiltroDeTipo.SHORTS: "Nenhum Short no período.",
@@ -32,12 +37,23 @@ class LinhaDaTela:
     ctr: str
     views: str
     retencao: str
+    tipo_codigo: str = "outro"  # longo | short | outro: a etiqueta colorida da tabela
+    retencao_valor: int = 0  # 0 a 100, para a barra de retenção
+
+
+@dataclass(frozen=True)
+class CartaoDeResumo:
+    rotulo: str
+    valor: str
+    apoio: str
 
 
 @dataclass(frozen=True)
 class TelaMeuCanal:
     estado: str
-    avisos: list[str] = field(default_factory=list)
+    avisos: list[str] = field(default_factory=list)  # todos os avisos, em texto
+    alertas: list[str] = field(default_factory=list)  # o subconjunto que pede ação
+    cartoes: list[CartaoDeResumo] = field(default_factory=list)
     linhas: list[LinhaDaTela] = field(default_factory=list)
     mensagem_vazia: str | None = None
 
@@ -50,6 +66,8 @@ def montar_tela(relatorio: RelatorioCanal, filtro: FiltroDeTipo) -> TelaMeuCanal
             f"({relatorio.dias_cobertos} dias)"
         ),
         avisos=_avisos(relatorio),
+        alertas=_alertas(relatorio),
+        cartoes=_cartoes(escolhidos),
         linhas=[_linha(v) for v in escolhidos],
         mensagem_vazia=None if escolhidos else _mensagem_vazia(relatorio, filtro),
     )
@@ -79,13 +97,46 @@ def _linha(video: VideoDoRelatorio) -> LinhaDaTela:
         ctr=porcentagem(alcance.ctr) + marca if alcance else SEM_DADO,
         views=milhares(desempenho.views) if desempenho else SEM_DADO,
         retencao=percentual(desempenho.percentual_medio) if desempenho else SEM_DADO,
+        tipo_codigo=_CODIGO_DO_TIPO.get(desempenho.tipo if desempenho else None, "outro"),
+        retencao_valor=round(desempenho.percentual_medio) if desempenho else 0,
     )
+
+
+def _cartoes(videos: list[VideoDoRelatorio]) -> list[CartaoDeResumo]:
+    alcances = [v.alcance for v in videos if v.alcance]
+    desempenhos = [v.desempenho for v in videos if v.desempenho]
+    longos = [d.percentual_medio for d in desempenhos if d.tipo == _TIPO_LONGO]
+    impressoes = sum(a.impressoes for a in alcances)
+    cliques = sum(a.cliques for a in alcances)
+    return [
+        CartaoDeResumo("Impressões", milhares(impressoes) if alcances else SEM_DADO, "no período"),
+        CartaoDeResumo(
+            "CTR médio",
+            porcentagem(cliques / impressoes) if impressoes else SEM_DADO,
+            "ponderado pelas impressões",
+        ),
+        CartaoDeResumo(
+            "Views",
+            milhares(sum(d.views for d in desempenhos)) if desempenhos else SEM_DADO,
+            "1 vídeo" if len(desempenhos) == 1 else f"{len(desempenhos)} vídeos",
+        ),
+        CartaoDeResumo(
+            "Retenção dos longos",
+            percentual(sum(longos) / len(longos)) if longos else SEM_DADO,
+            "média simples dos longos",
+        ),
+    ]
 
 
 def _mensagem_vazia(relatorio: RelatorioCanal, filtro: FiltroDeTipo) -> str:
     if not relatorio.videos:
         return "Nenhum vídeo teve impressões ou views nesse período."
     return _SEM_RESULTADO[filtro]
+
+
+def _alertas(relatorio: RelatorioCanal) -> list[str]:
+    """Os avisos que pedem ação do usuário; os demais só informam."""
+    return [a for a in _avisos(relatorio) if a in _TEXTOS_DE_ALERTA]
 
 
 def _avisos(relatorio: RelatorioCanal) -> list[str]:
@@ -98,9 +149,9 @@ def _avisos(relatorio: RelatorioCanal) -> list[str]:
             "nos dias anteriores não houve nenhuma."
         )
     if not relatorio.desempenho_baixado:
-        avisos.append("Views, duração e retenção ainda não foram baixadas.")
+        avisos.append(_SEM_DESEMPENHO)
     if not relatorio.titulos_disponiveis:
-        avisos.append("Não consegui buscar os títulos; mostrei o ID de cada vídeo.")
+        avisos.append(_SEM_TITULOS)
     com_poucos_dados = [v.alcance for v in relatorio.videos if v.alcance and v.alcance.poucos_dados]
     if com_poucos_dados:
         avisos.append(

@@ -116,5 +116,22 @@ def test_os_nomes_do_estilo_que_as_telas_usam_existem() -> None:
         "PROP_ENVIO_DE_JSON", "PROP_DIALOGO_LARGO", "PROP_BARRA", "TAMANHO_DO_SPINNER", "TAMANHO_DA_JANELA",
         "PROP_MENU_LATERAL", "MARCA", "LOGO", "MARCA_NOME", "GRUPO_DO_MENU", "ITEM_DO_MENU",
         "ITEM_DO_MENU_ATIVO", "ICONE_DO_MENU", "CONTADOR_DO_MENU", "ESPACO_FLEXIVEL", "CONTEUDO",
+        "GRADE_DE_CARTOES", "CARTAO", "CARTAO_ROTULO", "CARTAO_VALOR", "CARTAO_APOIO", "NOTA",
+        "NOTA_DE_ALERTA", "FILTRO", "TABELA", "PROP_PAINEL_LATERAL", "PAINEL_LATERAL", "PAINEL_TITULO",
+        "GRADE_DE_NUMEROS", "NUMERO_ROTULO", "NUMERO_VALOR", "DESTAQUE_DA_QUEDA", "PROP_CELULA_DO_TIPO",
+        "PROP_CELULA_DA_RETENCAO",
     ):
         assert hasattr(estilo, nome), nome
+
+
+def test_toda_classe_sonda_dos_modelos_de_celula_esta_definida_no_css() -> None:
+    css = (PASTA / "assets" / "sonda.css").read_text(encoding="utf-8")
+    modelos = [estilo.PROP_CELULA_DO_TIPO, estilo.PROP_CELULA_DA_RETENCAO]
+    classes = {c for m in modelos for c in re.findall(r"sonda-[a-z0-9]+(?:-[a-z0-9]+)*", m)}
+
+    assert {"sonda-etiqueta", "sonda-barra", "sonda-retencao"} <= classes
+    for classe in sorted(classes):
+        assert re.search(rf"\.{re.escape(classe)}(?![a-z0-9-])", css), f".{classe} não está em sonda.css"
+    # a classe da etiqueta por tipo é montada no modelo: cada código da tela precisa de regra no CSS
+    for codigo in ("longo", "short"):
+        assert f".sonda-etiqueta-{codigo}" in css

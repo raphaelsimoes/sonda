@@ -52,6 +52,33 @@ CONTADOR_DO_MENU = "sonda-contador"
 ESPACO_FLEXIVEL = "sonda-espaco-flexivel"
 CONTEUDO = "sonda-conteudo"
 
+# --- Cartões, avisos, tabela e painel lateral (fatia 3 do redesenho; regras em assets/sonda.css) ---
+GRADE_DE_CARTOES = "sonda-grade-de-cartoes"
+CARTAO = "sonda-cartao"
+CARTAO_ROTULO = "sonda-cartao-rotulo"
+CARTAO_VALOR = "sonda-cartao-valor"
+CARTAO_APOIO = "sonda-cartao-apoio"
+NOTA = "sonda-nota"
+NOTA_DE_ALERTA = "sonda-nota sonda-nota-alerta"
+FILTRO = "sonda-filtro"
+TABELA = "sonda-tabela w-full"
+PROP_PAINEL_LATERAL = "position=right full-height"
+PAINEL_LATERAL = "sonda-painel-lateral"
+PAINEL_TITULO = "sonda-painel-titulo"
+GRADE_DE_NUMEROS = "sonda-grade-de-numeros"
+NUMERO_ROTULO = "sonda-numero-rotulo"
+NUMERO_VALOR = "sonda-numero-valor"
+DESTAQUE_DA_QUEDA = "sonda-destaque-da-queda"
+# Células da tabela (modelos do Quasar; as etiquetas e a barra usam classes sonda-*)
+PROP_CELULA_DO_TIPO = (
+    "<q-td :props=\"props\"><span :class=\"'sonda-etiqueta sonda-etiqueta-' + props.row.tipo_codigo\">"
+    "{{ props.value }}</span></q-td>"
+)
+PROP_CELULA_DA_RETENCAO = (
+    "<q-td :props=\"props\"><div class=\"sonda-retencao\"><span>{{ props.value }}</span>"
+    "<div class=\"sonda-barra\"><i :style=\"{ width: props.row.retencao_valor + '%' }\"></i></div></div></q-td>"
+)
+
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"
 TAMANHO_DA_JANELA = (1100, 720)

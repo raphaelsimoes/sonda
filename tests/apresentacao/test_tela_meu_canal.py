@@ -151,3 +151,77 @@ def test_titulos_dos_videos_servem_a_outras_abas_so_quando_os_titulos_existem() 
     assert titulos_dos_videos(com) == ["Lovecraft inventou o horror?", "Um Short"]
     assert titulos_dos_videos(sem) == []  # sem títulos o que há são IDs, que não servem de termo
     assert titulos_dos_videos(None) == []
+
+
+def _cartoes(tela) -> dict[str, tuple[str, str]]:
+    return {c.rotulo: (c.valor, c.apoio) for c in tela.cartoes}
+
+
+def test_cartoes_de_resumo_somam_e_ponderam_pelas_impressoes() -> None:
+    tela = montar_tela(_relatorio([_longo(), _short()]), FiltroDeTipo.TODOS)
+
+    cartoes = _cartoes(tela)
+    assert list(cartoes) == ["Impressões", "CTR médio", "Views", "Retenção dos longos"]
+    assert cartoes["Impressões"] == ("4.755", "no período")
+    # (75 + 3) cliques / (4657 + 98) impressões, e não a média dos dois CTRs
+    assert cartoes["CTR médio"] == ("1,6%", "ponderado pelas impressões")
+    assert cartoes["Views"] == ("604", "2 vídeos")
+    assert cartoes["Retenção dos longos"] == ("26%", "média simples dos longos")
+
+
+def test_cartoes_acompanham_o_filtro() -> None:
+    relatorio = _relatorio([_longo(), _short()])
+
+    shorts = _cartoes(montar_tela(relatorio, FiltroDeTipo.SHORTS))
+    longos = _cartoes(montar_tela(relatorio, FiltroDeTipo.LONGOS))
+
+    assert shorts["Impressões"][0] == "98"
+    assert shorts["Views"] == ("111", "1 vídeo")
+    assert shorts["Retenção dos longos"][0] == "-"  # sem longos no filtro
+    assert longos["Impressões"][0] == "4.657"
+
+
+def test_retencao_dos_longos_e_media_simples() -> None:
+    outro = VideoDoRelatorio(
+        "o", "Outro longo", timedelta(minutes=10), ResumoAlcance("o", 1000, 10, 0.01),
+        DesempenhoVideo("o", 100, 50, 100.0, 40.0, 0, tipo="VIDEO_ON_DEMAND"), None, None,
+    )
+
+    tela = montar_tela(_relatorio([_longo(), outro]), FiltroDeTipo.TODOS)
+
+    assert _cartoes(tela)["Retenção dos longos"][0] == "33%"  # (26,4 + 40) / 2
+
+
+def test_cartoes_sem_dados_mostram_traco() -> None:
+    cartoes = _cartoes(montar_tela(_relatorio([]), FiltroDeTipo.TODOS))
+
+    assert [v for v, _ in cartoes.values()] == ["-", "-", "-", "-"]
+
+
+def test_video_sem_alcance_ou_sem_desempenho_nao_entra_na_soma_do_cartao() -> None:
+    tela = montar_tela(_relatorio([_longo(), _so_alcance()]), FiltroDeTipo.TODOS)
+
+    cartoes = _cartoes(tela)
+    assert cartoes["Impressões"][0] == "4.686"  # 4657 + 29
+    assert cartoes["Views"] == ("493", "1 vídeo")  # o sem views não conta como vídeo com views
+
+
+def test_linha_traz_o_codigo_do_tipo_e_a_retencao_em_numero() -> None:
+    tela = montar_tela(_relatorio([_longo(), _short(), _sem_tipo(), _so_alcance()]), FiltroDeTipo.TODOS)
+
+    assert [l.tipo_codigo for l in tela.linhas] == ["longo", "short", "outro", "outro"]
+    assert [l.retencao_valor for l in tela.linhas] == [26, 38, 40, 0]
+    assert [l.retencao for l in tela.linhas][3] == "-"
+
+
+def test_avisos_de_alerta_sao_so_os_que_pedem_acao() -> None:
+    tela = montar_tela(
+        _relatorio([_so_alcance()], desempenho_baixado=False, titulos=False,
+                   inicio=date(2026, 11, 6), primeiro=date(2026, 11, 25)),
+        FiltroDeTipo.TODOS,
+    )
+
+    assert "Views, duração e retenção ainda não foram baixadas." in tela.alertas
+    assert "Não consegui buscar os títulos; mostrei o ID de cada vídeo." in tela.alertas
+    assert not any("Impressões registradas desde" in a for a in tela.alertas)
+    assert any("Impressões registradas desde" in a for a in tela.avisos)

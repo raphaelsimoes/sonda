@@ -234,7 +234,7 @@ def _meu_canal(dados: dict) -> Callable[[], None]:
             ui.button("Cancelar", on_click=confirmacao.close).props(estilo.PROP_BOTAO_SECUNDARIO)
             ui.button("Sim, atualizar", on_click=confirmar_atualizacao)
 
-    with ui.dialog().props(estilo.PROP_DIALOGO_LARGO) as dialogo_detalhe, ui.card().classes(estilo.LARGURA_TOTAL):
+    with ui.dialog().props(estilo.PROP_PAINEL_LATERAL) as dialogo_detalhe, ui.card().classes(estilo.PAINEL_LATERAL):
 
         @ui.refreshable
         def detalhe_na_tela() -> None:
@@ -310,13 +310,21 @@ def _meu_canal(dados: dict) -> Callable[[], None]:
             return
         tela = montar_tela(dados["relatorio"], dados["filtro"])
         ui.label(tela.estado).classes(estilo.SUBTITULO)
+        with ui.element("div").classes(estilo.GRADE_DE_CARTOES):
+            for cartao in tela.cartoes:
+                with ui.element("div").classes(estilo.CARTAO):
+                    ui.label(cartao.rotulo).classes(estilo.CARTAO_ROTULO)
+                    ui.label(cartao.valor).classes(estilo.CARTAO_VALOR)
+                    ui.label(cartao.apoio).classes(estilo.CARTAO_APOIO)
         for aviso in tela.avisos:
-            ui.label(aviso).classes(estilo.DISCRETO)
+            ui.label(aviso).classes(estilo.NOTA_DE_ALERTA if aviso in tela.alertas else estilo.NOTA)
         if tela.mensagem_vazia:
             ui.label(tela.mensagem_vazia).classes(estilo.TEXTO_COM_MARGEM)
         else:
             tabela = ui.table(columns=COLUNAS, rows=[vars(l) for l in tela.linhas], row_key="video_id")
-            tabela.classes(estilo.LARGURA_TOTAL)
+            tabela.classes(estilo.TABELA)
+            tabela.add_slot("body-cell-tipo", estilo.PROP_CELULA_DO_TIPO)
+            tabela.add_slot("body-cell-retencao", estilo.PROP_CELULA_DA_RETENCAO)
             tabela.on("rowClick", abrir_detalhe)
             ui.label("Clique numa linha para ver a retenção e as fontes de tráfego do vídeo.").classes(
                 estilo.DISCRETO
@@ -326,7 +334,9 @@ def _meu_canal(dados: dict) -> Callable[[], None]:
         dados["filtro"] = FiltroDeTipo(evento.value)
         conteudo.refresh()
 
-    ui.toggle([f.value for f in FiltroDeTipo], value=FiltroDeTipo.TODOS.value, on_change=mudar_filtro)
+    ui.toggle(
+        [f.value for f in FiltroDeTipo], value=FiltroDeTipo.TODOS.value, on_change=mudar_filtro
+    ).classes(estilo.FILTRO)
     conteudo()
 
     def recarregar_e_redesenhar() -> None:

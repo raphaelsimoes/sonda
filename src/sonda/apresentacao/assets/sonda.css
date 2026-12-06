@@ -83,3 +83,28 @@ body {
 }
 .sonda-espaco-flexivel { flex: 1; }
 .sonda-conteudo { width: 100%; max-width: 1180px; margin: 0 auto; padding: 32px 40px 56px; }
+
+/* --- Meu canal: cartões, avisos, tabela e painel lateral --- */
+.sonda-grade-de-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; width: 100%; }
+.sonda-cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 16px 18px; }
+.sonda-cartao-rotulo { font-family: var(--f-rotulo); font-size: 11px; letter-spacing: var(--esp-rotulo); text-transform: var(--caixa-rotulo); color: var(--suave); }
+.sonda-cartao-valor { font-family: var(--f-titulo); font-size: 32px; font-weight: 700; line-height: 1.15; color: var(--texto); }
+.sonda-cartao-apoio { font-size: 12px; color: var(--suave); }
+.sonda-nota { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--linha); background: var(--painel); color: var(--suave); font-size: 13px; }
+.sonda-nota-alerta { border-color: var(--aviso); color: var(--aviso); }
+.sonda-filtro .q-btn { text-transform: none; }
+.sonda-tabela { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; }
+.sonda-tabela th { font-family: var(--f-rotulo); font-size: 11px; letter-spacing: var(--esp-rotulo); text-transform: var(--caixa-rotulo); color: var(--suave); }
+.sonda-tabela tbody tr { cursor: pointer; }
+.sonda-etiqueta { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; border: 1px solid var(--linha); color: var(--suave); }
+.sonda-etiqueta-longo { color: var(--pilula-a); border-color: color-mix(in srgb, var(--pilula-a) 45%, transparent); background: color-mix(in srgb, var(--pilula-a) 14%, transparent); }
+.sonda-etiqueta-short { color: var(--pilula-b); border-color: color-mix(in srgb, var(--pilula-b) 45%, transparent); background: color-mix(in srgb, var(--pilula-b) 14%, transparent); }
+.sonda-retencao { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.sonda-barra { width: 64px; height: 6px; border-radius: 3px; background: var(--campo); overflow: hidden; }
+.sonda-barra i { display: block; height: 100%; background: var(--destaque); }
+.sonda-painel-lateral { width: min(560px, 100vw); max-width: 100vw; height: 100%; background: var(--painel); border-left: 1px solid var(--linha); border-radius: 0; padding: 24px 26px; overflow-y: auto; box-shadow: none; }
+.sonda-painel-titulo { font-family: var(--f-titulo); font-size: 22px; font-weight: 700; line-height: 1.25; }
+.sonda-grade-de-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
+.sonda-numero-rotulo { font-size: 12px; color: var(--suave); }
+.sonda-numero-valor { font-family: var(--f-titulo); font-size: 20px; font-weight: 700; }
+.sonda-destaque-da-queda { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--aviso); color: var(--aviso); background: color-mix(in srgb, var(--aviso) 10%, transparent); font-size: 13px; }
