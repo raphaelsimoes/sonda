@@ -166,3 +166,21 @@ class FonteAnalytics(FonteDesempenho, FonteRetencao, FonteTrafego, Protocol):
 
 class RelatoriosDoAlcance(GerenciadorJobs, FonteAlcance, Protocol):
     """A Reporting API inteira: jobs e download dos relatórios de alcance."""
+
+
+class ConferidorDeChave(Protocol):
+    """Confere uma chave da Data API com uma consulta de 1 unidade; levanta erro se não servir."""
+
+    def conferir(self, chave: str) -> None: ...
+
+
+class GuardaDeSegredos(Protocol):
+    """Onde o app grava a chave e o client OAuth (config/segredos/, fora do Git)."""
+
+    def salvar_chave(self, chave: str) -> None: ...
+
+    def quantos_clientes(self) -> int: ...
+
+    def arquivar_clientes(self) -> None: ...
+
+    def guardar_cliente(self, conteudo: str) -> None: ...

@@ -52,3 +52,34 @@ def test_precisa_refazer_login_quando_o_login_venceu_ou_nao_existe() -> None:
     assert composicao.precisa_refazer_login(LoginAusente("não há")) is True
     assert composicao.precisa_refazer_login(ClienteAusente("sem client")) is False  # refazer não resolve
     assert composicao.precisa_refazer_login(OSError("rede")) is False
+
+
+def test_a_guarda_de_segredos_grava_onde_a_leitura_procura(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from sonda.infraestrutura.segredos import ler_chave
+
+    monkeypatch.setattr(composicao, "PASTA_SEGREDOS", tmp_path)
+    monkeypatch.setattr(composicao, "CAMINHO_CHAVE", tmp_path / "chave_data_api.txt")
+
+    composicao.guarda_de_segredos().salvar_chave("AIzaDeTeste")
+    composicao.guarda_de_segredos().guardar_cliente("{}")
+
+    assert ler_chave(composicao.CAMINHO_CHAVE) == "AIzaDeTeste"
+    assert composicao.estado_da_configuracao().clientes == 1
+    assert composicao.estado_da_configuracao().chave is True
+
+
+def test_o_conferidor_de_chave_e_o_da_data_api() -> None:
+    from sonda.infraestrutura.youtube.conferidor_de_chave import ConferidorDeChaveDataApi
+
+    assert isinstance(composicao.conferidor_de_chave(), ConferidorDeChaveDataApi)
+
+
+def test_erro_de_configuracao_diz_qual_peca_falta() -> None:
+    from sonda.infraestrutura.segredos import ChaveAusente
+    from sonda.infraestrutura.youtube.login import ClienteAusente
+
+    assert composicao.erro_de_configuracao(ClienteAusente("sem client")) == "cliente"
+    assert composicao.erro_de_configuracao(ChaveAusente("sem chave")) == "chave"
+    assert composicao.erro_de_configuracao(OSError("rede")) is None

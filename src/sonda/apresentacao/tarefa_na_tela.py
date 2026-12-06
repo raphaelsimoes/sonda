@@ -11,6 +11,7 @@ from pathlib import Path
 from sonda import composicao
 from sonda.aplicacao.atualizar_canal import LIMITE_DE_VIDEOS, Falha, ResultadoAtualizacao
 from sonda.aplicacao.completar_canal import ResultadoCompletar
+from sonda.aplicacao.consultar_relatorios_alcance import SemJobDeAlcance
 from sonda.aplicacao.gerar_relatorio_canal import ResultadoRelatorioCanal
 from sonda.dominio.erros import ErroSonda
 
@@ -20,6 +21,15 @@ TEXTO_DA_CONFIRMACAO = (
     "Atualizar baixa os dados novos do canal. Faz cerca de 30 consultas à Analytics API "
     "(mais a Reporting API, para impressões e CTR) e gasta cota delas; não toca na cota de "
     "busca. Pode levar um ou dois minutos."
+)
+
+
+TEXTO_DO_LOGIN = "O login do canal venceu ou ainda não foi feito. Clique em Entrar de novo."
+TEXTO_DO_CLIENT = "Falta o client OAuth. Vá em Configuração e escolha o arquivo JSON dele."
+TEXTO_DA_CHAVE = "Falta a chave da Data API. Vá em Configuração e cole a chave."
+TEXTO_DO_JOB = (
+    "A coleta de impressões e CTR ainda não foi ativada. "
+    "Vá em Configuração e clique em Ativar impressões e CTR."
 )
 
 
@@ -67,6 +77,16 @@ def executar_tarefa(tarefa: Tarefa, situacao: SituacaoDaTarefa) -> None:
 
 
 def _texto_do_erro(erro: Exception) -> str:
+    """Mensagem para a janela: orientação dentro do app, sem comando de terminal nem caminho."""
+    if composicao.precisa_refazer_login(erro):
+        return TEXTO_DO_LOGIN
+    peca = composicao.erro_de_configuracao(erro)
+    if peca == "cliente":
+        return TEXTO_DO_CLIENT
+    if peca == "chave":
+        return TEXTO_DA_CHAVE
+    if isinstance(erro, SemJobDeAlcance):
+        return TEXTO_DO_JOB
     if isinstance(erro, ErroSonda):
         return str(erro)
     return composicao.explicar_erro_de_rede(erro) or f"Erro inesperado ({type(erro).__name__}): {erro}"

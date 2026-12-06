@@ -12,10 +12,15 @@ from sonda.apresentacao import app
 from sonda.apresentacao.tarefa_na_tela import Desfecho
 from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.erros import ErroSonda
+from sonda.dominio.estado_configuracao import EstadoConfiguracao
 from sonda.dominio.relatorio_canal import RelatorioCanal, VideoDoRelatorio
 from sonda.dominio.resumo_alcance import ResumoAlcance
 
 pytest_plugins = ["nicegui.testing.user_plugin"]
+
+TUDO_PRONTO = EstadoConfiguracao(chave=True, clientes=1, login=True)
+NADA_PRONTO = EstadoConfiguracao(chave=False, clientes=0, login=False)
+ESTADO: dict[str, EstadoConfiguracao] = {"atual": TUDO_PRONTO}
 
 pytestmark = [pytest.mark.anyio, pytest.mark.nicegui_main_file("")]
 
@@ -39,6 +44,8 @@ def _relatorio() -> RelatorioCanal:
 @pytest.fixture(autouse=True)
 def _tela(user: User, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app, "carregar_relatorio", _relatorio)
+    monkeypatch.setattr(composicao, "estado_da_configuracao", lambda: ESTADO["atual"])
+    ESTADO["atual"] = TUDO_PRONTO
 
     # Uma página definida aqui: ao fim de cada teste o NiceGUI tira do sys.modules o módulo da
     # função da página (e os pais), o que bagunçaria os testes seguintes se fosse `sonda.*`.
@@ -108,7 +115,7 @@ async def test_login_vencido_mostra_a_mensagem_e_o_botao_entrar_de_novo(
     user.find(kind=ui.button, content="Sim, atualizar").click()
     await asyncio.sleep(1.5)
 
-    await user.should_see("O login do canal venceu.")
+    await user.should_see("Clique em Entrar de novo.")
     await user.should_see("Entrar de novo")
 
 
@@ -167,3 +174,223 @@ async def test_gerar_relatorio_sem_dados_explica_em_vez_de_quebrar(
 
     await user.should_see("Ainda não há dados de alcance guardados.")
     await user.should_not_see("Abrir pasta dos relatórios")
+
+
+# --- aba Configuração -----------------------------------------------------------
+
+
+async def test_com_tudo_pronto_o_app_abre_em_meu_canal(user: User) -> None:
+    await user.open("/")
+
+    await user.should_see("Dados de 07/11/2026 a 04/12/2026 (28 dias)")
+
+
+async def test_faltando_configuracao_o_app_abre_na_aba_configuracao(user: User) -> None:
+    ESTADO["atual"] = NADA_PRONTO
+
+    await user.open("/")
+
+    await user.should_see("Faltam 3 passos.")
+    await user.should_see("Salvar e testar")
+    await user.should_see("Escolher o arquivo JSON do client")
+    await user.should_see("Entrar com o Google")
+    await user.should_see("Ativar impressões e CTR")
+    await user.should_see("Como criar a chave e o client no Google Cloud")
+
+
+async def test_login_e_ativacao_ficam_desligados_ate_o_passo_anterior(user: User) -> None:
+    ESTADO["atual"] = NADA_PRONTO
+    await user.open("/")
+
+    (login,) = user.find(kind=ui.button, content="Entrar com o Google").elements
+    (ativar,) = user.find(kind=ui.button, content="Ativar impressões e CTR").elements
+
+    assert login.enabled is False  # sem client não há como entrar
+    assert ativar.enabled is False  # sem login não há como ativar
+
+
+class _GuardaFalsa:
+    def __init__(self) -> None:
+        self.chave: str | None = None
+
+    def salvar_chave(self, chave: str) -> None:
+        self.chave = chave
+
+
+class _ConferidorFalso:
+    def __init__(self, erro: Exception | None = None) -> None:
+        self._erro = erro
+
+    def conferir(self, chave: str) -> None:
+        if self._erro:
+            raise self._erro
+
+
+async def test_salvar_chave_confere_grava_e_atualiza_o_estado(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ESTADO["atual"] = NADA_PRONTO
+    guarda = _GuardaFalsa()
+    monkeypatch.setattr(composicao, "guarda_de_segredos", lambda: guarda)
+    monkeypatch.setattr(composicao, "conferidor_de_chave", lambda: _ConferidorFalso())
+    await user.open("/")
+
+    user.find(kind=ui.input).type("AIzaChaveDeTeste")
+    ESTADO["atual"] = EstadoConfiguracao(chave=True, clientes=0, login=False)  # o arquivo passa a existir
+    user.find(kind=ui.button, content="Salvar e testar").click()
+    await asyncio.sleep(1.5)
+
+    assert guarda.chave == "AIzaChaveDeTeste"
+    await user.should_see("Chave conferida e salva.")
+    await user.should_see("Faltam 2 passos.")
+
+
+async def test_chave_recusada_mostra_a_orientacao_e_nao_grava(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sonda.aplicacao.configurar_app import ChaveInvalida
+
+    ESTADO["atual"] = NADA_PRONTO
+    guarda = _GuardaFalsa()
+    monkeypatch.setattr(composicao, "guarda_de_segredos", lambda: guarda)
+    monkeypatch.setattr(
+        composicao, "conferidor_de_chave",
+        lambda: _ConferidorFalso(ChaveInvalida("A Data API recusou a chave. Confira se copiou inteira.")),
+    )
+    await user.open("/")
+
+    user.find(kind=ui.input).type("AIzaRuim")
+    user.find(kind=ui.button, content="Salvar e testar").click()
+    await asyncio.sleep(1.5)
+
+    assert guarda.chave is None
+    await user.should_see("A Data API recusou a chave.")
+
+
+async def test_chave_vazia_pede_para_colar_sem_gastar_cota(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ESTADO["atual"] = NADA_PRONTO
+    monkeypatch.setattr(composicao, "guarda_de_segredos", lambda: _GuardaFalsa())
+    consultas: list[str] = []
+
+    class Espiao:
+        def conferir(self, chave: str) -> None:
+            consultas.append(chave)
+
+    monkeypatch.setattr(composicao, "conferidor_de_chave", lambda: Espiao())
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Salvar e testar").click()
+    await asyncio.sleep(1.5)
+
+    await user.should_see("Cole a chave da Data API no campo antes de salvar.")
+    assert consultas == []
+
+
+async def test_ativar_impressoes_e_ctr_depois_do_login(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sonda.aplicacao.ativar_relatorio_alcance import ResultadoAtivacao
+
+    ESTADO["atual"] = EstadoConfiguracao(chave=True, clientes=1, login=True)
+    monkeypatch.setattr(composicao, "relatorios_em_lote", lambda: object())
+    monkeypatch.setattr(
+        "sonda.apresentacao.painel_configuracao.ativar_relatorio_de_alcance",
+        lambda jobs: ResultadoAtivacao("job1", criado=True),
+    )
+    await user.open("/")
+    user.find(kind=ui.tab, content="Configuração").click()
+
+    user.find(kind=ui.button, content="Ativar impressões e CTR").click()
+    await asyncio.sleep(1.5)
+
+    await user.should_see("até 24 horas")
+
+
+class _SegredosCompletos(_GuardaFalsa):
+    def __init__(self, clientes: int = 0) -> None:
+        super().__init__()
+        self.clientes, self.cliente, self.arquivados = clientes, None, 0
+
+    def quantos_clientes(self) -> int:
+        return self.clientes
+
+    def arquivar_clientes(self) -> None:
+        self.arquivados += self.clientes
+        self.clientes = 0
+
+    def guardar_cliente(self, conteudo: str) -> None:
+        self.cliente, self.clientes = conteudo, self.clientes + 1
+
+
+CLIENTE_VALIDO = '{"installed": {"client_id": "id.apps.googleusercontent.com", "client_secret": "s"}}'
+
+
+async def _enviar_arquivo(user: User, conteudo: str) -> None:
+    from nicegui.elements.upload_files import SmallFileUpload
+
+    (envio,) = user.find(kind=ui.upload).elements
+    arquivo = SmallFileUpload(name="client_secret_1.json", content_type="application/json", _data=conteudo.encode())
+    await envio.handle_uploads([arquivo])
+    await asyncio.sleep(1.5)
+
+
+async def test_enviar_o_client_guarda_e_manda_entrar_com_o_google(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ESTADO["atual"] = NADA_PRONTO
+    segredos = _SegredosCompletos()
+    monkeypatch.setattr(composicao, "guarda_de_segredos", lambda: segredos)
+    await user.open("/")
+
+    await _enviar_arquivo(user, CLIENTE_VALIDO)
+
+    assert segredos.cliente == CLIENTE_VALIDO
+    await user.should_see("Client OAuth recebido. Agora clique em Entrar com o Google.")
+
+
+async def test_enviar_arquivo_que_nao_e_client_explica_sem_guardar(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ESTADO["atual"] = NADA_PRONTO
+    segredos = _SegredosCompletos()
+    monkeypatch.setattr(composicao, "guarda_de_segredos", lambda: segredos)
+    await user.open("/")
+
+    await _enviar_arquivo(user, "isto não é um client")
+
+    assert segredos.cliente is None
+    await user.should_see("não parece o JSON de um client OAuth")
+
+
+async def test_ja_existindo_um_client_pergunta_antes_de_trocar_e_cancelar_nao_muda_nada(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ESTADO["atual"] = EstadoConfiguracao(chave=True, clientes=1, login=False)
+    segredos = _SegredosCompletos(clientes=1)
+    monkeypatch.setattr(composicao, "guarda_de_segredos", lambda: segredos)
+    await user.open("/")
+
+    await _enviar_arquivo(user, CLIENTE_VALIDO)
+    await user.should_see("Já existe um client guardado")
+    user.find(kind=ui.button, content="Cancelar").click()
+    await asyncio.sleep(0.5)
+
+    assert segredos.cliente is None and segredos.arquivados == 0
+
+
+async def test_confirmar_a_troca_arquiva_o_antigo_e_guarda_o_novo(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ESTADO["atual"] = EstadoConfiguracao(chave=True, clientes=1, login=False)
+    segredos = _SegredosCompletos(clientes=1)
+    monkeypatch.setattr(composicao, "guarda_de_segredos", lambda: segredos)
+    await user.open("/")
+
+    await _enviar_arquivo(user, CLIENTE_VALIDO)
+    user.find(kind=ui.button, content="Sim, trocar").click()
+    await asyncio.sleep(1.5)
+
+    assert segredos.arquivados == 1
+    assert segredos.cliente == CLIENTE_VALIDO

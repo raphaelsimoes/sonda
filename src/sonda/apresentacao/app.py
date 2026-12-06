@@ -11,6 +11,10 @@ from sonda.aplicacao.completar_canal import completar_canal
 from sonda.aplicacao.gerar_relatorio_canal import gerar_relatorio_canal
 from sonda.aplicacao.montar_relatorio_canal import montar_relatorio_canal
 from sonda.aplicacao.ver_alcance import SemAlcanceGuardado
+from sonda.apresentacao.configuracao_na_tela import abrir_na_configuracao
+from sonda.apresentacao import estilo
+from sonda.apresentacao.painel_configuracao import painel_configuracao
+from sonda.apresentacao.painel_configuracao import tarefa_entrar as _tarefa_entrar_de_novo
 from sonda.apresentacao.tarefa_na_tela import (
     TEXTO_DA_CONFIRMACAO,
     Desfecho,
@@ -107,13 +111,21 @@ def abrir_pasta(pasta: Path) -> None:
     os.startfile(pasta)
 
 
-def _tarefa_entrar_de_novo(progresso: Progresso) -> Desfecho:
-    progresso("Abrindo o navegador: entre na conta do Google do canal e autorize.")
-    composicao.fazer_login()
-    return Desfecho(["Login feito. Ele vale por 7 dias; depois é só entrar de novo."], [])
-
-
 def _pagina() -> None:
+    ui.label("Sonda").classes(estilo.TITULO_DO_APP)
+    with ui.tabs() as abas:
+        aba_canal = ui.tab("Meu canal")
+        aba_configuracao = ui.tab("Configuração")
+    # Enquanto falta algo na configuração, o app abre direto nela.
+    inicial = aba_configuracao if abrir_na_configuracao(composicao.estado_da_configuracao()) else aba_canal
+    with ui.tab_panels(abas, value=inicial).classes(estilo.LARGURA_TOTAL):
+        with ui.tab_panel(aba_canal):
+            _meu_canal()
+        with ui.tab_panel(aba_configuracao):
+            painel_configuracao()
+
+
+def _meu_canal() -> None:
     situacao = SituacaoDaTarefa()
     saida = SituacaoDaTarefa()  # o relatório tem a própria situação: não apaga o resumo da atualização
     dados: dict = {"relatorio": None, "erro": None, "filtro": FiltroDeTipo.TODOS}
@@ -142,47 +154,46 @@ def _pagina() -> None:
         await rodar(_tarefa_atualizar)
 
     recarregar()
-    ui.label("Sonda · Meu canal").classes("text-h5")
 
     with ui.dialog() as confirmacao, ui.card():
-        ui.label(TEXTO_DA_CONFIRMACAO).classes("max-w-md")
-        with ui.row().classes("justify-end w-full"):
-            ui.button("Cancelar", on_click=confirmacao.close).props("flat")
+        ui.label(TEXTO_DA_CONFIRMACAO).classes(estilo.CAIXA_DE_TEXTO)
+        with ui.row().classes(estilo.LINHA_A_DIREITA):
+            ui.button("Cancelar", on_click=confirmacao.close).props(estilo.PROP_BOTAO_SECUNDARIO)
             ui.button("Sim, atualizar", on_click=confirmar_atualizacao)
 
-    with ui.row().classes("items-center"):
+    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
         botao_atualizar = ui.button("Atualizar", icon="refresh", on_click=confirmacao.open)
         botao_tentar = ui.button("Tentar de novo só o que falhou", on_click=lambda: rodar(_tarefa_tentar_de_novo))
         botao_login = ui.button("Entrar de novo", icon="login", on_click=lambda: rodar(_tarefa_entrar_de_novo))
-        botao_login.props("color=negative")
+        botao_login.props(estilo.PROP_BOTAO_DE_ALERTA)
         botao_relatorio = ui.button("Gerar relatório", icon="description", on_click=gerar_relatorio)
         botao_pasta = ui.button(
             "Abrir pasta dos relatórios", icon="folder_open", on_click=lambda: abrir_pasta(saida.pasta)
-        ).props("flat")
-        carregando = ui.spinner(size="md")
+        ).props(estilo.PROP_BOTAO_SECUNDARIO)
+        carregando = ui.spinner(size=estilo.TAMANHO_DO_SPINNER)
 
     @ui.refreshable
     def situacao_na_tela() -> None:
         if situacao.rodando:
             for linha in situacao.andamento[-LINHAS_DE_ANDAMENTO:]:
-                ui.label(linha).classes("text-caption text-grey-7")
+                ui.label(linha).classes(estilo.DISCRETO)
         if situacao.erro:
-            ui.label(situacao.erro).classes("text-body1 text-negative")
+            ui.label(situacao.erro).classes(estilo.ERRO)
         for linha in situacao.resumo:
-            ui.label(linha).classes("text-body2")
+            ui.label(linha).classes(estilo.TEXTO)
         if situacao.falhas:
             ui.label(f"{len(situacao.falhas)} tipo(s) de falha; dá para tentar de novo só o que falhou:").classes(
-                "text-body2 text-warning"
+                estilo.AVISO
             )
             for linha in situacao.falhas:
-                ui.label(f"· {linha}").classes("text-caption text-warning")
+                ui.label(f"· {linha}").classes(estilo.AVISO_DISCRETO)
 
     @ui.refreshable
     def saida_na_tela() -> None:
         if saida.erro:
-            ui.label(saida.erro).classes("text-body1 text-negative")
+            ui.label(saida.erro).classes(estilo.ERRO)
         for linha in saida.resumo:
-            ui.label(linha).classes("text-body2")
+            ui.label(linha).classes(estilo.TEXTO)
 
     def ajustar_botoes() -> None:
         ocupado = situacao.rodando or saida.rodando
@@ -203,16 +214,16 @@ def _pagina() -> None:
     @ui.refreshable
     def conteudo() -> None:
         if dados["erro"]:
-            ui.label(dados["erro"]).classes("text-body1 q-mt-md")
+            ui.label(dados["erro"]).classes(estilo.TEXTO_COM_MARGEM)
             return
         tela = montar_tela(dados["relatorio"], dados["filtro"])
-        ui.label(tela.estado).classes("text-subtitle1")
+        ui.label(tela.estado).classes(estilo.SUBTITULO)
         for aviso in tela.avisos:
-            ui.label(aviso).classes("text-caption text-grey-7")
+            ui.label(aviso).classes(estilo.DISCRETO)
         if tela.mensagem_vazia:
-            ui.label(tela.mensagem_vazia).classes("text-body1 q-mt-md")
+            ui.label(tela.mensagem_vazia).classes(estilo.TEXTO_COM_MARGEM)
         else:
-            ui.table(columns=COLUNAS, rows=[vars(l) for l in tela.linhas], row_key="titulo").classes("w-full")
+            ui.table(columns=COLUNAS, rows=[vars(l) for l in tela.linhas], row_key="titulo").classes(estilo.LARGURA_TOTAL)
 
     def mudar_filtro(evento) -> None:
         dados["filtro"] = FiltroDeTipo(evento.value)
@@ -224,5 +235,5 @@ def _pagina() -> None:
 
 def abrir() -> int:
     ui.page("/")(_pagina)
-    ui.run(native=True, title="Sonda", window_size=(1100, 720), reload=False, show=False)
+    ui.run(native=True, title="Sonda", window_size=estilo.TAMANHO_DA_JANELA, reload=False, show=False)
     return 0

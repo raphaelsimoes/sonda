@@ -174,7 +174,7 @@ def test_login_vencido_pede_o_botao_entrar_de_novo(monkeypatch: pytest.MonkeyPat
 
     executar_tarefa(tarefa, situacao)
 
-    assert situacao.erro == "O login venceu."
+    assert situacao.erro == "O login do canal venceu ou ainda não foi feito. Clique em Entrar de novo."
     assert situacao.precisa_de_login is True
 
 
@@ -266,3 +266,57 @@ def test_a_situacao_guarda_a_pasta_do_relatorio_e_limpa_na_proxima_execucao() ->
 
     executar_tarefa(lambda progresso: Desfecho(["ok"], []), situacao)
     assert situacao.pasta is None
+
+
+# --- erros traduzidos para a tela (nada de terminal) ----------------------------
+
+
+def _erro_da_tarefa(erro: Exception) -> str | None:
+    situacao = SituacaoDaTarefa()
+
+    def tarefa(progresso) -> Desfecho:
+        raise erro
+
+    executar_tarefa(tarefa, situacao)
+    return situacao.erro
+
+
+def test_job_de_alcance_ausente_manda_para_a_configuracao_e_nao_para_o_terminal() -> None:
+    from sonda.aplicacao.consultar_relatorios_alcance import SemJobDeAlcance
+
+    texto = _erro_da_tarefa(SemJobDeAlcance("Ainda não há job. Rode: poetry run python -m sonda canal ativar-ctr"))
+
+    assert "Configuração" in texto and "Ativar impressões e CTR" in texto
+    assert "poetry" not in texto
+
+
+def test_chave_ausente_manda_para_a_configuracao(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sonda import composicao
+
+    monkeypatch.setattr(composicao, "erro_de_configuracao", lambda erro: "chave")
+
+    texto = _erro_da_tarefa(ErroSonda("Chave não encontrada em C:/pasta/chave.txt"))
+
+    assert "Configuração" in texto and "chave" in texto.lower()
+    assert "C:/" not in texto
+
+
+def test_client_ausente_manda_para_a_configuracao(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sonda import composicao
+
+    monkeypatch.setattr(composicao, "erro_de_configuracao", lambda erro: "cliente")
+
+    texto = _erro_da_tarefa(ErroSonda("Não achei o client em C:/pasta"))
+
+    assert "Configuração" in texto and "client" in texto.lower()
+    assert "C:/" not in texto
+
+
+def test_login_vencido_diz_para_clicar_em_entrar_de_novo(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sonda import composicao
+
+    monkeypatch.setattr(composicao, "precisa_refazer_login", lambda erro: True)
+
+    texto = _erro_da_tarefa(ErroSonda("O login venceu. Para refazer, rode: poetry run python -m sonda configurar login"))
+
+    assert texto == "O login do canal venceu ou ainda não foi feito. Clique em Entrar de novo."

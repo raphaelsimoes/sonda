@@ -4,68 +4,88 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sonda · Meu canal (proposta visual)</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&display=swap">
 <style>
+/* Temas = só variáveis. O app real troca estes valores (e o Quasar via ui.colors). */
+:root,[data-tema="neutro-escuro"]{
+ --fundo:#111317;--lateral:#0C0E11;--cartao:#1A1D23;--painel:#15181D;--linha:#2A2F38;
+ --texto:#E6E8EC;--suave:#9AA3AF;--destaque:#6C8CFF;--no-destaque:#0E1117;--destaque2:#2DB9A0;
+ --pilulaA:#9DB3FF;--pilulaB:#6FD6C0;
+ --f-titulo:'Inter',sans-serif;--f-rotulo:'Inter',sans-serif;--peso-titulo:700;--caixa-rotulo:none;--esp-rotulo:.02em}
+[data-tema="neutro-claro"]{
+ --fundo:#F3F4F7;--lateral:#FFFFFF;--cartao:#FFFFFF;--painel:#FFFFFF;--linha:#E1E4EA;
+ --texto:#1B1F27;--suave:#566070;--destaque:#3B5BDB;--no-destaque:#FFFFFF;--destaque2:#0F8A6D;
+ --pilulaA:#2B46B0;--pilulaB:#0B6B54}
+[data-tema="gabinete"]{
+ --fundo:#0E1412;--lateral:#0A0F0D;--cartao:#1C2B25;--painel:#121C18;--linha:#24352E;
+ --texto:#D9CBA6;--suave:#A9B3A4;--destaque:#B08D3C;--no-destaque:#0E1412;--destaque2:#5E9C8A;
+ --pilulaA:#E0BC63;--pilulaB:#8FD0BC;
+ --f-titulo:'Cormorant Garamond',serif;--f-rotulo:'Courier Prime',monospace;--peso-titulo:700;--caixa-rotulo:uppercase;--esp-rotulo:.12em}
 *{box-sizing:border-box}
-body{margin:0;background:#0E1412;color:#D9CBA6;font-family:'Inter',sans-serif}
-button{font-family:inherit;cursor:pointer}
-button:focus-visible,a:focus-visible{outline:2px solid #D9CBA6;outline-offset:2px}
+body{margin:0;background:var(--fundo);color:var(--texto);font-family:'Inter',sans-serif}
+button,select,input{font-family:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--texto);outline-offset:2px}
 .app{display:flex;flex-wrap:wrap;min-height:100vh}
-nav{flex:1 1 210px;max-width:250px;min-width:200px;background:#0A0F0D;border-right:1px solid #24352E;padding:28px 16px;display:flex;flex-direction:column;gap:6px}
+nav{flex:1 1 210px;max-width:250px;min-width:200px;background:var(--lateral);border-right:1px solid var(--linha);padding:28px 16px;display:flex;flex-direction:column;gap:6px}
 .logo{padding:0 12px 24px}
-.logo b{font-family:'Cormorant Garamond',serif;font-size:30px;letter-spacing:.02em;display:block;line-height:1}
-.logo span,.rot{font-family:'Courier Prime',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
-.logo span{color:#B08D3C;display:block;margin-top:6px}
-.nav{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;color:#A9B3A4;text-decoration:none;font-size:14px}
-.nav:hover{background:#1C2B25}
-.nav.on{background:#1C2B25;color:#D9CBA6;font-weight:600;box-shadow:inset 3px 0 0 #B08D3C}
+.logo b{font-family:var(--f-titulo);font-size:30px;display:block;line-height:1}
+.nav{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;color:var(--suave);text-decoration:none;font-size:14px}
+.nav:hover{background:var(--cartao)}
+.nav.on{background:var(--cartao);color:var(--texto);font-weight:600;box-shadow:inset 3px 0 0 var(--destaque)}
 .nav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.nav.on svg{stroke:#B08D3C}
-.breve{margin-left:auto;font-family:'Courier Prime',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid #35493F;border-radius:20px;padding:2px 7px}
+.nav.on svg{stroke:var(--destaque)}
+.breve{margin-left:auto;font-size:10px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--linha);border-radius:20px;padding:2px 7px}
 main{flex:999 1 560px;min-width:0;padding:32px 40px;display:flex;flex-direction:column;gap:24px}
 header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
-h1,h2{font-family:'Cormorant Garamond',serif;font-weight:700;margin:0}
-h1{font-size:40px;line-height:1.1}
-h2{font-size:24px}
-.estado{margin:6px 0 0;font-family:'Courier Prime',monospace;font-size:13px;color:#A9B3A4}
+h1,h2{font-family:var(--f-titulo);font-weight:var(--peso-titulo);margin:0}
+h1{font-size:36px;line-height:1.1}
+h2{font-size:22px}
+.estado{margin:6px 0 0;font-size:13px;color:var(--suave)}
 .btns{display:flex;flex-wrap:wrap;gap:10px}
-.btn{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid #35493F;background:transparent;color:#D9CBA6;font-size:14px;font-weight:500}
-.btn.main{background:#B08D3C;border-color:#B08D3C;color:#0E1412;font-weight:600}
-.btn svg{width:16px;height:16px;fill:none;stroke:#0E1412;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.btn{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid var(--linha);background:transparent;color:var(--texto);font-size:14px;font-weight:500}
+.btn.main{background:var(--destaque);border-color:var(--destaque);color:var(--no-destaque);font-weight:600}
+.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.rot{font-family:var(--f-rotulo);font-size:11px;letter-spacing:var(--esp-rotulo);text-transform:var(--caixa-rotulo);color:var(--suave)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
-.kpi{background:#1C2B25;border:1px solid #24352E;border-radius:12px;padding:18px 20px}
-.kpi .rot{color:#A9B3A4;display:block}
-.kpi .v{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:38px;line-height:1.1;margin-top:8px}
-.kpi .n{font-size:12px;color:#A9B3A4;margin-top:4px}
-.caixa{background:#121C18;border:1px solid #24352E;border-radius:12px;overflow:hidden}
+.kpi{background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:18px 20px}
+.kpi .rot{display:block}
+.kpi .v{font-family:var(--f-titulo);font-weight:var(--peso-titulo);font-size:34px;line-height:1.1;margin-top:8px}
+.kpi .n{font-size:12px;color:var(--suave);margin-top:4px}
+.caixa{background:var(--painel);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
 .topo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 16px 12px}
-.seg{display:flex;background:#0A0F0D;border:1px solid #24352E;border-radius:10px;padding:3px;gap:2px}
-.seg button{min-height:36px;padding:0 16px;border:0;border-radius:7px;font-size:13px;font-weight:600;background:transparent;color:#D9CBA6}
-.seg button.on{background:#B08D3C;color:#0E1412}
+.seg{display:flex;background:var(--lateral);border:1px solid var(--linha);border-radius:10px;padding:3px;gap:2px}
+.seg button{min-height:36px;padding:0 16px;border:0;border-radius:7px;font-size:13px;font-weight:600;background:transparent;color:var(--texto)}
+.seg button.on{background:var(--destaque);color:var(--no-destaque)}
 .rolar{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px;min-width:720px}
 th,td{padding:14px 16px;text-align:left}
-th{font-family:'Courier Prime',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#A9B3A4;font-weight:400;border-top:1px solid #24352E;border-bottom:1px solid #24352E}
-td{border-bottom:1px solid #1C2B25;font-variant-numeric:tabular-nums}
-tr.l:hover td{background:#16211C}
+th{font-family:var(--f-rotulo);font-size:11px;letter-spacing:var(--esp-rotulo);text-transform:var(--caixa-rotulo);color:var(--suave);font-weight:400;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha)}
+td{border-bottom:1px solid var(--linha);font-variant-numeric:tabular-nums}
+tr.l:hover td{background:var(--cartao)}
 .d{text-align:right}
 .t{font-weight:500;max-width:340px}
-.pill{display:inline-block;font-family:'Courier Prime',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;border-radius:20px;padding:3px 10px}
-.pill.longo{color:#E0BC63;border:1px solid #6B5622;background:#241E0E}
-.pill.short{color:#8FD0BC;border:1px solid #2F5A4D;background:#0F211B}
+.pill{display:inline-block;font-family:var(--f-rotulo);font-size:11px;letter-spacing:.08em;text-transform:uppercase;border-radius:20px;padding:3px 10px}
+.pill.longo{color:var(--pilulaA);border:1px solid color-mix(in srgb,var(--destaque) 55%,transparent);background:color-mix(in srgb,var(--destaque) 14%,transparent)}
+.pill.short{color:var(--pilulaB);border:1px solid color-mix(in srgb,var(--destaque2) 55%,transparent);background:color-mix(in srgb,var(--destaque2) 14%,transparent)}
 .ret{display:flex;align-items:center;gap:10px;min-width:150px}
-.bar{flex:1;height:6px;border-radius:3px;background:#24352E;overflow:hidden}
+.bar{flex:1;height:6px;border-radius:3px;background:var(--linha);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:3px}
 .ret span{width:40px;text-align:right}
-aside{display:flex;gap:12px;align-items:flex-start;background:#1C2B25;border:1px solid #24352E;border-radius:10px;padding:14px 16px;font-size:13px;color:#A9B3A4;line-height:1.5}
-aside svg{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:#B08D3C;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ex{font-size:12px;color:#A9B3A4;text-align:center}
+aside.nota{display:flex;gap:12px;align-items:flex-start;background:var(--cartao);border:1px solid var(--linha);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--suave);line-height:1.5}
+aside.nota svg{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:var(--destaque);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ajustes{background:var(--cartao);border:1px dashed var(--linha);border-radius:12px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end}
+.ajustes label{display:flex;flex-direction:column;gap:6px}
+.ajustes select{min-height:40px;border-radius:8px;border:1px solid var(--linha);background:var(--lateral);color:var(--texto);padding:0 12px;font-size:14px}
+.ajustes input[type=color]{width:56px;height:40px;border:1px solid var(--linha);border-radius:8px;background:var(--lateral);padding:3px}
+.ajustes .btn{min-height:40px}
+.ex{font-size:12px;color:var(--suave);text-align:center;margin:0}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
 <nav aria-label="Seções">
-<div class="logo"><b>Sonda</b><span>Gabinete do Indizível</span></div>
+<div class="logo"><b>Sonda</b></div>
 <a class="nav on" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg>Meu canal</a>
 <a class="nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg>Outliers do nicho<span class="breve">em breve</span></a>
 <a class="nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ajustes</a>
@@ -86,7 +106,15 @@ aside svg{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:#B08D
 <thead><tr><th scope="col">Vídeo</th><th scope="col">Tipo</th><th scope="col" class="d">Impressões</th><th scope="col" class="d">CTR</th><th scope="col" class="d">Views</th><th scope="col">Retenção</th></tr></thead>
 <tbody id="corpo"></tbody></table></div>
 </section>
-<aside><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><div>* Menos de 100 impressões no período: o CTR ainda diz pouco. Short e vídeo longo não se comparam.</div></aside>
+<aside class="nota"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><div>* Menos de 100 impressões no período: o CTR ainda diz pouco. Short e vídeo longo não se comparam.</div></aside>
+
+<section class="ajustes" aria-label="Aparência (prévia da tela de Ajustes)">
+<div style="flex-basis:100%"><span class="rot">Ajustes · Aparência (prévia)</span></div>
+<label><span class="rot">Tema</span>
+<select id="tema"><option value="neutro-escuro">Neutro escuro (padrão)</option><option value="neutro-claro">Neutro claro</option><option value="gabinete">Gabinete do Indizível</option></select></label>
+<label><span class="rot">Cor de destaque</span><input type="color" id="cor" value="#6c8cff" aria-label="Cor de destaque"></label>
+<button class="btn" type="button" id="restaurar">Restaurar padrão</button>
+</section>
 <p class="ex">Proposta visual com dados de exemplo (só 2.325 impressões × 1,9% = 44 cliques vem dos dados reais). Nada aqui é desempenho real do canal.</p>
 </main>
 </div>
@@ -106,10 +134,19 @@ function desenhar(){
  const lg=es.filter(d=>d.tipo==='Longo'),imp=soma(es,'imp');
  const k=[['Impressões',nf(imp),'no período'],['CTR médio',imp?pc(soma(es,'c')/imp*100,1):'-','ponderado pelas impressões'],['Views',nf(soma(es,'v')),es.length+' vídeos'],['Retenção dos longos',lg.length?pc(soma(lg,'r')/lg.length,1):'-','média dos vídeos longos']];
  document.getElementById('kpis').innerHTML=k.map(x=>`<div class="kpi"><span class="rot">${x[0]}</span><div class="v">${x[1]}</div><div class="n">${x[2]}</div></div>`).join('');
- document.getElementById('corpo').innerHTML=es.map(d=>`<tr class="l"><td class="t">${d.t}</td><td><span class="pill ${d.tipo==='Longo'?'longo':'short'}">${d.tipo}</span></td><td class="d">${nf(d.imp)}</td><td class="d">${pc(d.c/d.imp*100,1)}${d.poucos?'*':''}</td><td class="d">${nf(d.v)}</td><td><div class="ret"><div class="bar"><i style="width:${d.r}%;background:${d.tipo==='Longo'?'#B08D3C':'#5E9C8A'}"></i></div><span>${d.r}%</span></div></td></tr>`).join('');
+ document.getElementById('corpo').innerHTML=es.map(d=>`<tr class="l"><td class="t">${d.t}</td><td><span class="pill ${d.tipo==='Longo'?'longo':'short'}">${d.tipo}</span></td><td class="d">${nf(d.imp)}</td><td class="d">${pc(d.c/d.imp*100,1)}${d.poucos?'*':''}</td><td class="d">${nf(d.v)}</td><td><div class="ret"><div class="bar"><i style="width:${d.r}%;background:${d.tipo==='Longo'?'var(--destaque)':'var(--destaque2)'}"></i></div><span>${d.r}%</span></div></td></tr>`).join('');
  const seg=document.getElementById('seg');seg.innerHTML='';
  ['Todos','Longos','Shorts'].forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.className=n===filtro?'on':'';b.setAttribute('aria-pressed',n===filtro);b.onclick=()=>{filtro=n;desenhar()};seg.appendChild(b)});
 }
+const raiz=document.documentElement,tema=document.getElementById('tema'),cor=document.getElementById('cor');
+const DEST={'neutro-escuro':'#6c8cff','neutro-claro':'#3b5bdb','gabinete':'#b08d3c'};
+function textoSobre(hex){const n=parseInt(hex.slice(1),16),f=c=>{c/=255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)};
+ const L=.2126*f(n>>16)+.7152*f((n>>8)&255)+.0722*f(n&255);return L>.4?'#10131A':'#FFFFFF'}
+function aplicarCor(h){raiz.style.setProperty('--destaque',h);raiz.style.setProperty('--no-destaque',textoSobre(h))}
+function trocarTema(){raiz.setAttribute('data-tema',tema.value);raiz.style.removeProperty('--destaque');raiz.style.removeProperty('--no-destaque');cor.value=DEST[tema.value];}
+tema.onchange=trocarTema;
+cor.oninput=()=>aplicarCor(cor.value);
+document.getElementById('restaurar').onclick=()=>{tema.value='neutro-escuro';trocarTema()};
 desenhar();
 </script>
 </body>

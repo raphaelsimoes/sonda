@@ -6,6 +6,7 @@ from pathlib import Path
 from sonda.aplicacao.controlar_cota_busca import FonteBuscaContada
 from sonda.aplicacao.fonte_sob_demanda import FonteDetalhesSobDemanda
 from sonda.aplicacao.portas import (
+    ConferidorDeChave,
     FonteBusca,
     FonteCandidatos,
     FonteAnalytics,
@@ -18,6 +19,7 @@ from sonda.aplicacao.portas import (
     GerenciadorJobs,
     GravadorRelatorioDoCanal,
     GravadorRelatorios,
+    GuardaDeSegredos,
     RegistroConsumo,
     RepositorioAjustes,
     RepositorioAlcance,
@@ -42,15 +44,17 @@ from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
 from sonda.infraestrutura.retencao_sqlite import RepositorioRetencaoSqlite
 from sonda.infraestrutura.trafego_sqlite import RepositorioTrafegoSqlite
-from sonda.infraestrutura.segredos import ler_chave
+from sonda.infraestrutura.segredos import ChaveAusente, SegredosEmArquivos, ler_chave
 from sonda.infraestrutura.youtube.analytics_api import AnalyticsApi
 from sonda.infraestrutura.youtube.busca_api import FonteBuscaDataApi
 from sonda.infraestrutura.youtube.certificados import (
     confiar_nos_certificados_do_sistema as _confiar_nos_certificados_do_sistema,
 )
+from sonda.infraestrutura.youtube.conferidor_de_chave import ConferidorDeChaveDataApi
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
 from sonda.infraestrutura.youtube.login import fazer_login as _fazer_login
 from sonda.infraestrutura.youtube.login import (
+    ClienteAusente,
     LoginAusente,
     LoginVencido,
     localizar_cliente,
@@ -86,9 +90,27 @@ def confiar_nos_certificados_do_windows() -> None:
         pass
 
 
+def guarda_de_segredos() -> GuardaDeSegredos:
+    """Onde o app grava a chave e o client OAuth (o usuário nunca abre esses arquivos)."""
+    return SegredosEmArquivos(PASTA_SEGREDOS, CAMINHO_CHAVE)
+
+
+def conferidor_de_chave() -> ConferidorDeChave:
+    return ConferidorDeChaveDataApi()
+
+
 def precisa_refazer_login(erro: BaseException) -> bool:
     """O erro some se o usuário entrar de novo (login vencido ou nunca feito)."""
     return isinstance(erro, (LoginVencido, LoginAusente))
+
+
+def erro_de_configuracao(erro: BaseException) -> str | None:
+    """'cliente' ou 'chave' quando falta essa peça da configuração; None para qualquer outro erro."""
+    if isinstance(erro, ClienteAusente):
+        return "cliente"
+    if isinstance(erro, ChaveAusente):
+        return "chave"
+    return None
 
 
 def explicar_erro_de_rede(erro: BaseException) -> str | None:
