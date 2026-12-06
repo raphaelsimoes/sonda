@@ -32,6 +32,8 @@ from sonda.infraestrutura.candidatos_sqlite import RepositorioCandidatosSqlite
 from sonda.infraestrutura.config import Configuracao, carregar_configuracao
 from sonda.infraestrutura.consumo_sqlite import RegistroConsumoSqlite
 from sonda.infraestrutura.desempenho_sqlite import RepositorioDesempenhoSqlite
+from sonda.dominio.estado_configuracao import EstadoConfiguracao
+from sonda.infraestrutura.estado_configuracao import ler_estado_da_configuracao
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
@@ -138,6 +140,11 @@ def fonte_de_canais() -> FonteCanais:
 
 def _fonte_data_api() -> FonteDataApi:
     return FonteDataApi(TransporteGoogle.com_chave(ler_chave(CAMINHO_CHAVE)))
+
+
+def estado_da_configuracao() -> EstadoConfiguracao:
+    """O que já está pronto em config/segredos/ (sem rede, sem imprimir segredo)."""
+    return ler_estado_da_configuracao(PASTA_SEGREDOS, CAMINHO_CHAVE, CAMINHO_TOKEN)
 
 
 def fazer_login() -> None:

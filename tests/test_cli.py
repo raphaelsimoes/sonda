@@ -10,6 +10,7 @@ from sonda import composicao
 from sonda.apresentacao.cli import SUBCOMANDOS, criar_parser, main
 from sonda.dominio.aparicoes import Achado
 from sonda.dominio.candidatos import Candidato, Decisao
+from sonda.dominio.estado_configuracao import EstadoConfiguracao
 from sonda.dominio.modelos import Canal, Video
 from sonda.dominio.outliers import Limiares
 from sonda.dominio.palavras import Idioma, Palavra
@@ -1078,9 +1079,74 @@ def test_configurar_login_sem_o_json_do_cliente_explica_sem_traceback(
     assert "client_secret" in capsys.readouterr().err
 
 
-def test_configurar_sem_acao_mostra_as_acoes(capsys: pytest.CaptureFixture[str]) -> None:
+def test_configurar_sem_acao_com_tudo_pronto_mostra_o_estado_e_sai_com_zero(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        composicao,
+        "estado_da_configuracao",
+        lambda: EstadoConfiguracao(chave=True, clientes=1, login=True),
+    )
+
+    assert main(["configurar"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "[ok] Chave da Data API" in saida
+    assert "[ok] Client OAuth" in saida
+    assert "[ok] Login do canal" in saida
+    assert "7 dias" in saida
+    assert "falta" not in saida
+
+
+def test_configurar_sem_acao_diz_o_que_falta_e_sai_com_um(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        composicao,
+        "estado_da_configuracao",
+        lambda: EstadoConfiguracao(chave=False, clientes=0, login=False),
+    )
+
     assert main(["configurar"]) == 1
-    assert "configurar login" in capsys.readouterr().err
+
+    saida = capsys.readouterr().out
+    assert "[falta] Chave da Data API" in saida
+    assert "[falta] Client OAuth" in saida
+    assert "client_secret" in saida
+    assert "[falta] Login do canal" in saida
+    assert "configurar login" in saida
+
+
+def test_configurar_sem_acao_avisa_quando_ha_mais_de_um_client(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        composicao,
+        "estado_da_configuracao",
+        lambda: EstadoConfiguracao(chave=True, clientes=2, login=True),
+    )
+
+    assert main(["configurar"]) == 1
+
+    saida = capsys.readouterr().out
+    assert "[falta] Client OAuth" in saida
+    assert "mais de um" in saida
+
+
+def test_configurar_sem_acao_nao_imprime_segredo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        composicao,
+        "estado_da_configuracao",
+        lambda: EstadoConfiguracao(chave=True, clientes=1, login=True),
+    )
+
+    main(["configurar"])
+
+    saida = capsys.readouterr().out
+    assert "AIza" not in saida
+    assert "refresh_token" not in saida
 
 
 # --- sonda canal ativar-ctr -----------------------------------------------

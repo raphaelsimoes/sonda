@@ -73,6 +73,7 @@ SUBCOMANDOS: dict[str, str] = {
 }
 
 COMO_ADICIONAR = "poetry run python -m sonda lista adicionar UC..."
+COMANDO_LOGIN = "poetry run python -m sonda configurar login"
 COMO_DESCOBRIR = "poetry run python -m sonda descobrir"
 COMO_DECIDIR = "poetry run python -m sonda candidatos aprovar|rejeitar|adiar UC... [UC... ...]"
 COMO_ADICIONAR_PALAVRA = 'poetry run python -m sonda palavras adicionar "termo" --idioma pt'
@@ -468,16 +469,38 @@ def _data_hora(momento: datetime) -> str:
 
 def _configurar(args: argparse.Namespace) -> int:
     if args.acao != "login":
-        print(
-            "Diga o que configurar. Por enquanto: poetry run python -m sonda configurar login",
-            file=sys.stderr,
-        )
-        return 1
+        return _mostrar_estado_da_configuracao()
     print("Vou abrir o navegador para o login do canal. Entre com a conta do canal.")
     print('Se o Google disser "app não verificado": clique em Avançado e depois em Acessar Sonda.')
     composicao.fazer_login()
     print("Login feito. No modo de teste do Google ele vale por 7 dias; depois, repita este comando.")
     return 0
+
+
+def _mostrar_estado_da_configuracao() -> int:
+    estado = composicao.estado_da_configuracao()
+    print("Estado da configuração:")
+    print(_linha_de_estado(estado.chave, "Chave da Data API", "falta salvar a chave em config/segredos/"))
+    if estado.clientes > 1:
+        detalhe = "há mais de um client_secret*.json em config/segredos/; deixe só um"
+    else:
+        detalhe = "falta o JSON do client OAuth (client_secret*.json) em config/segredos/"
+    print(_linha_de_estado(estado.clientes == 1, "Client OAuth", detalhe))
+    print(
+        _linha_de_estado(
+            estado.login,
+            "Login do canal",
+            f"rode: {COMANDO_LOGIN}",
+            "no modo de teste do Google vale 7 dias; se vencer, repita o login",
+        )
+    )
+    return 0 if estado.tudo_pronto else 1
+
+
+def _linha_de_estado(pronto: bool, nome: str, se_falta: str, se_ok: str = "") -> str:
+    if pronto:
+        return f"  [ok] {nome}" + (f" ({se_ok})" if se_ok else "")
+    return f"  [falta] {nome}: {se_falta}"
 
 
 def _outliers(args: argparse.Namespace) -> int:
