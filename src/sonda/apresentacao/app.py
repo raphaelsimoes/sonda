@@ -4,6 +4,7 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
+from nicegui import app as servidor
 from nicegui import run, ui
 
 from sonda import composicao
@@ -14,6 +15,7 @@ from sonda.aplicacao.montar_relatorio_canal import montar_relatorio_canal
 from sonda.aplicacao.ver_alcance import SemAlcanceGuardado
 from sonda.apresentacao.configuracao_na_tela import abrir_na_configuracao
 from sonda.apresentacao import estilo
+from sonda.apresentacao.aparencia import PASTA_DE_ASSETS, CAMINHO_DOS_ASSETS, aplicar_aparencia
 from sonda.apresentacao.detalhe_do_video import montar_detalhe
 from sonda.apresentacao.painel_ajustes import painel_ajustes
 from sonda.apresentacao.painel_candidatos import painel_candidatos
@@ -120,6 +122,7 @@ def abrir_pasta(pasta: Path) -> None:
 
 
 def _pagina() -> None:
+    aplicar_aparencia()
     ui.label("Sonda").classes(estilo.TITULO_DO_APP)
     with ui.tabs() as abas:
         aba_canal = ui.tab("Meu canal")
@@ -293,6 +296,7 @@ def _meu_canal(dados: dict) -> Callable[[], None]:
 
 
 def abrir() -> int:
+    servidor.add_static_files(CAMINHO_DOS_ASSETS, PASTA_DE_ASSETS)  # fontes e logo, sempre de dentro do projeto
     ui.page("/")(_pagina)
     ui.run(native=True, title="Sonda", window_size=estilo.TAMANHO_DA_JANELA, reload=False, show=False)
     return 0

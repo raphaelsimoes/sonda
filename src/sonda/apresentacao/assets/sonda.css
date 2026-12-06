@@ -1,0 +1,38 @@
+/* CSS do app. Cores e fontes vêm só das variáveis do tema (apresentacao/temas.py), nunca escritas aqui. */
+
+/* Fontes guardadas dentro do projeto (OFL): o app funciona offline. */
+@font-face {
+  font-family: 'Inter';
+  src: url('/sonda-assets/fontes/Inter-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/sonda-assets/fontes/CormorantGaramond-Variable.ttf') format('truetype');
+  font-weight: 300 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Courier Prime';
+  src: url('/sonda-assets/fontes/CourierPrime-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Courier Prime';
+  src: url('/sonda-assets/fontes/CourierPrime-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+
+body {
+  background: var(--fundo);
+  color: var(--texto);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+}
+:focus-visible {
+  outline: 2px solid var(--texto);
+  outline-offset: 2px;
+}

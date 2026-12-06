@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonda · proposta visual de todas as telas</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Temas = só variáveis (no app real: CSS vars + ui.colors do NiceGUI). */
+:root,[data-tema="neutro-escuro"]{
+ --fundo:#111317;--lateral:#0C0E11;--cartao:#1A1D23;--painel:#15181D;--campo:#0F1115;--linha:#2A2F38;
+ --texto:#E6E8EC;--suave:#9AA3AF;--destaque:#6C8CFF;--no-destaque:#0E1117;--destaque2:#2DB9A0;
+ --pilulaA:#9DB3FF;--pilulaB:#6FD6C0;--ok:#4CC38A;--aviso:#E3B341;--erro:#F0786E;
+ --f-titulo:'Inter',sans-serif;--f-rotulo:'Inter',sans-serif;--caixa-rotulo:none;--esp-rotulo:.02em}
+[data-tema="neutro-claro"]{
+ --fundo:#F3F4F7;--lateral:#FFFFFF;--cartao:#FFFFFF;--painel:#FFFFFF;--campo:#F3F4F7;--linha:#E1E4EA;
+ --texto:#1B1F27;--suave:#566070;--destaque:#3B5BDB;--no-destaque:#FFFFFF;--destaque2:#0F8A6D;
+ --pilulaA:#2B46B0;--pilulaB:#0B6B54;--ok:#12805C;--aviso:#8A5B00;--erro:#B3261E}
+[data-tema="gabinete"]{
+ --fundo:#0E1412;--lateral:#0A0F0D;--cartao:#1C2B25;--painel:#121C18;--campo:#0A0F0D;--linha:#24352E;
+ --texto:#D9CBA6;--suave:#A9B3A4;--destaque:#B08D3C;--no-destaque:#0E1412;--destaque2:#5E9C8A;
+ --pilulaA:#E0BC63;--pilulaB:#8FD0BC;--ok:#7FBBA8;--aviso:#E0BC63;--erro:#E08A80;
+ --f-titulo:'Cormorant Garamond',serif;--f-rotulo:'Courier Prime',monospace;--caixa-rotulo:uppercase;--esp-rotulo:.12em}
+*{box-sizing:border-box}
+html{color-scheme:dark}
+[data-tema="neutro-claro"]{color-scheme:light}
+body{margin:0;background:var(--fundo);color:var(--texto);font-family:'Inter',sans-serif;font-size:14px}
+button,select,input,textarea{font-family:inherit;font-size:14px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--texto);outline-offset:2px}
+.app{display:flex;min-height:100vh}
+/* menu lateral */
+nav{width:236px;flex:none;background:var(--lateral);border-right:1px solid var(--linha);padding:22px 14px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.marca{display:flex;align-items:center;gap:12px;padding:0 10px 22px}
+.marca img{width:38px;height:38px;border-radius:9px}
+.marca b{font-family:var(--f-titulo);font-size:26px;line-height:1;font-weight:700}
+.grupo{font-family:var(--f-rotulo);font-size:10.5px;letter-spacing:var(--esp-rotulo);text-transform:var(--caixa-rotulo);color:var(--suave);padding:16px 12px 6px}
+.item{display:flex;align-items:center;gap:12px;width:100%;padding:11px 12px;border:0;background:transparent;border-radius:8px;color:var(--suave);font-weight:500;text-align:left}
+.item:hover{background:var(--cartao);color:var(--texto)}
+.item.on{background:var(--cartao);color:var(--texto);font-weight:600;box-shadow:inset 3px 0 0 var(--destaque)}
+.item svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.item.on svg{stroke:var(--destaque)}
+.item .n{margin-left:auto;font-size:11px;font-weight:600;background:var(--campo);border:1px solid var(--linha);border-radius:20px;padding:1px 8px;color:var(--suave)}
+.espaco{flex:1}
+/* conteúdo */
+main{flex:1;min-width:0;padding:32px 40px 56px}
+.tela{max-width:1180px;margin:0 auto;display:none;flex-direction:column;gap:22px}
+.tela.on{display:flex}
+h1,h2,h3{font-family:var(--f-titulo);margin:0;font-weight:700}
+h1{font-size:34px;line-height:1.1}
+h2{font-size:21px}
+.sub{margin:6px 0 0;color:var(--suave);font-size:13px}
+.cab{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
+.acoes{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:0 18px;border-radius:8px;border:1px solid var(--linha);background:transparent;font-weight:500}
+.btn:hover{background:var(--cartao)}
+.btn.main{background:var(--destaque);border-color:var(--destaque);color:var(--no-destaque);font-weight:600}
+.btn.main:hover{filter:brightness(1.08)}
+.btn.perigo{color:var(--erro);border-color:color-mix(in srgb,var(--erro) 50%,transparent)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round}
+.rot{font-family:var(--f-rotulo);font-size:11px;letter-spacing:var(--esp-rotulo);text-transform:var(--caixa-rotulo);color:var(--suave)}
+.cartao{background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:20px}
+.painel{background:var(--painel);border:1px solid var(--linha);border-radius:12px;overflow:hidden}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px}
+.kpi{background:var(--cartao);border:1px solid var(--linha);border-radius:12px;padding:16px 18px}
+.kpi .v{font-family:var(--f-titulo);font-size:32px;font-weight:700;line-height:1.1;margin-top:6px}
+.kpi .n{font-size:12px;color:var(--suave);margin-top:3px}
+.topo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px}
+.seg{display:inline-flex;background:var(--lateral);border:1px solid var(--linha);border-radius:10px;padding:3px;gap:2px}
+.seg button{min-height:34px;padding:0 15px;border:0;border-radius:7px;font-weight:600;font-size:13px;background:transparent;color:var(--texto)}
+.seg button.on{background:var(--destaque);color:var(--no-destaque)}
+.rolar{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th,td{padding:13px 16px;text-align:left;vertical-align:middle}
+th{font-family:var(--f-rotulo);font-size:11px;letter-spacing:var(--esp-rotulo);text-transform:var(--caixa-rotulo);color:var(--suave);font-weight:500;border-top:1px solid var(--linha);border-bottom:1px solid var(--linha);white-space:nowrap}
+td{border-bottom:1px solid var(--linha);font-variant-numeric:tabular-nums}
+tbody tr:last-child td{border-bottom:0}
+tr.clic{cursor:pointer}
+tr.clic:hover td{background:var(--cartao)}
+.d{text-align:right}
+.tit{font-weight:500;max-width:420px}
+.suave{color:var(--suave)}
+.pill{display:inline-block;font-family:var(--f-rotulo);font-size:11px;letter-spacing:.06em;text-transform:uppercase;border-radius:20px;padding:3px 10px;white-space:nowrap}
+.pill.longo{color:var(--pilulaA);border:1px solid color-mix(in srgb,var(--destaque) 55%,transparent);background:color-mix(in srgb,var(--destaque) 14%,transparent)}
+.pill.short{color:var(--pilulaB);border:1px solid color-mix(in srgb,var(--destaque2) 55%,transparent);background:color-mix(in srgb,var(--destaque2) 14%,transparent)}
+.pill.neutra{color:var(--suave);border:1px solid var(--linha)}
+.pill.novo{color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 50%,transparent)}
+.pill.adiado{color:var(--aviso);border:1px solid color-mix(in srgb,var(--aviso) 50%,transparent)}
+.ret{display:flex;align-items:center;gap:10px;min-width:150px}
+.bar{flex:1;height:6px;border-radius:3px;background:var(--linha);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--destaque)}
+.ret span{width:38px;text-align:right}
+.chip{display:inline-block;font-size:12px;padding:2px 9px;border-radius:6px;background:var(--campo);border:1px solid var(--linha);margin:0 4px 4px 0;color:var(--suave)}
+.razao{font-weight:700}
+.nota{display:flex;gap:12px;align-items:flex-start;background:var(--cartao);border:1px solid var(--linha);border-radius:10px;padding:13px 16px;color:var(--suave);font-size:13px;line-height:1.5}
+.nota svg{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:var(--destaque);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nota.aviso svg{stroke:var(--aviso)}
+.avisos{display:flex;flex-direction:column;gap:8px}
+/* formulários */
+.campo{display:flex;flex-direction:column;gap:6px;min-width:0}
+.campo input,.campo select,.campo textarea{min-height:42px;width:100%;border-radius:8px;border:1px solid var(--linha);background:var(--campo);padding:0 12px}
+.campo textarea{padding:10px 12px;min-height:84px;resize:vertical;font-family:inherit}
+.campo small{color:var(--suave);font-size:12px}
+.linha-campos{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--destaque)}
+input[type=color]{padding:3px!important;width:64px!important}
+.passos{display:flex;flex-direction:column;gap:14px}
+.passo{display:grid;grid-template-columns:40px 1fr;gap:16px}
+.bola{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:700;border:1px solid var(--linha);background:var(--campo);color:var(--suave)}
+.bola.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);border-color:color-mix(in srgb,var(--ok) 55%,transparent);color:var(--ok)}
+.bola svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.estado-ok{color:var(--ok);font-weight:600;font-size:13px}
+.solta{border:1.5px dashed var(--linha);border-radius:10px;padding:22px;text-align:center;color:var(--suave);background:var(--campo)}
+.cota{height:10px;border-radius:5px;background:var(--linha);overflow:hidden;margin:10px 0 6px}
+.cota i{display:block;height:100%;background:var(--destaque)}
+details.det{border:1px solid var(--linha);border-radius:10px;background:var(--cartao)}
+details.det summary{cursor:pointer;padding:13px 16px;font-weight:600;list-style:none;display:flex;align-items:center;gap:10px}
+details.det summary::-webkit-details-marker{display:none}
+details.det summary::after{content:"›";margin-left:auto;transform:rotate(90deg);color:var(--suave);font-size:18px}
+details.det[open] summary::after{transform:rotate(-90deg)}
+details.det .corpo{padding:0 16px 16px;color:var(--suave);line-height:1.6}
+.vazio{padding:40px;text-align:center;color:var(--suave)}
+/* painel lateral do detalhe */
+.veu{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;z-index:20}
+.veu.on{display:block}
+.gaveta{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);background:var(--fundo);border-left:1px solid var(--linha);padding:26px 28px 40px;overflow:auto;transform:translateX(100%);transition:transform .2s;z-index:21}
+.gaveta.on{transform:none}
+.gaveta h2{font-size:22px;line-height:1.25;margin-top:4px}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.nums div{background:var(--cartao);border:1px solid var(--linha);border-radius:10px;padding:10px 12px}
+.nums b{display:block;font-family:var(--f-titulo);font-size:22px;margin-top:2px}
+.lin{display:grid;grid-template-columns:96px 1fr 52px;gap:12px;align-items:center;padding:7px 0;font-variant-numeric:tabular-nums}
+.lin.f{grid-template-columns:150px 1fr 48px 56px}
+.lin .bar{height:8px}
+.destaque-q{border:1px solid color-mix(in srgb,var(--aviso) 50%,transparent);background:color-mix(in srgb,var(--aviso) 10%,transparent);border-radius:10px;padding:11px 14px;margin:10px 0 4px;color:var(--texto)}
+.fechar{float:right}
+.ex{font-size:12px;color:var(--suave);text-align:center;margin:8px 0 0}
+@media (max-width:900px){nav{width:68px}.marca b,.item span,.item .n,.grupo{display:none}.marca{padding:0 4px 18px}.item{justify-content:center}main{padding:24px 18px}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="Seções">
+<div class="marca"><img src="data:image/png;base64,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" alt="Logo da Sonda"><b>Sonda</b></div>
+<div class="grupo">Análise</div>
+<button class="item on" data-tela="canal" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg><span>Meu canal</span></button>
+<button class="item" data-tela="nicho" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v2M21 12h-2"/></svg><span>Nicho</span></button>
+<div class="grupo">Busca</div>
+<button class="item" data-tela="candidatos" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/></svg><span>Candidatos</span><span class="n">851</span></button>
+<button class="item" data-tela="palavras" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h6"/></svg><span>Palavras-chave</span></button>
+<button class="item" data-tela="descobrir" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg><span>Descobrir</span></button>
+<div class="espaco"></div>
+<button class="item" data-tela="config" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.4 2.4-2.6-.6-.6-2.6z"/></svg><span>Configuração</span></button>
+<button class="item" data-tela="ajustes" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Ajustes</span></button>
+</nav>
+
+<main>
+<!-- MEU CANAL -->
+<section class="tela on" id="t-canal" aria-label="Meu canal">
+<div class="cab"><div><h1>Meu canal</h1><p class="sub">Dados de 07/11/2026 a 04/12/2026 · 28 dias</p></div>
+<div class="acoes"><button class="btn main" type="button"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>Atualizar</button><button class="btn" type="button">Gerar relatório</button></div></div>
+<div class="kpis" id="kpis-canal"></div>
+<div class="avisos">
+<div class="nota"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><div>Impressões registradas desde 25/11/2026 (10 dias); nos dias anteriores não houve nenhuma.</div></div>
+<div class="nota aviso"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><div>* Menos de 100 impressões no período: o CTR ainda diz pouco.</div></div>
+</div>
+<div class="painel"><div class="topo"><h2>Vídeos do período</h2><div class="seg" id="seg-canal"></div></div>
+<div class="rolar"><table><thead><tr><th>Vídeo</th><th>Tipo</th><th class="d">Impressões</th><th class="d">CTR</th><th class="d">Views</th><th>Retenção</th></tr></thead><tbody id="corpo-canal"></tbody></table></div></div>
+<p class="sub">Clique numa linha para ver a retenção e as fontes de tráfego do vídeo.</p>
+</section>
+
+<!-- NICHO -->
+<section class="tela" id="t-nicho" aria-label="Nicho">
+<div class="cab"><div><h1>Nicho</h1><p class="sub">64 canais na lista de acompanhamento</p></div>
+<div class="acoes"><button class="btn main" type="button">Ver outliers</button><button class="btn" type="button">Gerar relatório de outliers</button></div></div>
+<div class="kpis"><div class="kpi"><span class="rot">Canais na lista</span><div class="v">64</div></div><div class="kpi"><span class="rot">Outliers achados</span><div class="v">1.591</div><div class="n">vídeos muito acima da mediana do canal</div></div></div>
+<details class="det" id="lista-canais"><summary>Gerenciar a lista de canais</summary><div class="corpo">
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:6px"><div class="campo" style="flex:1;min-width:260px"><span class="rot">IDs de canais (UC...)</span><input placeholder="Um ou mais, separados por espaço ou vírgula"></div><button class="btn main" type="button">Adicionar canais</button><button class="btn perigo" type="button">Remover selecionados</button></div>
+<small>Adicionar confere cada canal na Data API: 1 unidade por canal. Canal que já está na lista não gasta.</small>
+<div class="rolar" style="margin-top:12px;border:1px solid var(--linha);border-radius:10px"><table style="min-width:520px"><thead><tr><th style="width:44px"></th><th>Canal</th><th>ID</th></tr></thead><tbody id="corpo-lista"></tbody></table></div>
+<p class="sub">Mostrando 6 de 64 canais.</p></div></details>
+<div class="painel"><div class="topo"><h2>Outliers</h2><div class="seg" id="seg-nicho"></div></div>
+<div class="rolar"><table><thead><tr><th class="d">Razão</th><th>Tipo</th><th class="d">Views</th><th>Publicado</th><th>Canal</th><th>Vídeo</th></tr></thead><tbody id="corpo-nicho"></tbody></table></div></div>
+<p class="sub">Razão = views do vídeo ÷ mediana do canal. Mostrando 8 de 1.591.</p>
+</section>
+
+<!-- CANDIDATOS -->
+<section class="tela" id="t-candidatos" aria-label="Candidatos">
+<div class="cab"><div><h1>Candidatos</h1><p class="sub">851 candidatos a decidir</p></div></div>
+<div class="nota"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><div>Canais achados pela descoberta. Marque as linhas e decida: <b>aprovar</b> põe o canal na lista de acompanhamento, <b>adiar</b> deixa para depois, <b>rejeitar</b> descarta para sempre. Decidir não gasta cota.</div></div>
+<div class="painel"><div class="topo"><span id="sel-cand" class="suave">Nenhum selecionado</span>
+<div class="acoes"><button class="btn main" id="ap" type="button" disabled>Aprovar</button><button class="btn" id="ad" type="button" disabled>Adiar</button><button class="btn perigo" id="rj" type="button" disabled>Rejeitar</button></div></div>
+<div class="rolar"><table><thead><tr><th style="width:44px"><input type="checkbox" id="todos-cand" aria-label="Marcar todos"></th><th>Situação</th><th class="d">Razão</th><th>Canal</th><th>Vídeo que chamou a atenção</th><th>Termos</th><th></th></tr></thead><tbody id="corpo-cand"></tbody></table></div></div>
+<p class="sub">Mostrando 8 de 851.</p>
+</section>
+
+<!-- PALAVRAS -->
+<section class="tela" id="t-palavras" aria-label="Palavras-chave">
+<div class="cab"><div><h1>Palavras-chave</h1><p class="sub">6 palavras cadastradas (3 em português, 3 em inglês)</p></div></div>
+<div class="painel"><div class="topo"><h2>Suas palavras</h2><button class="btn perigo" type="button">Remover palavras selecionadas</button></div>
+<div class="rolar"><table style="min-width:420px"><thead><tr><th style="width:44px"></th><th>Idioma</th><th>Palavra-chave</th></tr></thead><tbody id="corpo-pal"></tbody></table></div></div>
+<div class="cartao"><h3 style="margin-bottom:14px">Adicionar palavra</h3>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end"><div class="campo" style="flex:1;min-width:260px"><span class="rot">Nova palavra ou expressão</span><input></div><div class="seg" id="seg-idioma"></div><button class="btn main" type="button">Adicionar palavra</button></div></div>
+<div class="cartao"><h3>Sugestões</h3><p class="sub" style="margin-bottom:16px">Palavras que aparecem em 2 ou mais títulos dos outliers longos da lista de acompanhamento (até 10). [pt?] = idioma incerto, confira antes de cadastrar. Ler os canais gasta cota da Data API (a Sonda mostra o custo antes).</p>
+<div class="acoes" style="margin-bottom:18px"><button class="btn" type="button">Sugerir palavras</button></div>
+<div class="campo"><span class="rot">Sobre o que é o seu canal? (1 a 3 frases)</span><textarea></textarea><small>Termos iniciais: sugestões pelo tema do seu canal, a partir dos títulos dos seus vídeos (os que se repetem) e do que você escrever aqui sobre o canal. Nada entra sozinho. O outro idioma você adiciona à mão.</small></div>
+<div class="acoes" style="margin-top:12px"><button class="btn" type="button">Sugerir termos do meu canal</button></div>
+<div class="painel" style="margin-top:18px"><div class="rolar"><table style="min-width:420px"><thead><tr><th style="width:44px"></th><th>Sugestão</th><th class="d">Aparições</th></tr></thead><tbody id="corpo-sug"></tbody></table></div></div>
+<div class="acoes" style="margin-top:14px"><button class="btn main" type="button">Cadastrar sugestões marcadas</button></div></div>
+</section>
+
+<!-- DESCOBRIR -->
+<section class="tela" id="t-descobrir" aria-label="Descobrir">
+<div class="cab"><div><h1>Descobrir</h1><p class="sub">Busca canais do nicho pelas suas palavras-chave. Os achados vão para Candidatos.</p></div></div>
+<div class="nota aviso"><svg viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18v.01"/></svg><div>É a única parte que gasta a <b>cota de busca</b> do YouTube (100 por dia). A Sonda mostra o custo antes e não deixa passar do limite.</div></div>
+<div class="cartao"><h3 style="margin-bottom:16px">Parâmetros</h3>
+<div class="linha-campos"><div class="campo"><span class="rot">Período, em meses</span><input type="number" value="24"></div><div class="campo"><span class="rot">Tamanho de cada janela, em meses</span><input type="number" value="3"></div><div class="campo"><span class="rot">Mínimo de termos em que o canal apareceu</span><input type="number" value="1"></div></div>
+<div style="margin-top:18px"><span class="rot" style="display:block;margin-bottom:8px">Idioma das palavras</span><div class="seg" id="seg-idioma2"></div></div></div>
+<div class="cartao"><h3 style="margin-bottom:6px">Plano de hoje</h3><p class="sub" style="margin:0 0 14px">8 janelas de 3 meses, de 06/12/2024 a 06/12/2026, com as 6 palavras.</p>
+<div class="kpis"><div class="kpi"><span class="rot">Palavras</span><div class="v">6</div></div><div class="kpi"><span class="rot">Janelas</span><div class="v">8</div></div><div class="kpi"><span class="rot">Vai gastar</span><div class="v">48</div><div class="n">buscas</div></div><div class="kpi"><span class="rot">Restam hoje</span><div class="v">90</div><div class="n">limite 100, margem de 10%</div></div></div>
+<div class="cota"><i style="width:53%"></i></div><div class="sub" style="margin:0">48 de 90 buscas disponíveis (53%). Cabe no dia de hoje.</div>
+<div class="acoes" style="margin-top:18px"><button class="btn main" type="button">Descobrir candidatos</button></div></div>
+</section>
+
+<!-- CONFIGURAÇÃO -->
+<section class="tela" id="t-config" aria-label="Configuração">
+<div class="cab"><div><h1>Configuração</h1><p class="sub">Tudo pronto: o app já pode atualizar os dados do canal.</p></div></div>
+<details class="det"><summary>Como criar a chave e o client no Google Cloud</summary><div class="corpo">1. Abra o Console do Google Cloud e crie um projeto.<br>2. Ative a YouTube Data API v3 e a YouTube Analytics API.<br>3. Crie a chave de API e o client OAuth (tipo “app para computador”).<br>4. Baixe o JSON do client e volte aqui. <i>(Texto de exemplo: o do app real é o que já existe.)</i></div></details>
+<div class="passos">
+<div class="passo"><div class="bola ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><div class="cartao"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h3>1. Chave da Data API</h3><span class="estado-ok">Pronta</span></div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:14px"><div class="campo" style="flex:1;min-width:260px"><span class="rot">Cole a chave aqui</span><input type="password" placeholder="••••••••••••••••"><small>Salvar e testar faz 1 consulta à Data API (1 unidade de cota).</small></div><button class="btn" type="button">Salvar e testar</button></div></div></div>
+<div class="passo"><div class="bola ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><div class="cartao"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h3>2. Client OAuth</h3><span class="estado-ok">Recebido</span></div>
+<div class="solta" style="margin-top:14px">Arraste o arquivo JSON do client para cá ou <b style="color:var(--texto)">escolha o arquivo</b></div></div></div>
+<div class="passo"><div class="bola ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div><div class="cartao"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><h3>3. Login do canal</h3><span class="estado-ok">Feito</span></div>
+<p class="sub">No modo de teste do Google ele vale 7 dias; depois é só entrar de novo.</p><div class="acoes" style="margin-top:12px"><button class="btn" type="button">Entrar com o Google</button></div></div></div>
+<div class="passo"><div class="bola">4</div><div class="cartao"><h3>4. Impressões e CTR</h3>
+<p class="sub">Pede ao YouTube o relatório diário de impressões e CTR. Só é preciso uma vez, e vale fazer logo no começo, porque os dados só passam a existir depois disso.</p><div class="acoes" style="margin-top:12px"><button class="btn main" type="button">Ativar impressões e CTR</button></div></div></div>
+</div>
+</section>
+
+<!-- AJUSTES -->
+<section class="tela" id="t-ajustes" aria-label="Ajustes">
+<div class="cab"><div><h1>Ajustes</h1><p class="sub">Como a Sonda calcula e como ela aparece.</p></div></div>
+<div class="cartao"><h3>Poucos dados</h3><p class="sub" style="margin-bottom:16px">Poucos dados: o CTR de um vídeo com menos impressões que este número leva um asterisco (*), porque ainda diz pouco.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end"><div class="campo"><span class="rot">Limite de impressões</span><input type="number" value="100" style="width:180px"></div><button class="btn main" type="button">Salvar limite</button><button class="btn" type="button">Voltar ao padrão</button></div>
+<p class="sub" style="margin-top:12px">Hoje: abaixo de 100 impressões (valor padrão).</p></div>
+<div class="cartao"><h3>Aparência</h3><p class="sub" style="margin-bottom:16px">Escolha o tema e a cor de destaque. A mudança vale na hora e fica guardada.</p>
+<div style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end"><div class="campo"><span class="rot">Tema</span><select id="tema"><option value="neutro-escuro">Neutro escuro (padrão)</option><option value="neutro-claro">Neutro claro</option><option value="gabinete">Gabinete do Indizível</option></select></div>
+<div class="campo"><span class="rot">Cor de destaque</span><input type="color" id="cor" value="#6c8cff" aria-label="Cor de destaque"></div><button class="btn" type="button" id="restaurar">Restaurar padrão</button></div></div>
+</section>
+<p class="ex">Proposta visual (docs/proposta_telas.html). Os dados vêm dos prints do app de 06/12/2026. A seção Aparência, em Ajustes, é a novidade da proposta.</p>
+</main>
+</div>
+
+<div class="veu" id="veu"></div>
+<aside class="gaveta" id="gaveta" aria-label="Detalhe do vídeo" aria-hidden="true">
+<button class="btn fechar" id="fechar" type="button">Fechar</button>
+<span class="rot">Longo · 13:05 · youtu.be/QSw1A_PEGF8</span>
+<h2>Lovecraft inventou o horror cósmico? Os documentos respondem</h2>
+<div class="nums" id="nums"></div>
+<h3 style="margin:22px 0 8px">Retenção</h3>
+<div class="lin"><span class="rot">Momento</span><span class="rot">Ainda assistindo</span><span class="rot d">vs. parecidos</span></div>
+<div id="ret"></div>
+<div class="destaque-q"><b>Maior queda:</b> entre 0:24 e 0:31 (15 pontos de audiência).</div>
+<h3 style="margin:22px 0 8px">Fontes de tráfego</h3>
+<div class="lin f"><span class="rot">Fonte</span><span></span><span class="rot d">Views</span><span class="rot d">%</span></div>
+<div id="fon"></div>
+</aside>
+
+<script>
+const $=(s)=>document.querySelector(s);
+const nf=n=>n.toLocaleString('pt-BR');
+const canal=[
+['Lovecraft inventou o horror cósmico? Os documentos respondem','Longo',4657,'1,6%',493,26],
+['Muita gente conhece o Cthulhu sem nunca ter lido Lovecraft','Short',364,'0,3%',193,59],
+['O que Lovecraft criou de verdade: um universo indiferente','Short',402,'1,7%',154,52],
+['O nome do autor do livro proibido veio da infância de Lovecraft','Short',98,'3,1%*',111,38],
+['Necronomicon: real ou invenção? As cartas de Lovecraft respondem','Longo',1317,'0,9%',1,1],
+['Lovecraft admitiu em carta: o Necronomicon nunca existiu','-',29,'0,0%*',null,null],
+['A página 751 do Necronomicon existe nos contos de Lovecraft','-',10,'0,0%*',null,null],
+['O erro escondido na falsa biografia do Necronomicon','-',7,'0,0%*',null,null]];
+const pill=t=>t==='Longo'?'<span class="pill longo">Longo</span>':t==='Short'?'<span class="pill short">Short</span>':'<span class="pill neutra">—</span>';
+function seg(id,opcoes,atual,fn){const e=$(id);e.innerHTML='';opcoes.forEach(o=>{const b=document.createElement('button');b.type='button';b.textContent=o;b.className=o===atual?'on':'';b.setAttribute('aria-pressed',o===atual);b.onclick=()=>fn(o);e.appendChild(b)})}
+let fc='Todos';
+function desenharCanal(){
+ const es=canal.filter(r=>fc==='Todos'||(fc==='Longos'&&r[1]==='Longo')||(fc==='Shorts'&&r[1]==='Short'));
+ const imp=es.reduce((s,r)=>s+r[2],0),v=es.reduce((s,r)=>s+(r[4]||0),0),lg=es.filter(r=>r[1]==='Longo');
+ const k=[['Impressões',nf(imp),'no período'],['Views',nf(v),es.length+' vídeos'],['Retenção dos longos',lg.length?(lg.reduce((s,r)=>s+r[5],0)/lg.length).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'-','média simples dos longos']];
+ $('#kpis-canal').innerHTML=k.map(x=>`<div class="kpi"><span class="rot">${x[0]}</span><div class="v">${x[1]}</div><div class="n">${x[2]}</div></div>`).join('');
+ $('#corpo-canal').innerHTML=es.map((r,i)=>`<tr class="clic" data-i="${i}"><td class="tit">${r[0]}</td><td>${pill(r[1])}</td><td class="d">${nf(r[2])}</td><td class="d">${r[3]}</td><td class="d">${r[4]==null?'-':nf(r[4])}</td><td>${r[5]==null?'<span class="suave">-</span>':`<div class="ret"><div class="bar"><i style="width:${r[5]}%"></i></div><span>${r[5]}%</span></div>`}</td></tr>`).join('');
+ seg('#seg-canal',['Todos','Longos','Shorts'],fc,n=>{fc=n;desenharCanal()});
+}
+const nicho=[['1531,3x','Short',799358,'31/01/2025','Visions Of Horror','The Cthulhu Mythos - The Horror From The Sea'],['444,9x','Longo',762369,'21/09/2025','Miniature Mythos','Jurassic Park - Michael Crichton (Full Audiobook)'],['350,8x','Longo',141389,'25/01/2026','Cinema Unlocked','Every Cosmic Horror Movie That Will Break Your Mind'],['332,2x','Short',52650,'15/02/2024','The Dredged','The King in Yellow in True Detective S4?! #lovecraft #shorts'],['191,3x','Longo',8106380,'02/04/2026','quack doc','What Dying From Every Deadly Disease Feels Like'],['186,3x','Short',31756,'30/07/2025','Titio dos Livros','cachorro roubado livro #leitores #booktok #livros #pets'],['174,2x','Longo',167470,'24/10/2022','Os livros e filmes da Bá','FILME A PROFECIA (The Omen), 1976, legendado.'],['142,7x','Short',122014,'31/01/2023','Cosmic and Body Horror','Orphan of Kos, Bloodborne Short']];
+let fn='Todos';
+function desenharNicho(){
+ const es=nicho.filter(r=>fn==='Todos'||(fn==='Longos'&&r[1]==='Longo')||(fn==='Shorts'&&r[1]==='Short'));
+ $('#corpo-nicho').innerHTML=es.map(r=>`<tr><td class="d razao">${r[0]}</td><td>${pill(r[1])}</td><td class="d">${nf(r[2])}</td><td class="suave">${r[3]}</td><td>${r[4]}</td><td class="tit">${r[5]}</td></tr>`).join('');
+ seg('#seg-nicho',['Todos','Longos','Shorts'],fn,n=>{fn=n;desenharNicho()});
+}
+$('#corpo-lista').innerHTML=[['Zax Hawk','UCFYEv2N86m2q4hH1rJxulOQ'],['Lopzin','UCJe6On7No_GBQs_H-dASa0w'],['A Caixa dos Contos','UCrAcd8HxBhKRGtv8id5Snqw'],['Walls of Horror','UCLH2IeXOh9f1HOOSeVUNbAw'],['Contos da Meia-Noite','UC3cDXr8t2fLKGHNGl7eej5A'],['Davi Benincasa','UCFIMljaiC82ZPyRilseX47Q']].map(r=>`<tr><td><input type="checkbox" aria-label="Selecionar ${r[0]}"></td><td>${r[0]}</td><td class="suave" style="font-family:'Courier Prime',monospace;font-size:12px">${r[1]}</td></tr>`).join('');
+const cand=[['Adiado','882,8x','Nightbyte','Real-Life COSMIC HORROR CREATURES',['lovecraft','cosmic horror']],['Adiado','314,3x','Eldritch Chronicles','DEPTHS OF DREAD | A Cosmic Horror Short Film',['cosmic horror']],['Adiado','260,4x','Echoes Of Terror','The Signal That Shouldn’t exist. Cosmic Horror Short Film',['cosmic horror']],['Adiado','236,9x','The Science Sphere','3D to 13D: The Descent Into Cosmic Horror (AI-Generated)',['horror cósmico','cosmic horror']],['Adiado','180,1x','KENDRAGO','La ENTIDAD que solo DIOS podría DERROTAR | AZATHOTH',['mitos de cthulhu']],['Novo','88,2x','Lukas Ardewan','The Entire Earth is Flooded - Cosmic Horror Short Film',['horror cósmico','cosmic horror']],['Novo','83,1x','DarkHistory','Lovecraft Não Criou Monstros… Criou Medo',['lovecraft']],['Novo','77,8x','YHMaster','As Criaturas mais PERTURBADORAS do Universo de Lovecraft!',['lovecraft']]];
+$('#corpo-cand').innerHTML=cand.map(r=>`<tr><td><input type="checkbox" class="sel" aria-label="Selecionar ${r[2]}"></td><td><span class="pill ${r[0]==='Novo'?'novo':'adiado'}">${r[0]}</span></td><td class="d razao">${r[1]}</td><td>${r[2]}</td><td class="tit">${r[3]}</td><td>${r[4].map(t=>`<span class="chip">${t}</span>`).join('')}</td><td><button class="btn" type="button" style="min-height:34px;padding:0 12px">Abrir</button></td></tr>`).join('');
+function contar(){const n=document.querySelectorAll('.sel:checked').length;$('#sel-cand').textContent=n?n+(n>1?' selecionados':' selecionado'):'Nenhum selecionado';['ap','ad','rj'].forEach(i=>$('#'+i).disabled=!n)}
+document.querySelectorAll('.sel').forEach(c=>c.onchange=contar);
+$('#todos-cand').onchange=e=>{document.querySelectorAll('.sel').forEach(c=>c.checked=e.target.checked);contar()};
+$('#corpo-pal').innerHTML=[['pt','lovecraft'],['pt','horror cósmico'],['pt','mitos de cthulhu'],['en','lovecraft'],['en','cosmic horror'],['en','cthulhu mythos']].map(r=>`<tr><td><input type="checkbox" aria-label="Selecionar ${r[1]} (${r[0]})"></td><td><span class="pill neutra">${r[0]}</span></td><td>${r[1]}</td></tr>`).join('');
+$('#corpo-sug').innerHTML=[['azathoth',3],['terror cósmico',2],['cosmic horror short film',2]].map(r=>`<tr><td><input type="checkbox" aria-label="Marcar ${r[0]}"></td><td>${r[0]}</td><td class="d">${r[1]}</td></tr>`).join('');
+let i2='Todos';function s2(){seg('#seg-idioma2',['Todos','PT','EN'],i2,n=>{i2=n;s2()})}s2();
+(function(){let a='PT';function f(){seg('#seg-idioma',['PT','EN'],a,n=>{a=n;f()})}f()})();
+/* navegação */
+document.querySelectorAll('.item').forEach(b=>b.onclick=()=>{document.querySelectorAll('.item').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.tela').forEach(t=>t.classList.toggle('on',t.id==='t-'+b.dataset.tela));fechar();window.scrollTo(0,0)});
+/* gaveta */
+const gav=$('#gaveta'),veu=$('#veu');
+function abrir(){$('#nums').innerHTML=[['Impressões','4.657'],['CTR','1,6%'],['Views','493'],['Duração média','3:27'],['Retenção média','26%'],['Inscritos','3']].map(x=>`<div><span class="rot">${x[0]}</span><b>${x[1]}</b></div>`).join('');
+ $('#ret').innerHTML=[['0:15',78,29],['0:30',51,29],['1:00',36,34],['1:30',33,42],['Meio (6:32)',26,45],['Fim (13:05)',17,24]].map(r=>`<div class="lin"><span>${r[0]}</span><div class="bar"><i style="width:${r[1]}%"></i></div><span class="d">${r[1]}% <span class="suave">· ${r[2]}</span></span></div>`).join('');
+ $('#fon').innerHTML=[['Inscritos (início e inscrições)',422,85.6],['Vídeos relacionados',24,4.9],['Páginas de canal',24,4.9],['Busca do YouTube',10,2.0],['Playlists',7,1.4],['Sites externos',3,0.6],['Outras páginas do YouTube',2,0.4],['Direto ou desconhecido',1,0.2]].map(r=>`<div class="lin f"><span style="font-size:13px">${r[0]}</span><div class="bar"><i style="width:${r[2]}%;background:var(--destaque2)"></i></div><span class="d">${r[1]}</span><span class="d suave">${r[2].toLocaleString('pt-BR',{minimumFractionDigits:1})}%</span></div>`).join('');
+ gav.classList.add('on');veu.classList.add('on');gav.setAttribute('aria-hidden','false')}
+function fechar(){gav.classList.remove('on');veu.classList.remove('on');gav.setAttribute('aria-hidden','true')}
+$('#corpo-canal').addEventListener('click',e=>{if(e.target.closest('tr.clic'))abrir()});
+$('#fechar').onclick=fechar;veu.onclick=fechar;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')fechar()});
+/* temas */
+const raiz=document.documentElement,tema=$('#tema'),cor=$('#cor');
+const DEST={'neutro-escuro':'#6c8cff','neutro-claro':'#3b5bdb','gabinete':'#b08d3c'};
+function textoSobre(h){const n=parseInt(h.slice(1),16),f=c=>{c/=255;return c<=.03928?c/12.92:Math.pow((c+.055)/1.055,2.4)};const L=.2126*f(n>>16)+.7152*f((n>>8)&255)+.0722*f(n&255);return L>.4?'#10131A':'#FFFFFF'}
+function trocarTema(){raiz.setAttribute('data-tema',tema.value);raiz.style.removeProperty('--destaque');raiz.style.removeProperty('--no-destaque');cor.value=DEST[tema.value]}
+tema.onchange=trocarTema;
+cor.oninput=()=>{raiz.style.setProperty('--destaque',cor.value);raiz.style.setProperty('--no-destaque',textoSobre(cor.value))};
+$('#restaurar').onclick=()=>{tema.value='neutro-escuro';trocarTema()};
+desenharCanal();desenharNicho();
+</script>
+</body>
+</html>

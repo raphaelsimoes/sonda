@@ -53,6 +53,7 @@ def _tela(user: User, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app, "carregar_relatorio", _relatorio)
     monkeypatch.setattr(composicao, "estado_da_configuracao", lambda: ESTADO["atual"])
     monkeypatch.setattr(composicao, "registro_consumo", lambda: _RegistroFalso())
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: _AjustesFalsos())
     monkeypatch.setattr(composicao, "configuracao", lambda: _ConfigFalsa())
     ESTADO["atual"] = TUDO_PRONTO
 
@@ -1183,3 +1184,21 @@ async def test_titulos_que_sao_so_ids_nao_viram_sugestao(
     await asyncio.sleep(0.5)
 
     await user.should_see("Sem sinal suficiente para sugerir.")
+
+
+async def test_a_pagina_aplica_o_tema_guardado_e_o_padrao_e_neutro(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sonda.apresentacao.aparencia import aparencia_do_usuario
+
+    ajustes = _AjustesFalsos()
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: ajustes)
+    assert aparencia_do_usuario() == ("neutro-escuro", None)
+
+    ajustes.valores.update({"tema": "gabinete", "cor_de_destaque": "#F5D90A"})
+    assert aparencia_do_usuario() == ("gabinete", "#F5D90A")
+    ajustes.valores.update({"tema": "lixo", "cor_de_destaque": "azul"})
+    assert aparencia_do_usuario() == ("neutro-escuro", None)
+
+    await user.open("/")  # a página abre com o tema aplicado, sem quebrar
+    await user.should_see("Sonda")
