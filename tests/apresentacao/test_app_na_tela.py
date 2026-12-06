@@ -9,7 +9,8 @@ from nicegui.events import GenericEventArguments
 from nicegui.testing import User
 
 from sonda import composicao
-from sonda.apresentacao import app
+from sonda.apresentacao import app, painel_descobrir
+from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta
 from sonda.apresentacao.tarefa_na_tela import Desfecho
 from sonda.dominio.candidatos import Candidato, Decisao
 from sonda.dominio.desempenho import DesempenhoVideo
@@ -51,6 +52,8 @@ def _relatorio() -> RelatorioCanal:
 def _tela(user: User, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app, "carregar_relatorio", _relatorio)
     monkeypatch.setattr(composicao, "estado_da_configuracao", lambda: ESTADO["atual"])
+    monkeypatch.setattr(composicao, "registro_consumo", lambda: _RegistroFalso())
+    monkeypatch.setattr(composicao, "configuracao", lambda: _ConfigFalsa())
     ESTADO["atual"] = TUDO_PRONTO
 
     # Uma página definida aqui: ao fim de cada teste o NiceGUI tira do sys.modules o módulo da
@@ -963,3 +966,150 @@ async def test_cadastrar_sugestoes_marcadas(user: User, nicho_com_sugestoes: dic
 
     assert any(p.termo == escolhida["termo"] for p in palavras.itens)
     await user.should_see(f"Cadastrada: [{'pt'}] {escolhida['termo']}")
+
+
+# --- Aba Descobrir (a única que gasta a cota de busca) -------------------------------------
+
+
+class _CotaFalsa:
+    limite_buscas_dia = 100
+    margem_seguranca = 0.10
+
+
+_ConfigFalsa.cota = _CotaFalsa()  # a aba Descobrir lê o saldo de buscas em toda página
+
+
+class _ConfigComCota(_ConfigFalsa):
+    pass
+
+
+class _RegistroFalso:
+    def __init__(self, usadas: int = 0) -> None:
+        self.usadas = usadas
+
+    def buscas_do_dia(self, dia) -> int:
+        return self.usadas
+
+
+class _DescobrirFalso:
+    """Substitui `descobrir_candidatos`: guarda a chamada e põe um candidato na fila."""
+
+    def __init__(self, fila: dict | None = None, erro: Exception | None = None) -> None:
+        self.chamadas: list[dict] = []
+        self.fila, self.erro = fila, erro
+
+    def __call__(self, **kwargs) -> ResultadoDescoberta:
+        self.chamadas.append(kwargs)
+        if self.erro:
+            raise self.erro
+        achado = _candidato("N", 7.0)
+        if self.fila is not None:
+            self.fila["candidatos"].itens.append(achado)
+        return ResultadoDescoberta(8, [achado], [])
+
+
+@pytest.fixture
+def busca(monkeypatch: pytest.MonkeyPatch, palavras: _PalavrasFalsas) -> dict:
+    registro = _RegistroFalso()
+    monkeypatch.setattr(composicao, "configuracao", lambda: _ConfigComCota())
+    monkeypatch.setattr(composicao, "registro_consumo", lambda: registro)
+    monkeypatch.setattr(composicao, "agora", lambda: datetime(2026, 12, 6, 12, tzinfo=UTC))
+    monkeypatch.setattr(composicao, "fonte_de_busca", lambda: object())
+    monkeypatch.setattr(composicao, "fonte_de_candidatos", lambda: object())
+    falso = _DescobrirFalso()
+    monkeypatch.setattr(painel_descobrir, "descobrir_candidatos", falso)
+    return {"registro": registro, "descobrir": falso, "palavras": palavras}
+
+
+async def test_aba_descobrir_mostra_o_plano_sem_gastar_nada(user: User, busca: dict) -> None:
+    await user.open("/")
+
+    await user.should_see("Descobrir")
+    await user.should_see("Vai gastar 8 buscas. Hoje restam 90 (limite 100, margem de segurança de 10%).")
+    assert busca["descobrir"].chamadas == []
+
+
+async def test_descobrir_pede_confirmacao_repetindo_o_custo_antes_de_buscar(user: User, busca: dict) -> None:
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Descobrir candidatos").click()
+
+    await user.should_see("cota de busca")
+    assert busca["descobrir"].chamadas == []
+
+
+async def test_confirmar_busca_mostra_o_resultado_e_enche_a_fila_de_candidatos(
+    user: User, busca: dict, fila: dict
+) -> None:
+    busca["descobrir"].fila = fila
+    await user.open("/")
+    user.find(kind=ui.button, content="Descobrir candidatos").click()
+
+    user.find(kind=ui.button, content="Sim, buscar").click()
+    await asyncio.sleep(1.5)
+
+    (chamada,) = busca["descobrir"].chamadas
+    assert chamada["buscas_disponiveis"] == 90 and chamada["minimo_termos"] == 1
+    assert [p.termo for p in chamada["palavras"]] == ["lovecraft"]
+    await user.should_see("Pronto: 8 buscas feitas.")
+    await user.should_see("1 candidato novo ou atualizado. Decida na aba Candidatos.")
+    assert "N" in [l["canal_id"] for l in _tabela_de_candidatos(user).rows]
+
+
+async def test_plano_que_nao_cabe_no_saldo_bloqueia_o_botao(user: User, busca: dict) -> None:
+    busca["registro"].usadas = 85
+
+    await user.open("/")
+
+    await user.should_see("Não cabe no saldo de hoje: 8 buscas e restam 5.")
+    (botao,) = user.find(kind=ui.button, content="Descobrir candidatos").elements
+    assert not botao.enabled
+
+
+async def test_sem_palavras_manda_cadastrar_e_bloqueia(user: User, busca: dict) -> None:
+    busca["palavras"].itens.clear()
+
+    await user.open("/")
+
+    await user.should_see("Nenhuma palavra cadastrada para este idioma. Cadastre na aba Palavras-chave.")
+    (botao,) = user.find(kind=ui.button, content="Descobrir candidatos").elements
+    assert not botao.enabled
+
+
+async def test_numero_invalido_no_periodo_explica_e_bloqueia(user: User, busca: dict) -> None:
+    await user.open("/")
+
+    user.find(marker="periodo-em-meses").clear()
+    await asyncio.sleep(1.5)
+
+    await user.should_see("Use números inteiros de 1 em diante")
+    (botao,) = user.find(kind=ui.button, content="Descobrir candidatos").elements
+    assert not botao.enabled
+
+
+async def test_erro_da_busca_vira_mensagem_e_libera_o_botao(user: User, busca: dict) -> None:
+    busca["descobrir"].erro = ErroSonda("A cota de busca do YouTube acabou por hoje.")
+    await user.open("/")
+    user.find(kind=ui.button, content="Descobrir candidatos").click()
+
+    user.find(kind=ui.button, content="Sim, buscar").click()
+    await asyncio.sleep(1.5)
+
+    await user.should_see("A cota de busca do YouTube acabou por hoje.")
+    (botao,) = user.find(kind=ui.button, content="Descobrir candidatos").elements
+    assert botao.enabled
+
+
+async def test_configuracao_quebrada_nao_derruba_a_janela_e_bloqueia_o_descobrir(
+    user: User, busca: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def quebrada():
+        raise ErroSonda("O arquivo de configuração está com erro.")
+
+    monkeypatch.setattr(composicao, "configuracao", quebrada)
+
+    await user.open("/")
+
+    await user.should_see("O arquivo de configuração está com erro.")
+    (botao,) = user.find(kind=ui.button, content="Descobrir candidatos").elements
+    assert not botao.enabled

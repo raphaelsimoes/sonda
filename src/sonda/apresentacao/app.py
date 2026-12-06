@@ -18,6 +18,7 @@ from sonda.apresentacao.detalhe_do_video import montar_detalhe
 from sonda.apresentacao.painel_ajustes import painel_ajustes
 from sonda.apresentacao.painel_candidatos import painel_candidatos
 from sonda.apresentacao.painel_configuracao import painel_configuracao
+from sonda.apresentacao.painel_descobrir import painel_descobrir
 from sonda.apresentacao.painel_detalhe import desenhar_detalhe
 from sonda.apresentacao.painel_nicho import estado_do_nicho, painel_nicho
 from sonda.apresentacao.painel_palavras import painel_palavras
@@ -125,6 +126,7 @@ def _pagina() -> None:
         aba_nicho = ui.tab("Nicho")
         aba_candidatos = ui.tab("Candidatos")
         aba_palavras = ui.tab("Palavras-chave")
+        aba_descobrir = ui.tab("Descobrir")
         aba_configuracao = ui.tab("Configuração")
         aba_ajustes = ui.tab("Ajustes")
     # Enquanto falta algo na configuração, o app abre direto nela.
@@ -136,9 +138,11 @@ def _pagina() -> None:
             dados_do_nicho = estado_do_nicho()
             recarregar_nicho = painel_nicho(lambda pasta: abrir_pasta(pasta), dados_do_nicho)
         with ui.tab_panel(aba_candidatos):
-            painel_candidatos(ao_mudar_a_lista=recarregar_nicho)
+            recarregar_candidatos = painel_candidatos(ao_mudar_a_lista=recarregar_nicho)
         with ui.tab_panel(aba_palavras):
             painel_palavras(dados_do_nicho, ao_ler_outliers=recarregar_nicho)
+        with ui.tab_panel(aba_descobrir):
+            painel_descobrir(ao_achar_candidatos=recarregar_candidatos)
         with ui.tab_panel(aba_configuracao):
             painel_configuracao()
         with ui.tab_panel(aba_ajustes):

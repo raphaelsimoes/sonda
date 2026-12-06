@@ -42,8 +42,11 @@ def tarefa_decidir(ids: list[str], decisao: Decisao) -> Tarefa:
     return tarefa
 
 
-def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> None:
-    """Desenha a aba; `ao_mudar_a_lista` avisa a aba Nicho que a lista de acompanhamento mudou."""
+def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> Callable[[], None]:
+    """Desenha a aba e devolve a função que refaz a fila (usada quando a descoberta acha canais).
+
+    `ao_mudar_a_lista` avisa a aba Nicho que a lista de acompanhamento mudou.
+    """
     situacao = SituacaoDaTarefa()
     refs: dict = {"tabela": None}
 
@@ -130,3 +133,4 @@ def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> None:
 
     ajustar_botoes()
     ui.timer(0.5, ajustar_botoes)
+    return fila.refresh
