@@ -14,6 +14,7 @@ packages = [{ include = "sonda", from = "src" }]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["nicegui_main_file: arquivo principal do NiceGUI nos testes de tela (vazio: nenhum)"]
 
 [build-system]
 requires = ["poetry-core>=2.0.0,<3.0.0"]

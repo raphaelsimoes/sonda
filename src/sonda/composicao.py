@@ -50,7 +50,12 @@ from sonda.infraestrutura.youtube.certificados import (
 )
 from sonda.infraestrutura.youtube.data_api import FonteDataApi
 from sonda.infraestrutura.youtube.login import fazer_login as _fazer_login
-from sonda.infraestrutura.youtube.login import localizar_cliente, obter_credenciais
+from sonda.infraestrutura.youtube.login import (
+    LoginAusente,
+    LoginVencido,
+    localizar_cliente,
+    obter_credenciais,
+)
 from sonda.infraestrutura.youtube.rede import explicar_erro_de_rede as _explicar_erro_de_rede
 from sonda.infraestrutura.youtube.relatorios_em_lote import RelatoriosEmLote
 from sonda.infraestrutura.youtube.transporte import TransporteGoogle
@@ -79,6 +84,11 @@ def confiar_nos_certificados_do_windows() -> None:
         _confiar_nos_certificados(CAMINHO_PACOTE_DE_CERTIFICADOS)
     except OSError:
         pass
+
+
+def precisa_refazer_login(erro: BaseException) -> bool:
+    """O erro some se o usuário entrar de novo (login vencido ou nunca feito)."""
+    return isinstance(erro, (LoginVencido, LoginAusente))
 
 
 def explicar_erro_de_rede(erro: BaseException) -> str | None:

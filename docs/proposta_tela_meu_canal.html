@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sonda · Meu canal (proposta visual)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Courier+Prime:wght@400;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0E1412;color:#D9CBA6;font-family:'Inter',sans-serif}
+button{font-family:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:2px solid #D9CBA6;outline-offset:2px}
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+nav{flex:1 1 210px;max-width:250px;min-width:200px;background:#0A0F0D;border-right:1px solid #24352E;padding:28px 16px;display:flex;flex-direction:column;gap:6px}
+.logo{padding:0 12px 24px}
+.logo b{font-family:'Cormorant Garamond',serif;font-size:30px;letter-spacing:.02em;display:block;line-height:1}
+.logo span,.rot{font-family:'Courier Prime',monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.logo span{color:#B08D3C;display:block;margin-top:6px}
+.nav{display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;color:#A9B3A4;text-decoration:none;font-size:14px}
+.nav:hover{background:#1C2B25}
+.nav.on{background:#1C2B25;color:#D9CBA6;font-weight:600;box-shadow:inset 3px 0 0 #B08D3C}
+.nav svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav.on svg{stroke:#B08D3C}
+.breve{margin-left:auto;font-family:'Courier Prime',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;border:1px solid #35493F;border-radius:20px;padding:2px 7px}
+main{flex:999 1 560px;min-width:0;padding:32px 40px;display:flex;flex-direction:column;gap:24px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px}
+h1,h2{font-family:'Cormorant Garamond',serif;font-weight:700;margin:0}
+h1{font-size:40px;line-height:1.1}
+h2{font-size:24px}
+.estado{margin:6px 0 0;font-family:'Courier Prime',monospace;font-size:13px;color:#A9B3A4}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid #35493F;background:transparent;color:#D9CBA6;font-size:14px;font-weight:500}
+.btn.main{background:#B08D3C;border-color:#B08D3C;color:#0E1412;font-weight:600}
+.btn svg{width:16px;height:16px;fill:none;stroke:#0E1412;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px}
+.kpi{background:#1C2B25;border:1px solid #24352E;border-radius:12px;padding:18px 20px}
+.kpi .rot{color:#A9B3A4;display:block}
+.kpi .v{font-family:'Cormorant Garamond',serif;font-weight:700;font-size:38px;line-height:1.1;margin-top:8px}
+.kpi .n{font-size:12px;color:#A9B3A4;margin-top:4px}
+.caixa{background:#121C18;border:1px solid #24352E;border-radius:12px;overflow:hidden}
+.topo{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:16px 16px 12px}
+.seg{display:flex;background:#0A0F0D;border:1px solid #24352E;border-radius:10px;padding:3px;gap:2px}
+.seg button{min-height:36px;padding:0 16px;border:0;border-radius:7px;font-size:13px;font-weight:600;background:transparent;color:#D9CBA6}
+.seg button.on{background:#B08D3C;color:#0E1412}
+.rolar{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;min-width:720px}
+th,td{padding:14px 16px;text-align:left}
+th{font-family:'Courier Prime',monospace;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#A9B3A4;font-weight:400;border-top:1px solid #24352E;border-bottom:1px solid #24352E}
+td{border-bottom:1px solid #1C2B25;font-variant-numeric:tabular-nums}
+tr.l:hover td{background:#16211C}
+.d{text-align:right}
+.t{font-weight:500;max-width:340px}
+.pill{display:inline-block;font-family:'Courier Prime',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;border-radius:20px;padding:3px 10px}
+.pill.longo{color:#E0BC63;border:1px solid #6B5622;background:#241E0E}
+.pill.short{color:#8FD0BC;border:1px solid #2F5A4D;background:#0F211B}
+.ret{display:flex;align-items:center;gap:10px;min-width:150px}
+.bar{flex:1;height:6px;border-radius:3px;background:#24352E;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px}
+.ret span{width:40px;text-align:right}
+aside{display:flex;gap:12px;align-items:flex-start;background:#1C2B25;border:1px solid #24352E;border-radius:10px;padding:14px 16px;font-size:13px;color:#A9B3A4;line-height:1.5}
+aside svg{flex:none;width:18px;height:18px;margin-top:1px;fill:none;stroke:#B08D3C;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ex{font-size:12px;color:#A9B3A4;text-align:center}
+</style>
+</head>
+<body>
+<div class="app">
+<nav aria-label="Seções">
+<div class="logo"><b>Sonda</b><span>Gabinete do Indizível</span></div>
+<a class="nav on" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg>Meu canal</a>
+<a class="nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-5-5"/></svg>Outliers do nicho<span class="breve">em breve</span></a>
+<a class="nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>Ajustes</a>
+</nav>
+<main>
+<header>
+<div><h1>Meu canal</h1><p class="estado">Dados de 07/11/2026 a 04/12/2026 · 28 dias</p></div>
+<div class="btns">
+<button class="btn main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg>Atualizar</button>
+<button class="btn" type="button">Gerar relatório</button>
+</div>
+</header>
+<section class="kpis" id="kpis" aria-label="Resumo do período"></section>
+<section class="caixa" aria-label="Vídeos">
+<div class="topo"><h2>Vídeos do período</h2>
+<div class="seg" role="group" aria-label="Filtrar por tipo" id="seg"></div></div>
+<div class="rolar"><table>
+<thead><tr><th scope="col">Vídeo</th><th scope="col">Tipo</th><th scope="col" class="d">Impressões</th><th scope="col" class="d">CTR</th><th scope="col" class="d">Views</th><th scope="col">Retenção</th></tr></thead>
+<tbody id="corpo"></tbody></table></div>
+</section>
+<aside><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.01"/></svg><div>* Menos de 100 impressões no período: o CTR ainda diz pouco. Short e vídeo longo não se comparam.</div></aside>
+<p class="ex">Proposta visual com dados de exemplo (só 2.325 impressões × 1,9% = 44 cliques vem dos dados reais). Nada aqui é desempenho real do canal.</p>
+</main>
+</div>
+<script>
+const dados=[
+{t:'Dossiê 02 · O Necronomicon existe?',tipo:'Longo',imp:2325,c:44,v:493,r:26},
+{t:'Dossiê 01 · Lovecraft inventou o horror cósmico',tipo:'Longo',imp:1840,c:59,v:312,r:31},
+{t:'Short · Abdul Alhazred',tipo:'Short',imp:410,c:17,v:1204,r:64},
+{t:'Short · O nome que não se diz',tipo:'Short',imp:88,c:3,v:96,r:58},
+{t:'Short · Sonhos do abismo',tipo:'Short',imp:23,c:4,v:41,r:49,poucos:1}];
+const nf=n=>n.toLocaleString('pt-BR');
+const pc=(x,d)=>x.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d})+'%';
+const soma=(a,k)=>a.reduce((s,x)=>s+x[k],0);
+let filtro='Todos';
+function desenhar(){
+ const es=dados.filter(d=>filtro==='Todos'||(filtro==='Longos'&&d.tipo==='Longo')||(filtro==='Shorts'&&d.tipo==='Short'));
+ const lg=es.filter(d=>d.tipo==='Longo'),imp=soma(es,'imp');
+ const k=[['Impressões',nf(imp),'no período'],['CTR médio',imp?pc(soma(es,'c')/imp*100,1):'-','ponderado pelas impressões'],['Views',nf(soma(es,'v')),es.length+' vídeos'],['Retenção dos longos',lg.length?pc(soma(lg,'r')/lg.length,1):'-','média dos vídeos longos']];
+ document.getElementById('kpis').innerHTML=k.map(x=>`<div class="kpi"><span class="rot">${x[0]}</span><div class="v">${x[1]}</div><div class="n">${x[2]}</div></div>`).join('');
+ document.getElementById('corpo').innerHTML=es.map(d=>`<tr class="l"><td class="t">${d.t}</td><td><span class="pill ${d.tipo==='Longo'?'longo':'short'}">${d.tipo}</span></td><td class="d">${nf(d.imp)}</td><td class="d">${pc(d.c/d.imp*100,1)}${d.poucos?'*':''}</td><td class="d">${nf(d.v)}</td><td><div class="ret"><div class="bar"><i style="width:${d.r}%;background:${d.tipo==='Longo'?'#B08D3C':'#5E9C8A'}"></i></div><span>${d.r}%</span></div></td></tr>`).join('');
+ const seg=document.getElementById('seg');seg.innerHTML='';
+ ['Todos','Longos','Shorts'].forEach(n=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.className=n===filtro?'on':'';b.setAttribute('aria-pressed',n===filtro);b.onclick=()=>{filtro=n;desenhar()};seg.appendChild(b)});
+}
+desenhar();
+</script>
+</body>
+</html>
