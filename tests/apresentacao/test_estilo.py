@@ -82,13 +82,29 @@ def test_o_estilo_so_usa_classes_de_texto_e_espacamento_do_quasar() -> None:
     permitidas = re.compile(
         r"^(text-(h[1-6]|subtitle[12]|body[12]|caption|overline|(%s)(-\d+)?)"
         r"|q-m[tblrxya]-(none|xs|sm|md|lg|xl)|q-p[tblrxya]-(none|xs|sm|md|lg|xl)"
-        r"|w-full|w-96|max-w-md|items-center|justify-end|justify-between)$" % CORES_DO_QUASAR
+        r"|w-full|w-96|max-w-md|items-center|justify-end|justify-between"
+        r"|sonda-[a-z0-9-]+)$" % CORES_DO_QUASAR  # sonda-*: classe própria, definida em assets/sonda.css
     )
     for nome, valor in _constantes_de_texto().items():
         if nome.startswith("PROP_") or nome in {"TAMANHO_DO_SPINNER"}:
             continue
         for classe in valor.split():
             assert permitidas.match(classe), f"{nome}: '{classe}' não é uma classe padrão prevista"
+
+
+def test_toda_classe_sonda_do_estilo_esta_definida_no_css() -> None:
+    css = (PASTA / "assets" / "sonda.css").read_text(encoding="utf-8")
+    usadas = {
+        classe
+        for nome, valor in _constantes_de_texto().items()
+        if not nome.startswith("PROP_")
+        for classe in valor.split()
+        if classe.startswith("sonda-")
+    }
+
+    assert usadas, "o estilo deveria ter classes sonda-*"
+    for classe in sorted(usadas):
+        assert re.search(rf"\.{re.escape(classe)}(?![a-z0-9-])", css), f".{classe} não está definida em sonda.css"
 
 
 def test_os_nomes_do_estilo_que_as_telas_usam_existem() -> None:
@@ -98,5 +114,7 @@ def test_os_nomes_do_estilo_que_as_telas_usam_existem() -> None:
         "LARGURA_TOTAL", "CAIXA_DE_TEXTO", "CAMPO_LARGO", "LINHA_CENTRALIZADA", "LINHA_A_DIREITA",
         "PROP_BOTAO_SECUNDARIO", "PROP_BOTAO_DE_ALERTA", "PROP_ICONE_PRONTO", "PROP_ICONE_PENDENTE",
         "PROP_ENVIO_DE_JSON", "PROP_DIALOGO_LARGO", "PROP_BARRA", "TAMANHO_DO_SPINNER", "TAMANHO_DA_JANELA",
+        "PROP_MENU_LATERAL", "MARCA", "LOGO", "MARCA_NOME", "GRUPO_DO_MENU", "ITEM_DO_MENU",
+        "ITEM_DO_MENU_ATIVO", "ICONE_DO_MENU", "CONTADOR_DO_MENU", "ESPACO_FLEXIVEL", "CONTEUDO",
     ):
         assert hasattr(estilo, nome), nome

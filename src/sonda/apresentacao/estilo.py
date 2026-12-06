@@ -39,6 +39,19 @@ PROP_ENVIO_DE_JSON = "accept=.json flat"
 PROP_DIALOGO_LARGO = "full-width"
 PROP_BARRA = "rounded"
 
+# --- Estrutura da janela (nomes de papel; as regras ficam em assets/sonda.css) ----------------
+PROP_MENU_LATERAL = "width=236 bordered"
+MARCA = "sonda-marca items-center"
+LOGO = "sonda-logo"
+MARCA_NOME = "sonda-marca-nome"
+GRUPO_DO_MENU = "sonda-grupo-do-menu"
+ITEM_DO_MENU = "sonda-item-do-menu"
+ITEM_DO_MENU_ATIVO = "sonda-item-do-menu sonda-item-do-menu-ativo"
+ICONE_DO_MENU = "sonda-icone-do-menu"
+CONTADOR_DO_MENU = "sonda-contador"
+ESPACO_FLEXIVEL = "sonda-espaco-flexivel"
+CONTEUDO = "sonda-conteudo"
+
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"
 TAMANHO_DA_JANELA = (1100, 720)

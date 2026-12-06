@@ -10,6 +10,7 @@ from nicegui.testing import User
 
 from sonda import composicao
 from sonda.apresentacao import app, painel_descobrir
+from sonda.apresentacao.menu_na_tela import marcador_do_menu
 from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta
 from sonda.apresentacao.tarefa_na_tela import Desfecho
 from sonda.dominio.candidatos import Candidato, Decisao
@@ -310,7 +311,7 @@ async def test_ativar_impressoes_e_ctr_depois_do_login(
         lambda jobs: ResultadoAtivacao("job1", criado=True),
     )
     await user.open("/")
-    user.find(kind=ui.tab, content="Configuração").click()
+    user.find(marker=marcador_do_menu("Configuração")).click()
 
     user.find(kind=ui.button, content="Ativar impressões e CTR").click()
     await asyncio.sleep(1.5)
@@ -1202,3 +1203,60 @@ async def test_a_pagina_aplica_o_tema_guardado_e_o_padrao_e_neutro(
 
     await user.open("/")  # a página abre com o tema aplicado, sem quebrar
     await user.should_see("Sonda")
+
+
+# --- Redesenho, fatia 2: menu lateral ---------------------------------------------------------
+
+
+def _painel_ativo(user: User) -> str:
+    (paineis,) = user.find(kind=ui.tab_panels).elements
+    return paineis.value
+
+
+async def test_menu_lateral_mostra_os_grupos_e_todas_as_telas(user: User) -> None:
+    await user.open("/")
+
+    for texto in ("Análise", "Busca"):
+        await user.should_see(texto)
+    for texto in ("Meu canal", "Nicho", "Candidatos", "Palavras-chave", "Descobrir", "Configuração", "Ajustes"):
+        assert user.find(marker=marcador_do_menu(texto)).elements, texto
+
+
+async def test_clicar_num_item_do_menu_troca_a_tela(user: User) -> None:
+    await user.open("/")
+    assert _painel_ativo(user) == "Meu canal"
+
+    for destino in ("Nicho", "Candidatos", "Palavras-chave", "Descobrir", "Ajustes", "Configuração", "Meu canal"):
+        user.find(marker=marcador_do_menu(destino)).click()
+        assert _painel_ativo(user) == destino
+
+
+async def test_faltando_configuracao_o_menu_abre_na_tela_configuracao(user: User) -> None:
+    ESTADO["atual"] = NADA_PRONTO
+
+    await user.open("/")
+
+    assert _painel_ativo(user) == "Configuração"
+
+
+async def test_contador_do_menu_mostra_quantos_candidatos_esperam_decisao_e_acompanha(
+    user: User, fila: dict
+) -> None:
+    await user.open("/")
+    (contador,) = user.find(marker="contador-de-candidatos").elements
+    assert contador.text == "2"
+
+    await _marcar(user, 0)
+    user.find(kind=ui.button, content="Aprovar selecionados").click()
+    await asyncio.sleep(0.8)
+
+    (contador,) = user.find(marker="contador-de-candidatos").elements
+    assert contador.text == "1"
+
+
+async def test_sem_candidatos_o_contador_fica_escondido(user: User, fila: dict) -> None:
+    fila["candidatos"].itens.clear()
+
+    await user.open("/")
+
+    await user.should_not_see(marker="contador-de-candidatos")  # escondido: nenhum número a mostrar

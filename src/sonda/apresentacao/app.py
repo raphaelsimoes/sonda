@@ -17,6 +17,17 @@ from sonda.apresentacao.configuracao_na_tela import abrir_na_configuracao
 from sonda.apresentacao import estilo
 from sonda.apresentacao.aparencia import PASTA_DE_ASSETS, CAMINHO_DOS_ASSETS, aplicar_aparencia
 from sonda.apresentacao.detalhe_do_video import montar_detalhe
+from sonda.apresentacao.menu_na_tela import (
+    GRUPOS_DO_MENU,
+    ITENS_DE_BAIXO,
+    URL_DO_LOGO,
+    ItemDoMenu,
+    chave_inicial,
+    contador_de_pendentes,
+    marcador_do_menu,
+    opcoes_da_janela,
+    texto_do_contador,
+)
 from sonda.apresentacao.painel_ajustes import painel_ajustes
 from sonda.apresentacao.painel_candidatos import painel_candidatos
 from sonda.apresentacao.painel_configuracao import painel_configuracao
@@ -123,38 +134,68 @@ def abrir_pasta(pasta: Path) -> None:
 
 def _pagina() -> None:
     aplicar_aparencia()
-    ui.label("Sonda").classes(estilo.TITULO_DO_APP)
-    with ui.tabs() as abas:
-        aba_canal = ui.tab("Meu canal")
-        aba_nicho = ui.tab("Nicho")
-        aba_candidatos = ui.tab("Candidatos")
-        aba_palavras = ui.tab("Palavras-chave")
-        aba_descobrir = ui.tab("Descobrir")
-        aba_configuracao = ui.tab("Configuração")
-        aba_ajustes = ui.tab("Ajustes")
     dados_do_canal: dict = {"relatorio": None, "erro": None, "filtro": FiltroDeTipo.TODOS}
     # Enquanto falta algo na configuração, o app abre direto nela.
-    inicial = aba_configuracao if abrir_na_configuracao(composicao.estado_da_configuracao()) else aba_canal
-    with ui.tab_panels(abas, value=inicial).classes(estilo.LARGURA_TOTAL):
-        with ui.tab_panel(aba_canal):
-            recarregar_canal = _meu_canal(dados_do_canal)
-        with ui.tab_panel(aba_nicho):
-            dados_do_nicho = estado_do_nicho()
-            recarregar_nicho = painel_nicho(lambda pasta: abrir_pasta(pasta), dados_do_nicho)
-        with ui.tab_panel(aba_candidatos):
-            recarregar_candidatos = painel_candidatos(ao_mudar_a_lista=recarregar_nicho)
-        with ui.tab_panel(aba_palavras):
-            painel_palavras(
-                dados_do_nicho,
-                ao_ler_outliers=recarregar_nicho,
-                titulos_do_canal=lambda: titulos_dos_videos(dados_do_canal["relatorio"]),
-            )
-        with ui.tab_panel(aba_descobrir):
-            painel_descobrir(ao_achar_candidatos=recarregar_candidatos)
-        with ui.tab_panel(aba_configuracao):
-            painel_configuracao()
-        with ui.tab_panel(aba_ajustes):
-            painel_ajustes(ao_mudar=recarregar_canal)
+    ativo = {"tela": chave_inicial(abrir_na_configuracao(composicao.estado_da_configuracao()))}
+
+    def ir_para(tela: str) -> None:
+        ativo["tela"] = tela
+        paineis.set_value(tela)
+        menu.refresh()
+
+    @ui.refreshable
+    def menu() -> None:
+        for grupo in GRUPOS_DO_MENU:
+            ui.label(grupo.nome).classes(estilo.GRUPO_DO_MENU)
+            for item in grupo.itens:
+                _item_do_menu(item, ativo["tela"], ir_para)
+        ui.element("div").classes(estilo.ESPACO_FLEXIVEL)
+        for item in ITENS_DE_BAIXO:
+            _item_do_menu(item, ativo["tela"], ir_para)
+
+    with ui.left_drawer(value=True, fixed=True).props(estilo.PROP_MENU_LATERAL):
+        with ui.row().classes(estilo.MARCA):
+            ui.image(URL_DO_LOGO).classes(estilo.LOGO)
+            ui.label("Sonda").classes(estilo.MARCA_NOME)
+        menu()
+
+    def candidatos_mudaram() -> None:
+        recarregar_candidatos()
+        menu.refresh()  # o contador de pendentes
+
+    with ui.column().classes(estilo.CONTEUDO):
+        with ui.tab_panels(None, value=ativo["tela"]).classes(estilo.LARGURA_TOTAL) as paineis:
+            with ui.tab_panel("Meu canal"):
+                recarregar_canal = _meu_canal(dados_do_canal)
+            with ui.tab_panel("Nicho"):
+                dados_do_nicho = estado_do_nicho()
+                recarregar_nicho = painel_nicho(lambda pasta: abrir_pasta(pasta), dados_do_nicho)
+            with ui.tab_panel("Candidatos"):
+                recarregar_candidatos = painel_candidatos(
+                    ao_mudar_a_lista=lambda: (recarregar_nicho(), menu.refresh())
+                )
+            with ui.tab_panel("Palavras-chave"):
+                painel_palavras(
+                    dados_do_nicho,
+                    ao_ler_outliers=recarregar_nicho,
+                    titulos_do_canal=lambda: titulos_dos_videos(dados_do_canal["relatorio"]),
+                )
+            with ui.tab_panel("Descobrir"):
+                painel_descobrir(ao_achar_candidatos=candidatos_mudaram)
+            with ui.tab_panel("Configuração"):
+                painel_configuracao()
+            with ui.tab_panel("Ajustes"):
+                painel_ajustes(ao_mudar=recarregar_canal)
+
+
+def _item_do_menu(item: ItemDoMenu, ativo: str, ir_para: Callable[[str], None]) -> None:
+    classes = estilo.ITEM_DO_MENU_ATIVO if item.rotulo == ativo else estilo.ITEM_DO_MENU
+    with ui.element("div").classes(classes).mark(marcador_do_menu(item.rotulo)).on("click", lambda: ir_para(item.rotulo)):
+        ui.icon(item.icone).classes(estilo.ICONE_DO_MENU)
+        ui.label(item.rotulo)
+        if item.com_contador:
+            texto = texto_do_contador(contador_de_pendentes(composicao.repositorio_candidatos()))
+            ui.badge(texto).classes(estilo.CONTADOR_DO_MENU).mark("contador-de-candidatos").set_visibility(bool(texto))
 
 
 def _meu_canal(dados: dict) -> Callable[[], None]:
@@ -298,5 +339,8 @@ def _meu_canal(dados: dict) -> Callable[[], None]:
 def abrir() -> int:
     servidor.add_static_files(CAMINHO_DOS_ASSETS, PASTA_DE_ASSETS)  # fontes e logo, sempre de dentro do projeto
     ui.page("/")(_pagina)
+    janela, inicio = opcoes_da_janela()
+    servidor.native.window_args.update(janela)  # tamanho mínimo
+    servidor.native.start_args.update(inicio)  # ícone (o WinForms do pywebview o lê daqui)
     ui.run(native=True, title="Sonda", window_size=estilo.TAMANHO_DA_JANELA, reload=False, show=False)
     return 0

@@ -36,3 +36,50 @@ body {
   outline: 2px solid var(--texto);
   outline-offset: 2px;
 }
+
+/* --- Estrutura: menu lateral e conteúdo (fatia 2 do redesenho) ---------------------------------- */
+.q-layout, .q-page, .q-page-container { background: var(--fundo); }
+.q-drawer { background: var(--lateral); border-color: var(--linha); }
+.sonda-marca { display: flex; flex-direction: row; gap: 12px; padding: 4px 10px 22px; }
+.sonda-logo { width: 38px; height: 38px; border-radius: 9px; }
+.sonda-marca-nome { font-family: var(--f-titulo); font-size: 26px; line-height: 1; font-weight: 700; }
+.sonda-grupo-do-menu {
+  font-family: var(--f-rotulo);
+  font-size: 10.5px;
+  letter-spacing: var(--esp-rotulo);
+  text-transform: var(--caixa-rotulo);
+  color: var(--suave);
+  padding: 16px 12px 6px;
+}
+.sonda-item-do-menu {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: var(--suave);
+  font-weight: 500;
+  cursor: pointer;
+}
+.sonda-item-do-menu:hover { background: var(--cartao); color: var(--texto); }
+.sonda-item-do-menu-ativo {
+  background: var(--cartao);
+  color: var(--texto);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--destaque);
+}
+.sonda-item-do-menu-ativo .sonda-icone-do-menu { color: var(--destaque); }
+.sonda-contador {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--campo);
+  border: 1px solid var(--linha);
+  border-radius: 20px;
+  padding: 1px 8px;
+  color: var(--suave);
+}
+.sonda-espaco-flexivel { flex: 1; }
+.sonda-conteudo { width: 100%; max-width: 1180px; margin: 0 auto; padding: 32px 40px 56px; }
