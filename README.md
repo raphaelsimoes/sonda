@@ -2,7 +2,7 @@
 
 Ferramenta do Gabinete do Indizível que sonda o canal e o nicho: mostra como cada vídeo do canal está indo e acha vídeos *outliers* (muito acima da média do próprio canal) em português e inglês, para ajudar a escolher o formato do próximo vídeo. Primeira versão do futuro app genérico para qualquer nicho (antes chamado Faro).
 
-Estado (06/12/2026): **Fase 1 (linha de comando) fechada.** Funcionam com dados reais: `outliers`, `lista`, `descobrir`, `candidatos`, `palavras`, `relatorio` (de outliers) e todo o módulo `canal` (alcance e CTR, funil, retenção, fontes de tráfego, `atualizar`, `tentar-de-novo` e `relatorio` do canal), além de `configurar` (estado, login e o limite de "poucos dados"). 750 testes, desenvolvidos por TDD. A Fase 2 (app com botões) é o próximo passo. Ver `docs/REQUISITOS.md`.
+Estado (06/12/2026): **Fase 1 (linha de comando) fechada.** Funcionam com dados reais: `outliers`, `lista`, `descobrir`, `candidatos`, `palavras`, `relatorio` (de outliers) e todo o módulo `canal` (alcance e CTR, funil, retenção, fontes de tráfego, `atualizar`, `tentar-de-novo` e `relatorio` do canal), além de `configurar` (estado, login e o limite de "poucos dados"). 765 testes, desenvolvidos por TDD. A Fase 2 (app com botões) começou: `poetry run python -m sonda app` abre a janela "Meu canal" (somente leitura, com filtro Todos, Longos e Shorts). Ver `docs/REQUISITOS.md`.
 
 ## Módulos
 - **Meu canal:** YouTube Analytics API com login OAuth.

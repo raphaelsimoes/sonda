@@ -2574,3 +2574,18 @@ def test_canal_tentar_de_novo_sem_desempenho_explica_sem_traceback(
 
     assert main(["canal", "tentar-de-novo"]) == 1
     assert "canal atualizar" in capsys.readouterr().err
+
+
+# --- sonda app (Fase 2) ---------------------------------------------------
+
+
+def test_app_abre_a_janela_e_devolve_o_codigo_de_saida(monkeypatch: pytest.MonkeyPatch) -> None:
+    aberturas: list[bool] = []
+    monkeypatch.setattr("sonda.apresentacao.app.abrir", lambda: aberturas.append(True) or 0)
+
+    assert main(["app"]) == 0
+    assert aberturas == [True]
+
+
+def test_app_esta_na_lista_de_subcomandos() -> None:
+    assert "app" in SUBCOMANDOS

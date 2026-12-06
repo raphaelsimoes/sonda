@@ -81,6 +81,7 @@ SUBCOMANDOS: dict[str, str] = {
     "palavras": "Mostra e edita as palavras-chave da descoberta.",
     "outliers": "Calcula os outliers dos canais da lista.",
     "relatorio": "Gera os relatórios .md e .csv.",
+    "app": "Abre a janela do app (Fase 2: Meu canal).",
 }
 
 COMO_ADICIONAR = "poetry run python -m sonda lista adicionar UC..."
@@ -337,6 +338,12 @@ def _relatorio_do_canal(dias: int) -> int:
             "a seção \"O que falta baixar\" traz os comandos."
         )
     return 0
+
+
+def _app(args: argparse.Namespace) -> int:
+    from sonda.apresentacao import app  # só aqui: os outros comandos não carregam o NiceGUI
+
+    return app.abrir()
 
 
 def _atualizar(dias: int) -> int:
@@ -982,6 +989,7 @@ def criar_parser() -> argparse.ArgumentParser:
     relatorio.set_defaults(executar=_relatorio)
     canal = subparsers.choices["canal"]
     canal.set_defaults(executar=_canal)
+    subparsers.choices["app"].set_defaults(executar=_app)
     acoes_canal = canal.add_subparsers(dest="acao", metavar="acao")
     ajuda_ctr = "Ativa o relatório diário de impressões e CTR das miniaturas (Reporting API)."
     acoes_canal.add_parser("ativar-ctr", help=ajuda_ctr, description=ajuda_ctr)
