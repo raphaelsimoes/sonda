@@ -4,6 +4,7 @@ As mensagens de erro nunca incluem a URL da chamada nem o token.
 """
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date
 from typing import Any
 
@@ -51,13 +52,44 @@ class AnalyticsApi:
                 startDate=inicio.isoformat(),
                 endDate=fim.isoformat(),
                 metrics=",".join(METRICAS),
-                dimensions="video,creatorContentType",
+                dimensions="video",
                 sort="-views",
                 maxResults=LIMITE_DE_VIDEOS_POR_CONSULTA,
             )
         )
         posicao = _posicoes(resposta.get("columnHeaders", []), "video", METRICAS)
-        return [_ler_linha(linha, posicao) for linha in resposta.get("rows", [])]
+        videos = [_ler_linha(linha, posicao) for linha in resposta.get("rows", [])]
+        if not videos:
+            return videos
+        # A API não aceita `video` junto de `creatorContentType` (erro 400, conferido em
+        # 06/12/2026): o tipo vem de uma segunda consulta, filtrada por Shorts.
+        shorts = self._ids_dos_shorts(inicio, fim)
+        if shorts is None:
+            return videos
+        return [
+            replace(v, tipo="SHORTS" if v.video_id in shorts else "VIDEO_ON_DEMAND") for v in videos
+        ]
+
+    def _ids_dos_shorts(self, inicio: date, fim: date) -> set[str] | None:
+        """Os Shorts do período; None se a API recusar a consulta (o tipo fica desconhecido)."""
+        try:
+            resposta = self._executar(
+                lambda: self._servico.reports().query(
+                    ids="channel==MINE",
+                    startDate=inicio.isoformat(),
+                    endDate=fim.isoformat(),
+                    metrics="views",
+                    dimensions="video",
+                    filters="creatorContentType==SHORTS",
+                    maxResults=LIMITE_DE_VIDEOS_POR_CONSULTA,
+                )
+            )
+        except ErroAnalyticsApi:
+            return None
+        posicao = {c["name"]: i for i, c in enumerate(resposta.get("columnHeaders", []))}
+        if "video" not in posicao:
+            return None
+        return {str(linha[posicao["video"]]) for linha in resposta.get("rows", [])}
 
     def retencao_do_video(self, video_id: str, inicio: date, fim: date) -> CurvaDeRetencao:
         """Curva de retenção de UM vídeo (a API não aceita vários por consulta)."""
@@ -139,7 +171,6 @@ def _ler_linha(linha: list[Any], posicao: dict[str, int]) -> DesempenhoVideo:
         duracao_media=float(linha[posicao["averageViewDuration"]]),
         percentual_medio=float(linha[posicao["averageViewPercentage"]]),
         inscritos_ganhos=int(linha[posicao["subscribersGained"]]),
-        tipo=str(linha[posicao["creatorContentType"]]) if "creatorContentType" in posicao else None,
     )
 
 
