@@ -71,15 +71,22 @@ def test_pede_as_metricas_por_video_do_periodo_ordenadas_por_views() -> None:
 
 
 class ServicoPorConsulta(ServicoFalso):
-    """Responde conforme a consulta: a do filtro de Shorts tem resposta própria."""
+    """Responde conforme a consulta: a do tipo de um vídeo (com `filters`) tem resposta própria.
 
-    def __init__(self, principal: Any, shorts: Any) -> None:
+    `tipos` é uma resposta única para todos os vídeos ou um dict {video_id: resposta}.
+    """
+
+    def __init__(self, principal: Any, tipos: Any) -> None:
         super().__init__(principal)
-        self._shorts = shorts
+        self._tipos = tipos
 
     def query(self, **parametros: Any) -> _Requisicao:
         self.consultas.append(parametros)
-        return _Requisicao(self._shorts if "filters" in parametros else self._resposta)
+        if "filters" not in parametros:
+            return _Requisicao(self._resposta)
+        if isinstance(self._tipos, dict):
+            return _Requisicao(self._tipos[parametros["filters"].removeprefix("video==")])
+        return _Requisicao(self._tipos)
 
 
 def _principal() -> dict[str, Any]:
@@ -89,38 +96,72 @@ def _principal() -> dict[str, Any]:
     }
 
 
-def test_marca_como_short_os_videos_da_consulta_filtrada_e_o_resto_como_longo() -> None:
-    shorts = {"columnHeaders": [{"name": "video"}, {"name": "views"}], "rows": [["def", 8]]}
-    servico = ServicoPorConsulta(_principal(), shorts)
+def _tipo(codigo: str) -> dict[str, Any]:
+    return {
+        "columnHeaders": [{"name": "creatorContentType"}, {"name": "views"}],
+        "rows": [[codigo, 1]],
+    }
+
+
+def test_pergunta_o_tipo_de_cada_video_numa_consulta_propria() -> None:
+    servico = ServicoPorConsulta(_principal(), {"abc": _tipo("videoOnDemand"), "def": _tipo("shorts")})
 
     videos = AnalyticsApi(servico).desempenho_por_video(date(2026, 11, 6), date(2026, 12, 3))
 
     assert [(v.video_id, v.tipo) for v in videos] == [("abc", "VIDEO_ON_DEMAND"), ("def", "SHORTS")]
-    filtrada = servico.consultas[1]
-    assert filtrada["filters"] == "creatorContentType==SHORTS"
-    assert filtrada["dimensions"] == "video" and filtrada["metrics"] == "views"
-    assert filtrada["maxResults"] == 200
+    assert servico.consultas[1:] == [
+        {
+            "ids": "channel==MINE",
+            "startDate": "2026-11-06",
+            "endDate": "2026-12-03",
+            "metrics": "views",
+            "dimensions": "creatorContentType",
+            "filters": f"video=={video}",
+        }
+        for video in ("abc", "def")
+    ]
 
 
-def test_sem_nenhum_short_todos_ficam_como_longos() -> None:
-    shorts = {"columnHeaders": [{"name": "video"}, {"name": "views"}]}
-
-    videos = AnalyticsApi(ServicoPorConsulta(_principal(), shorts)).desempenho_por_video(
-        date(2026, 11, 6), date(2026, 12, 3)
-    )
-
-    assert {v.tipo for v in videos} == {"VIDEO_ON_DEMAND"}
-
-
-def test_se_a_consulta_de_shorts_for_recusada_o_tipo_fica_desconhecido_e_o_desempenho_vem() -> None:
-    servico = ServicoPorConsulta(_principal(), _erro_http(400, "badRequest"))
+def test_traduz_os_outros_codigos_de_tipo_e_mantem_o_desconhecido_como_veio() -> None:
+    servico = ServicoPorConsulta(_principal(), {"abc": _tipo("liveStream"), "def": _tipo("novidade")})
 
     videos = AnalyticsApi(servico).desempenho_por_video(date(2026, 11, 6), date(2026, 12, 3))
 
-    assert [(v.video_id, v.views, v.tipo) for v in videos] == [("abc", 120, None), ("def", 8, None)]
+    assert [v.tipo for v in videos] == ["LIVE_STREAM", "novidade"]
 
 
-def test_sem_videos_nao_faz_a_consulta_de_shorts() -> None:
+def test_consulta_de_tipo_recusada_deixa_so_aquele_video_sem_tipo() -> None:
+    servico = ServicoPorConsulta(_principal(), {"abc": _erro_http(400, "badRequest"), "def": _tipo("shorts")})
+
+    videos = AnalyticsApi(servico).desempenho_por_video(date(2026, 11, 6), date(2026, 12, 3))
+
+    assert [(v.video_id, v.views, v.tipo) for v in videos] == [("abc", 120, None), ("def", 8, "SHORTS")]
+
+
+def test_resposta_de_tipo_sem_linhas_deixa_o_tipo_desconhecido() -> None:
+    vazia = {"columnHeaders": [{"name": "creatorContentType"}, {"name": "views"}]}
+
+    videos = AnalyticsApi(ServicoPorConsulta(_principal(), {"abc": vazia, "def": vazia})).desempenho_por_video(
+        date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert {v.tipo for v in videos} == {None}
+
+
+def test_so_pergunta_o_tipo_dos_videos_com_views() -> None:
+    principal = {
+        "columnHeaders": CABECALHOS,
+        "rows": [["abc", 120, 300, 150.5, 42.25, 3], ["zero", 0, 0, 0.0, 0.0, 0]],
+    }
+    servico = ServicoPorConsulta(principal, {"abc": _tipo("shorts")})
+
+    videos = AnalyticsApi(servico).desempenho_por_video(date(2026, 11, 6), date(2026, 12, 3))
+
+    assert len(servico.consultas) == 2
+    assert [v.tipo for v in videos] == ["SHORTS", None]
+
+
+def test_sem_videos_nao_pergunta_o_tipo() -> None:
     servico = ServicoFalso({"columnHeaders": CABECALHOS, "rows": []})
 
     AnalyticsApi(servico).desempenho_por_video(date(2026, 11, 6), date(2026, 12, 3))

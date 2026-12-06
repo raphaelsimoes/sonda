@@ -28,6 +28,13 @@ METRICAS = (
 METRICAS_DE_RETENCAO = ("audienceWatchRatio", "relativeRetentionPerformance")
 METRICAS_DE_TRAFEGO = ("views", "estimatedMinutesWatched")
 LIMITE_DE_VIDEOS_POR_CONSULTA = 200
+# A API devolve os tipos em camelCase; o domínio guarda os códigos em maiúsculas.
+CODIGOS_DE_TIPO = {
+    "videoOnDemand": "VIDEO_ON_DEMAND",
+    "shorts": "SHORTS",
+    "liveStream": "LIVE_STREAM",
+    "story": "STORY",
+}
 
 
 class ErroAnalyticsApi(ErroSonda):
@@ -61,17 +68,15 @@ class AnalyticsApi:
         videos = [_ler_linha(linha, posicao) for linha in resposta.get("rows", [])]
         if not videos:
             return videos
-        # A API não aceita `video` junto de `creatorContentType` (erro 400, conferido em
-        # 06/12/2026): o tipo vem de uma segunda consulta, filtrada por Shorts.
-        shorts = self._ids_dos_shorts(inicio, fim)
-        if shorts is None:
-            return videos
+        # A API não aceita `video` junto de `creatorContentType` nem filtrar por ele com
+        # `dimensions=video` (conferido em 06/12/2026): o tipo vem de uma consulta por vídeo.
         return [
-            replace(v, tipo="SHORTS" if v.video_id in shorts else "VIDEO_ON_DEMAND") for v in videos
+            replace(v, tipo=self._tipo_do_video(v.video_id, inicio, fim)) if v.views > 0 else v
+            for v in videos
         ]
 
-    def _ids_dos_shorts(self, inicio: date, fim: date) -> set[str] | None:
-        """Os Shorts do período; None se a API recusar a consulta (o tipo fica desconhecido)."""
+    def _tipo_do_video(self, video_id: str, inicio: date, fim: date) -> str | None:
+        """Tipo do vídeo (códigos do domínio); None se a API recusar ou não responder."""
         try:
             resposta = self._executar(
                 lambda: self._servico.reports().query(
@@ -79,17 +84,18 @@ class AnalyticsApi:
                     startDate=inicio.isoformat(),
                     endDate=fim.isoformat(),
                     metrics="views",
-                    dimensions="video",
-                    filters="creatorContentType==SHORTS",
-                    maxResults=LIMITE_DE_VIDEOS_POR_CONSULTA,
+                    dimensions="creatorContentType",
+                    filters=f"video=={video_id}",
                 )
             )
         except ErroAnalyticsApi:
             return None
         posicao = {c["name"]: i for i, c in enumerate(resposta.get("columnHeaders", []))}
-        if "video" not in posicao:
+        linhas = resposta.get("rows", [])
+        if "creatorContentType" not in posicao or not linhas:
             return None
-        return {str(linha[posicao["video"]]) for linha in resposta.get("rows", [])}
+        codigo = str(linhas[0][posicao["creatorContentType"]])
+        return CODIGOS_DE_TIPO.get(codigo, codigo)
 
     def retencao_do_video(self, video_id: str, inicio: date, fim: date) -> CurvaDeRetencao:
         """Curva de retenção de UM vídeo (a API não aceita vários por consulta)."""
