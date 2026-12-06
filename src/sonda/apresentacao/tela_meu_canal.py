@@ -25,6 +25,7 @@ _SEM_RESULTADO = {
 
 @dataclass(frozen=True)
 class LinhaDaTela:
+    video_id: str  # não aparece na tabela: é o que o clique usa para abrir o detalhe
     titulo: str
     tipo: str
     impressoes: str
@@ -64,6 +65,7 @@ def _linha(video: VideoDoRelatorio) -> LinhaDaTela:
     alcance, desempenho = video.alcance, video.desempenho
     marca = "*" if alcance and alcance.poucos_dados else ""
     return LinhaDaTela(
+        video_id=video.video_id,
         titulo=video.titulo,
         tipo=rotulo_do_tipo(desempenho.tipo) if desempenho else SEM_DADO,
         impressoes=milhares(alcance.impressoes) if alcance else SEM_DADO,

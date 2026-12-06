@@ -36,6 +36,8 @@ PROP_BOTAO_DE_ALERTA = "color=negative"
 PROP_ICONE_PRONTO = "color=positive"
 PROP_ICONE_PENDENTE = "color=grey"
 PROP_ENVIO_DE_JSON = "accept=.json flat"
+PROP_DIALOGO_LARGO = "full-width"
+PROP_BARRA = "rounded"
 
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"

@@ -134,3 +134,9 @@ def test_sem_avisos_quando_esta_tudo_certo() -> None:
 
 def test_o_filtro_tem_rotulos_em_portugues() -> None:
     assert [f.value for f in FiltroDeTipo] == ["Todos", "Longos", "Shorts"]
+
+
+def test_cada_linha_carrega_o_id_do_video_para_abrir_o_detalhe() -> None:
+    tela = montar_tela(_relatorio([_longo(), _short(), _so_alcance()]), FiltroDeTipo.TODOS)
+
+    assert [l.video_id for l in tela.linhas] == ["a", "s", "b"]

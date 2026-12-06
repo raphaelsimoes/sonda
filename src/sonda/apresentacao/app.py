@@ -13,7 +13,9 @@ from sonda.aplicacao.montar_relatorio_canal import montar_relatorio_canal
 from sonda.aplicacao.ver_alcance import SemAlcanceGuardado
 from sonda.apresentacao.configuracao_na_tela import abrir_na_configuracao
 from sonda.apresentacao import estilo
+from sonda.apresentacao.detalhe_do_video import montar_detalhe
 from sonda.apresentacao.painel_configuracao import painel_configuracao
+from sonda.apresentacao.painel_detalhe import desenhar_detalhe
 from sonda.apresentacao.painel_configuracao import tarefa_entrar as _tarefa_entrar_de_novo
 from sonda.apresentacao.tarefa_na_tela import (
     TEXTO_DA_CONFIRMACAO,
@@ -161,6 +163,25 @@ def _meu_canal() -> None:
             ui.button("Cancelar", on_click=confirmacao.close).props(estilo.PROP_BOTAO_SECUNDARIO)
             ui.button("Sim, atualizar", on_click=confirmar_atualizacao)
 
+    with ui.dialog().props(estilo.PROP_DIALOGO_LARGO) as dialogo_detalhe, ui.card().classes(estilo.LARGURA_TOTAL):
+
+        @ui.refreshable
+        def detalhe_na_tela() -> None:
+            if dados.get("detalhe"):
+                desenhar_detalhe(dados["detalhe"])
+
+        detalhe_na_tela()
+        ui.button("Fechar", on_click=dialogo_detalhe.close).props(estilo.PROP_BOTAO_SECUNDARIO)
+
+    def abrir_detalhe(evento) -> None:
+        """Clique numa linha da tabela: args = [clique, linha, posição]."""
+        detalhe = montar_detalhe(dados["relatorio"], evento.args[1]["video_id"])
+        if detalhe is None:
+            return
+        dados["detalhe"] = detalhe
+        detalhe_na_tela.refresh()
+        dialogo_detalhe.open()
+
     with ui.row().classes(estilo.LINHA_CENTRALIZADA):
         botao_atualizar = ui.button("Atualizar", icon="refresh", on_click=confirmacao.open)
         botao_tentar = ui.button("Tentar de novo só o que falhou", on_click=lambda: rodar(_tarefa_tentar_de_novo))
@@ -223,7 +244,12 @@ def _meu_canal() -> None:
         if tela.mensagem_vazia:
             ui.label(tela.mensagem_vazia).classes(estilo.TEXTO_COM_MARGEM)
         else:
-            ui.table(columns=COLUNAS, rows=[vars(l) for l in tela.linhas], row_key="titulo").classes(estilo.LARGURA_TOTAL)
+            tabela = ui.table(columns=COLUNAS, rows=[vars(l) for l in tela.linhas], row_key="video_id")
+            tabela.classes(estilo.LARGURA_TOTAL)
+            tabela.on("rowClick", abrir_detalhe)
+            ui.label("Clique numa linha para ver a retenção e as fontes de tráfego do vídeo.").classes(
+                estilo.DISCRETO
+            )
 
     def mudar_filtro(evento) -> None:
         dados["filtro"] = FiltroDeTipo(evento.value)

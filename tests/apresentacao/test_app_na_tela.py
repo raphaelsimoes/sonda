@@ -5,6 +5,7 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from nicegui import ui
+from nicegui.events import GenericEventArguments
 from nicegui.testing import User
 
 from sonda import composicao
@@ -394,3 +395,17 @@ async def test_confirmar_a_troca_arquiva_o_antigo_e_guarda_o_novo(
 
     assert segredos.arquivados == 1
     assert segredos.cliente == CLIENTE_VALIDO
+
+
+async def test_clicar_numa_linha_abre_o_detalhe_do_video_sem_gastar_cota(user: User) -> None:
+    await user.open("/")
+    (tabela,) = user.find(ui.table).elements
+
+    for ouvinte in tabela._event_listeners.values():
+        if ouvinte.type == "rowClick":
+            ouvinte.handler(GenericEventArguments(sender=tabela, client=tabela.client, args=[{}, {"video_id": "a"}, 0]))
+
+    await user.should_see("https://youtu.be/a")
+    await user.should_see("Impressões")
+    await user.should_see("ainda não foi baixada")
+    await user.should_see("Fechar")
