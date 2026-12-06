@@ -14,6 +14,9 @@ from sonda.apresentacao.tarefa_na_tela import Desfecho
 from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.erros import ErroSonda
 from sonda.dominio.estado_configuracao import EstadoConfiguracao
+from sonda.dominio.modelos import Canal, Video
+from sonda.dominio.outliers import Limiares
+from sonda.dominio.tipo_video import TipoVideo
 from sonda.dominio.relatorio_canal import RelatorioCanal, VideoDoRelatorio
 from sonda.dominio.resumo_alcance import ResumoAlcance
 
@@ -486,3 +489,140 @@ async def test_mudar_o_limite_recarrega_a_tabela_do_meu_canal(
     await asyncio.sleep(0.5)
 
     assert len(carregamentos) == antes + 1
+
+
+# --- Aba Nicho -------------------------------------------------------------------------
+
+
+class _ListaFalsa:
+    def __init__(self, canais: list[Canal]) -> None:
+        self.canais = canais
+
+    def carregar(self) -> list[Canal]:
+        return self.canais
+
+
+class _FonteDeVideosFalsa:
+    """Um canal com 12 vídeos longos de 100 views e um de 5.000: só o último é outlier."""
+
+    def __init__(self) -> None:
+        self.chamadas: list[str] = []
+
+    def videos_do_canal(self, canal_id: str) -> list[Video]:
+        self.chamadas.append(canal_id)
+        base = datetime(2026, 1, 1, tzinfo=UTC)
+        videos = [
+            Video(f"v{i}", canal_id, 100, base + timedelta(days=i), TipoVideo.LONGO, f"Vídeo {i}", "Canal Um")
+            for i in range(12)
+        ]
+        return [*videos, Video("estrela", canal_id, 5000, base + timedelta(days=12), TipoVideo.LONGO, "O grande", "Canal Um")]
+
+
+class _ConfigFalsa:
+    limiares = Limiares(razao_minima=3.0, idade_minima_dias=14, videos_minimos_canal=10, vizinhos=20)
+
+
+class _GravadorFalso:
+    def __init__(self) -> None:
+        self.relatorios: list = []
+
+    def gravar_outliers(self, relatorio) -> list:
+        from pathlib import Path
+
+        self.relatorios.append(relatorio)
+        return [Path("C:/relatorios/outliers.md"), Path("C:/relatorios/outliers.csv")]
+
+
+@pytest.fixture
+def nicho(monkeypatch: pytest.MonkeyPatch) -> dict:
+    fonte, gravador = _FonteDeVideosFalsa(), _GravadorFalso()
+    monkeypatch.setattr(composicao, "repositorio_lista", lambda: _ListaFalsa([Canal("UC1", "Canal Um")]))
+    monkeypatch.setattr(composicao, "fonte_de_videos", lambda: fonte)
+    monkeypatch.setattr(composicao, "configuracao", lambda: _ConfigFalsa())
+    monkeypatch.setattr(composicao, "gravador_de_relatorios", lambda: gravador)
+    monkeypatch.setattr(composicao, "agora", lambda: datetime(2026, 12, 6, tzinfo=UTC))
+    return {"fonte": fonte, "gravador": gravador}
+
+
+async def test_aba_nicho_mostra_a_lista_e_nao_gasta_cota_ao_abrir(user: User, nicho: dict) -> None:
+    await user.open("/")
+
+    await user.should_see("Nicho")
+    await user.should_see("1 canal na lista de acompanhamento.")
+    await user.should_see("Os outliers ainda não foram calculados. Clique em Ver outliers.")
+    assert nicho["fonte"].chamadas == []
+
+
+async def test_ver_outliers_pede_confirmacao_com_o_custo_antes_de_ler(user: User, nicho: dict) -> None:
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Ver outliers").click()
+
+    await user.should_see("cerca de 9 unidades")
+    assert nicho["fonte"].chamadas == []
+
+
+async def test_confirmar_calcula_e_mostra_a_tabela_de_outliers(user: User, nicho: dict) -> None:
+    await user.open("/")
+    user.find(kind=ui.button, content="Ver outliers").click()
+
+    user.find(kind=ui.button, content="Sim, ler os canais").click()
+    await asyncio.sleep(1.5)
+
+    assert nicho["fonte"].chamadas == ["UC1"]
+    tabelas = [t for t in user.find(ui.table).elements if t.columns and t.columns[0]["name"] == "razao"]
+    (tabela,) = tabelas
+    assert [(l["video_id"], l["razao"], l["tipo"]) for l in tabela.rows] == [("estrela", "50,0x", "Longo")]
+    await user.should_see("1 outlier em 1 canal.")
+
+
+async def test_gerar_relatorio_de_outliers_usa_o_que_ja_foi_lido_sem_ler_de_novo(
+    user: User, nicho: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    abertas: list = []
+    monkeypatch.setattr(app, "abrir_pasta", abertas.append)
+    await user.open("/")
+    user.find(kind=ui.button, content="Ver outliers").click()
+    user.find(kind=ui.button, content="Sim, ler os canais").click()
+    await asyncio.sleep(1.5)
+
+    user.find(kind=ui.button, content="Gerar relatório de outliers").click()
+    await asyncio.sleep(1.0)
+
+    assert nicho["fonte"].chamadas == ["UC1"]  # a leitura não se repetiu
+    (relatorio,) = nicho["gravador"].relatorios
+    assert [o.video.id for o in relatorio.outliers] == ["estrela"]
+    await user.should_see("Relatório de outliers gerado (1 outlier).")
+    await user.should_see("outliers.md")
+    user.find(kind=ui.button, content="Abrir pasta dos relatórios").click()
+    assert len(abertas) == 1
+
+
+async def test_lista_vazia_explica_como_encher_e_nao_deixa_ver_outliers(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(composicao, "repositorio_lista", lambda: _ListaFalsa([]))
+    await user.open("/")
+
+    await user.should_see("A lista de acompanhamento está vazia.")
+    (botao,) = [b for b in user.find(kind=ui.button, content="Ver outliers").elements]
+    assert not botao.enabled
+
+
+async def test_erro_ao_ler_os_canais_vira_mensagem_e_libera_o_botao(
+    user: User, nicho: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    class _Quebrada:
+        def videos_do_canal(self, canal_id: str):
+            raise ErroSonda("A cota da Data API acabou por hoje.")
+
+    monkeypatch.setattr(composicao, "fonte_de_videos", lambda: _Quebrada())
+    await user.open("/")
+    user.find(kind=ui.button, content="Ver outliers").click()
+
+    user.find(kind=ui.button, content="Sim, ler os canais").click()
+    await asyncio.sleep(1.5)
+
+    await user.should_see("A cota da Data API acabou por hoje.")
+    (botao,) = [b for b in user.find(kind=ui.button, content="Ver outliers").elements]
+    assert botao.enabled

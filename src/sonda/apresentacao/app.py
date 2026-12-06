@@ -18,6 +18,7 @@ from sonda.apresentacao.detalhe_do_video import montar_detalhe
 from sonda.apresentacao.painel_ajustes import painel_ajustes
 from sonda.apresentacao.painel_configuracao import painel_configuracao
 from sonda.apresentacao.painel_detalhe import desenhar_detalhe
+from sonda.apresentacao.painel_nicho import painel_nicho
 from sonda.apresentacao.painel_configuracao import tarefa_entrar as _tarefa_entrar_de_novo
 from sonda.apresentacao.tarefa_na_tela import (
     TEXTO_DA_CONFIRMACAO,
@@ -119,6 +120,7 @@ def _pagina() -> None:
     ui.label("Sonda").classes(estilo.TITULO_DO_APP)
     with ui.tabs() as abas:
         aba_canal = ui.tab("Meu canal")
+        aba_nicho = ui.tab("Nicho")
         aba_configuracao = ui.tab("Configuração")
         aba_ajustes = ui.tab("Ajustes")
     # Enquanto falta algo na configuração, o app abre direto nela.
@@ -126,6 +128,8 @@ def _pagina() -> None:
     with ui.tab_panels(abas, value=inicial).classes(estilo.LARGURA_TOTAL):
         with ui.tab_panel(aba_canal):
             recarregar_canal = _meu_canal()
+        with ui.tab_panel(aba_nicho):
+            painel_nicho(lambda pasta: abrir_pasta(pasta))
         with ui.tab_panel(aba_configuracao):
             painel_configuracao()
         with ui.tab_panel(aba_ajustes):
