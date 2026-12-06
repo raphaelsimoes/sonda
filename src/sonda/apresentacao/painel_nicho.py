@@ -13,6 +13,8 @@ from sonda import composicao
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.gerenciar_lista import listar_canais
 from sonda.apresentacao import estilo
+from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
+from sonda.apresentacao.cabecalhos_na_tela import apoio_do_nicho
 from sonda.apresentacao.lista_na_tela import (
     TEXTO_DO_CUSTO_DE_ADICIONAR,
     adicionar_varios,
@@ -132,6 +134,7 @@ def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None)
         ficam = {canal.id for canal in canais}
         if dados["outliers"] is not None:  # quem saiu da lista sai dos outliers; quem entrou espera "Ver outliers"
             dados["outliers"] = [o for o in dados["outliers"] if o.video.canal_id in ficam]
+        apoio.set_text(apoio_do_nicho(canais))
         lista_na_tela.refresh()
         conteudo.refresh()
         ajustar_botoes()
@@ -177,11 +180,11 @@ def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None)
         texto_da_leitura.set_text(texto_da_confirmacao(len(canais)))
         confirmacao.open()
 
+    apoio, acoes = desenhar_cabecalho("Nicho", apoio_do_nicho(canais))
     with ui.expansion("Gerenciar a lista de canais", icon="list", value=not canais).classes(estilo.LARGURA_TOTAL):
 
         @ui.refreshable
         def lista_na_tela() -> None:
-            ui.label(montar_tela_nicho(canais, None, FiltroDeTipo.TODOS).resumo_da_lista).classes(estilo.SUBTITULO)
             refs["tabela"] = None
             if canais:
                 refs["tabela"] = ui.table(
@@ -213,7 +216,7 @@ def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None)
 
     edicao_na_tela()
 
-    with ui.row().classes(estilo.BARRA_DE_ACAO):
+    with acoes:
         botao_ver = ui.button("Ver outliers", icon="insights", on_click=pedir_leitura)
         botao_relatorio = ui.button("Gerar relatório de outliers", icon="description", on_click=gerar_relatorio)
         botao_pasta = ui.button(

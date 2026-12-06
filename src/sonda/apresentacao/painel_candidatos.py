@@ -10,6 +10,8 @@ from nicegui import run, ui
 
 from sonda import composicao
 from sonda.apresentacao import estilo
+from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
+from sonda.apresentacao.cabecalhos_na_tela import apoio_dos_candidatos
 from sonda.apresentacao.candidatos_na_tela import (
     TEXTO_DE_FILA_VAZIA,
     decidir_varios,
@@ -92,6 +94,7 @@ def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> Callable[[], None
             ui.button("Cancelar", on_click=confirmacao.close).props(estilo.PROP_BOTAO_SECUNDARIO)
             ui.button("Sim, rejeitar", on_click=rejeitar).props(estilo.PROP_BOTAO_DE_ALERTA)
 
+    apoio, _ = desenhar_cabecalho("Candidatos", "")
     ui.label(
         "Canais achados pela descoberta. Marque as linhas e decida: aprovar põe o canal na lista de "
         "acompanhamento, adiar deixa para depois, rejeitar descarta para sempre. Decidir não gasta cota."
@@ -101,12 +104,10 @@ def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> Callable[[], None
     def fila() -> None:
         linhas = linhas_de_candidatos(composicao.repositorio_candidatos())
         refs["tabela"] = None
+        apoio.set_text(apoio_dos_candidatos(len(linhas)))
         if not linhas:
             ui.label(TEXTO_DE_FILA_VAZIA).classes(estilo.TEXTO_COM_MARGEM)
             return
-        ui.label(f"{len(linhas)} {'candidato' if len(linhas) == 1 else 'candidatos'} a decidir.").classes(
-            estilo.SUBTITULO
-        )
         tabela = ui.table(
             columns=COLUNAS,
             rows=[vars(linha) for linha in linhas],

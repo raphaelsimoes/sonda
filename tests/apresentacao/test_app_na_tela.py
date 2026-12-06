@@ -68,7 +68,7 @@ def _tela(user: User, monkeypatch: pytest.MonkeyPatch) -> None:
 async def test_a_tela_mostra_o_estado_e_os_videos(user: User) -> None:
     await user.open("/")
 
-    await user.should_see("Dados de 07/11/2026 a 04/12/2026 (28 dias)")
+    await user.should_see("Dados de 07/11/2026 a 04/12/2026 · 28 dias")
     (tabela,) = user.find(ui.table).elements
     assert [(l["titulo"], l["tipo"], l["views"]) for l in tabela.rows] == [
         ("Lovecraft inventou o horror?", "Longo", "493")
@@ -193,7 +193,7 @@ async def test_gerar_relatorio_sem_dados_explica_em_vez_de_quebrar(
 async def test_com_tudo_pronto_o_app_abre_em_meu_canal(user: User) -> None:
     await user.open("/")
 
-    await user.should_see("Dados de 07/11/2026 a 04/12/2026 (28 dias)")
+    await user.should_see("Dados de 07/11/2026 a 04/12/2026 · 28 dias")
 
 
 async def test_faltando_configuracao_o_app_abre_na_aba_configuracao(user: User) -> None:
@@ -201,7 +201,7 @@ async def test_faltando_configuracao_o_app_abre_na_aba_configuracao(user: User) 
 
     await user.open("/")
 
-    await user.should_see("Faltam 3 passos.")
+    await user.should_see("Faltam 3 passos")
     await user.should_see("Salvar e testar")
     await user.should_see("Arraste o arquivo JSON do client")
     await user.should_see("Entrar com o Google")
@@ -253,7 +253,7 @@ async def test_salvar_chave_confere_grava_e_atualiza_o_estado(
 
     assert guarda.chave == "AIzaChaveDeTeste"
     await user.should_see("Chave conferida e salva.")
-    await user.should_see("Faltam 2 passos.")
+    await user.should_see("Faltam 2 passos")
 
 
 async def test_chave_recusada_mostra_a_orientacao_e_nao_grava(
@@ -613,7 +613,7 @@ async def test_aba_nicho_mostra_a_lista_e_nao_gasta_cota_ao_abrir(user: User, ni
     await user.open("/")
 
     await user.should_see("Nicho")
-    await user.should_see("1 canal na lista de acompanhamento.")
+    await user.should_see("1 canal na lista de acompanhamento")
     await user.should_see("Os outliers ainda não foram calculados. Clique em Ver outliers.")
     assert nicho["fonte"].chamadas == []
 
@@ -669,7 +669,7 @@ async def test_lista_vazia_explica_como_encher_e_nao_deixa_ver_outliers(
     monkeypatch.setattr(composicao, "repositorio_lista", lambda: _ListaFalsa([]))
     await user.open("/")
 
-    await user.should_see("A lista de acompanhamento está vazia.")
+    await user.should_see("A lista de acompanhamento está vazia")
     (botao,) = [b for b in user.find(kind=ui.button, content="Ver outliers").elements]
     assert not botao.enabled
 
@@ -737,7 +737,7 @@ async def test_adicionar_canal_confere_na_api_grava_e_atualiza_a_lista(user: Use
 
     assert [c.id for c in lista_do_nicho["lista"].canais] == ["UC1", "UC2"]
     await user.should_see("Adicionado: Canal Dois (UC2)")
-    await user.should_see("2 canais na lista de acompanhamento.")
+    await user.should_see("2 canais na lista de acompanhamento")
     assert [l["id"] for l in _tabela_da_lista(user).rows] == ["UC1", "UC2"]
 
 
@@ -783,7 +783,7 @@ async def test_remover_canais_selecionados_pede_confirmacao_e_tira_da_lista(
 
     assert lista_do_nicho["lista"].canais == []
     await user.should_see("Removido: Canal Um (UC1)")
-    await user.should_see("A lista de acompanhamento está vazia.")
+    await user.should_see("A lista de acompanhamento está vazia")
 
 
 # --- Aba Candidatos (3ª parte do Nicho) --------------------------------------------------
@@ -843,7 +843,7 @@ async def test_aprovar_poe_na_lista_tira_da_fila_e_atualiza_a_aba_nicho(user: Us
     assert [c.id for c in fila["lista"].canais] == ["UC1", "B"]
     await user.should_see("Aprovado: Canal B (B): entrou na lista de acompanhamento")
     assert [l["canal_id"] for l in _tabela_de_candidatos(user).rows] == ["A"]
-    await user.should_see("2 canais na lista de acompanhamento.")
+    await user.should_see("2 canais na lista de acompanhamento")
 
 
 async def test_adiar_mantem_na_fila_marcado_como_adiado(user: User, fila: dict) -> None:
@@ -929,7 +929,7 @@ async def test_aba_palavras_mostra_o_resumo_e_as_palavras(user: User, palavras: 
     await user.open("/")
 
     await user.should_see("Palavras-chave")
-    await user.should_see("1 palavra cadastrada (1 em português, 0 em inglês).")
+    await user.should_see("1 palavra cadastrada (1 em português, 0 em inglês)")
     assert [(l["idioma"], l["termo"]) for l in _tabela(user, "idioma").rows] == [("pt", "lovecraft")]
 
 
@@ -942,7 +942,7 @@ async def test_adicionar_palavra_grava_e_atualiza_a_lista(user: User, palavras: 
 
     assert palavras.itens[-1] == Palavra("mitos de cthulhu", Idioma.PT)
     await user.should_see("Adicionada: [pt] mitos de cthulhu")
-    await user.should_see("2 palavras cadastradas (2 em português, 0 em inglês).")
+    await user.should_see("2 palavras cadastradas (2 em português, 0 em inglês)")
 
 
 async def test_adicionar_palavra_vazia_ou_repetida_explica(user: User, palavras: _PalavrasFalsas) -> None:
@@ -1305,6 +1305,27 @@ async def test_clicar_num_item_do_menu_troca_a_tela(user: User) -> None:
     for destino in ("Nicho", "Candidatos", "Palavras-chave", "Descobrir", "Ajustes", "Configuração", "Meu canal"):
         user.find(marker=marcador_do_menu(destino)).click()
         assert _painel_ativo(user) == destino
+
+
+async def test_cada_tela_abre_com_titulo_grande_e_linha_de_apoio(user: User, fila: dict) -> None:
+    from sonda.apresentacao.cabecalhos_na_tela import TITULOS_DAS_TELAS
+
+    await user.open("/")
+
+    for tela in TITULOS_DAS_TELAS:
+        (titulo,) = user.find(marker=f"titulo-{marcador_do_menu(tela)}").elements
+        assert titulo.text == tela
+    await user.should_see("Dados de 07/11/2026 a 04/12/2026 · 28 dias")
+    await user.should_see("2 candidatos a decidir")
+
+
+async def test_botoes_de_acao_ficam_no_cabecalho_ao_lado_do_titulo(user: User) -> None:
+    await user.open("/")
+
+    (atualizar,) = user.find(kind=ui.button, content="Atualizar").elements
+    (titulo,) = user.find(marker=f"titulo-{marcador_do_menu('Meu canal')}").elements
+    cabecalho = titulo.parent_slot.parent.parent_slot.parent  # coluna de textos -> linha do cabeçalho
+    assert atualizar in cabecalho.descendants()
 
 
 async def test_faltando_configuracao_o_menu_abre_na_tela_configuracao(user: User) -> None:

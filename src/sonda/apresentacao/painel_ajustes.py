@@ -10,6 +10,8 @@ from nicegui import ui
 from sonda import composicao
 from sonda.aplicacao.gerenciar_ajustes import limite_poucos_dados
 from sonda.apresentacao import estilo
+from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
+from sonda.apresentacao.cabecalhos_na_tela import APOIO_DOS_AJUSTES
 from sonda.apresentacao.aparencia import aparencia_do_usuario
 from sonda.apresentacao.aparencia_na_tela import (
     OPCOES_DE_TEMA,
@@ -73,6 +75,7 @@ def painel_ajustes(ao_mudar: Callable[[], None], ao_trocar_aparencia: Callable[[
     def restaurar() -> None:
         trocou(restaurar_a_aparencia(composicao.repositorio_ajustes()))
 
+    desenhar_cabecalho("Ajustes", APOIO_DOS_AJUSTES)
     tema_atual, destaque_atual = aparencia_do_usuario()
 
     with ui.element("div").classes(estilo.CARTAO_DE_SECAO):

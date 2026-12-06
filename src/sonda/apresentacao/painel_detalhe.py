@@ -5,9 +5,6 @@ from nicegui import ui
 from sonda.apresentacao import estilo
 from sonda.apresentacao.detalhe_do_video import DetalheDoVideo
 
-COLUNAS_DA_RETENCAO = 4
-COLUNAS_DAS_FONTES = 5
-
 
 def desenhar_detalhe(detalhe: DetalheDoVideo) -> None:
     """Desenha o detalhe no contêiner atual."""
@@ -29,7 +26,7 @@ def _retencao(detalhe: DetalheDoVideo) -> None:
     if detalhe.aviso_da_retencao:
         ui.label(detalhe.aviso_da_retencao).classes(estilo.AVISO)
         return
-    with ui.grid(columns=COLUNAS_DA_RETENCAO).classes(estilo.LARGURA_TOTAL):
+    with ui.element("div").classes(estilo.GRADE_DA_RETENCAO):
         for cabecalho in ("Momento", "", "Ainda assistindo", "vs. parecidos"):
             ui.label(cabecalho).classes(estilo.DISCRETO)
         for linha in detalhe.retencao:
@@ -46,11 +43,11 @@ def _fontes(detalhe: DetalheDoVideo) -> None:
     if detalhe.aviso_das_fontes:
         ui.label(detalhe.aviso_das_fontes).classes(estilo.AVISO)
         return
-    with ui.grid(columns=COLUNAS_DAS_FONTES).classes(estilo.LARGURA_TOTAL):
+    with ui.element("div").classes(estilo.GRADE_DAS_FONTES):
         for cabecalho in ("Fonte", "", "Views", "% das views", "Minutos"):
             ui.label(cabecalho).classes(estilo.DISCRETO)
         for linha in detalhe.fontes:
-            ui.label(linha.fonte).classes(estilo.TEXTO)
+            ui.label(linha.fonte).classes(f"{estilo.TEXTO} {estilo.NOME_DA_FONTE}").tooltip(linha.fonte)
             ui.linear_progress(value=linha.fracao, show_value=False).props(estilo.PROP_BARRA)
             ui.label(linha.views).classes(estilo.TEXTO)
             ui.label(linha.parte).classes(estilo.TEXTO)

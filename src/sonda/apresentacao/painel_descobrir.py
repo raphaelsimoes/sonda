@@ -15,6 +15,8 @@ from sonda.aplicacao.descobrir_candidatos import descobrir_candidatos
 from sonda.aplicacao.gerenciar_palavras import listar_palavras
 from sonda.aplicacao.planejar_busca import planejar_busca
 from sonda.apresentacao import estilo
+from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
+from sonda.apresentacao.cabecalhos_na_tela import APOIO_DO_DESCOBRIR
 from sonda.apresentacao.descobrir_na_tela import (
     JANELA_MESES_PADRAO,
     TODOS_OS_IDIOMAS,
@@ -115,6 +117,7 @@ def painel_descobrir(ao_achar_candidatos: Callable[[], None]) -> None:
             ui.button("Cancelar", on_click=confirmacao.close).props(estilo.PROP_BOTAO_SECUNDARIO)
             ui.button("Sim, buscar", on_click=buscar)
 
+    desenhar_cabecalho("Descobrir", APOIO_DO_DESCOBRIR)
     ui.label(
         "A descoberta busca canais do nicho pelas suas palavras-chave. É a única parte que gasta a cota de "
         "busca do YouTube (100 por dia). Os canais achados vão para a aba Candidatos."

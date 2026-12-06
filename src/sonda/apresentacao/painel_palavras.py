@@ -12,6 +12,8 @@ from nicegui import run, ui
 from sonda import composicao
 from sonda.aplicacao.gerenciar_lista import listar_canais
 from sonda.apresentacao import estilo
+from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
+from sonda.apresentacao.cabecalhos_na_tela import apoio_das_palavras
 from sonda.apresentacao.painel_nicho import tarefa_ver_outliers
 from sonda.apresentacao.palavras_na_tela import (
     TEXTO_DAS_SUGESTOES,
@@ -22,7 +24,6 @@ from sonda.apresentacao.palavras_na_tela import (
     linhas_de_palavras,
     linhas_de_sugestoes,
     remover_da_tela,
-    resumo_das_palavras,
     sugestoes_do_tema_do_canal,
     sugestoes_dos_outliers,
 )
@@ -138,9 +139,11 @@ def painel_palavras(
             ui.button("Cancelar", on_click=confirmacao.close).props(estilo.PROP_BOTAO_SECUNDARIO)
             ui.button("Sim, ler os canais para sugerir", on_click=ler_e_sugerir)
 
+    apoio, _ = desenhar_cabecalho("Palavras-chave", "")
+
     @ui.refreshable
     def lista() -> None:
-        ui.label(resumo_das_palavras(composicao.repositorio_palavras())).classes(estilo.SUBTITULO)
+        apoio.set_text(apoio_das_palavras(composicao.repositorio_palavras()))
         linhas = linhas_de_palavras(composicao.repositorio_palavras())
         refs["tabela"] = None
         if linhas:

@@ -44,7 +44,7 @@ def _relatorio(
 def test_linha_de_estado_diz_o_periodo_e_quantos_dias() -> None:
     tela = montar_tela(_relatorio([_longo()]), FiltroDeTipo.TODOS)
 
-    assert tela.estado == "Dados de 07/11/2026 a 04/12/2026 (28 dias)"
+    assert tela.estado == "Dados de 07/11/2026 a 04/12/2026 · 28 dias"
 
 
 def test_cada_video_vira_uma_linha_com_os_numeros_em_portugues() -> None:

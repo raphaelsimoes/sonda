@@ -103,6 +103,16 @@ LINHA_DE_CAMPOS = "sonda-linha-de-campos items-center"
 CAMPO_MEDIO = "sonda-campo-medio"
 AREA_DE_ENVIO = "sonda-area-de-envio"
 
+# --- Cabeçalho de cada tela e painel de detalhe (ajustes pós-redesenho) ---
+CABECALHO = "sonda-cabecalho items-center"
+CABECALHO_TEXTOS = "sonda-cabecalho-textos"
+TITULO_DA_TELA = "sonda-titulo-da-tela"
+APOIO_DA_TELA = "sonda-apoio-da-tela"
+ACOES_DO_CABECALHO = "sonda-acoes-do-cabecalho items-center"
+GRADE_DA_RETENCAO = "sonda-grade-da-retencao"
+GRADE_DAS_FONTES = "sonda-grade-das-fontes"
+NOME_DA_FONTE = "sonda-nome-da-fonte"
+
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"
 TAMANHO_DA_JANELA = (1100, 720)

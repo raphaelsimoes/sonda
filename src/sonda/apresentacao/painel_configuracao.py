@@ -9,10 +9,11 @@ from sonda import composicao
 from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
 from sonda.aplicacao.configurar_app import importar_cliente, salvar_chave
 from sonda.apresentacao import estilo
+from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
+from sonda.apresentacao.cabecalhos_na_tela import apoio_da_configuracao
 from sonda.apresentacao.configuracao_na_tela import (
     GUIA_DO_CLOUD_CONSOLE,
     passos_da_configuracao,
-    resumo_da_configuracao,
 )
 from sonda.apresentacao.tarefa_na_tela import (
     Desfecho,
@@ -66,7 +67,7 @@ def painel_configuracao() -> None:
 
     async def rodar(tarefa: Tarefa) -> None:
         await run.io_bound(executar_tarefa, tarefa, situacao)
-        resumo.refresh()
+        atualizar_apoio()
         marca.refresh()
         mensagem.refresh()
         ajustar_botoes()
@@ -97,15 +98,13 @@ def painel_configuracao() -> None:
             ui.button("Cancelar", on_click=cancelar_troca).props(estilo.PROP_BOTAO_SECUNDARIO)
             ui.button("Sim, trocar", on_click=confirmar_troca)
 
+    apoio, _ = desenhar_cabecalho("Configuração", apoio_da_configuracao(composicao.estado_da_configuracao()))
     with ui.expansion("Como criar a chave e o client no Google Cloud", icon="help").classes(estilo.LARGURA_TOTAL):
         for numero, texto in enumerate(GUIA_DO_CLOUD_CONSOLE, start=1):
             ui.label(f"{numero}. {texto}").classes(estilo.TEXTO)
 
-    @ui.refreshable
-    def resumo() -> None:
-        ui.label(resumo_da_configuracao(composicao.estado_da_configuracao())).classes(estilo.SUBTITULO)
-
-    resumo()
+    def atualizar_apoio() -> None:
+        apoio.set_text(apoio_da_configuracao(composicao.estado_da_configuracao()))
 
     @ui.refreshable
     def marca(indice: int) -> None:

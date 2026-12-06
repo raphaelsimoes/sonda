@@ -63,7 +63,7 @@ def montar_tela(relatorio: RelatorioCanal, filtro: FiltroDeTipo) -> TelaMeuCanal
     return TelaMeuCanal(
         estado=(
             f"Dados de {relatorio.inicio:%d/%m/%Y} a {relatorio.fim:%d/%m/%Y} "
-            f"({relatorio.dias_cobertos} dias)"
+            f"· {relatorio.dias_cobertos} dias"
         ),
         avisos=_avisos(relatorio),
         alertas=_alertas(relatorio),

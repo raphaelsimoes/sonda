@@ -71,7 +71,8 @@ body {
   box-shadow: inset 3px 0 0 var(--destaque);
 }
 .sonda-item-do-menu-ativo .sonda-icone-do-menu { color: var(--destaque); }
-.sonda-contador {
+.sonda-item-do-menu .sonda-contador {
+  display: inline-block;
   margin-left: auto;
   font-size: 11px;
   font-weight: 600;
@@ -82,7 +83,7 @@ body {
   color: var(--suave);
 }
 .sonda-espaco-flexivel { flex: 1; }
-.sonda-conteudo { width: 100%; max-width: 1180px; margin: 0 auto; padding: 32px 40px 56px; }
+.sonda-conteudo { width: 100%; max-width: 1280px; margin: 0 auto; padding: 32px 40px 56px; }
 
 /* --- Meu canal: cartões, avisos, tabela e painel lateral --- */
 .sonda-grade-de-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; width: 100%; }
@@ -102,7 +103,7 @@ body {
 .sonda-retencao { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .sonda-barra { width: 64px; height: 6px; border-radius: 3px; background: var(--campo); overflow: hidden; }
 .sonda-barra i { display: block; height: 100%; background: var(--destaque); }
-.sonda-painel-lateral { width: min(560px, 100vw); max-width: 100vw; height: 100%; background: var(--painel); border-left: 1px solid var(--linha); border-radius: 0; padding: 24px 26px; overflow-y: auto; box-shadow: none; }
+.sonda-painel-lateral { width: min(640px, 100vw); max-width: 100vw; height: 100%; background: var(--painel); border-left: 1px solid var(--linha); border-radius: 0; padding: 24px 26px; overflow-y: auto; box-shadow: none; }
 .sonda-painel-titulo { font-family: var(--f-titulo); font-size: 22px; font-weight: 700; line-height: 1.25; }
 .sonda-grade-de-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; width: 100%; }
 .sonda-numero-rotulo { font-size: 12px; color: var(--suave); }
@@ -126,3 +127,15 @@ body {
 /* --- Configuração --- */
 .sonda-area-de-envio { width: 100%; max-width: 100%; background: var(--campo); border: 2px dashed var(--linha); border-radius: 12px; box-shadow: none; }
 .sonda-area-de-envio:hover { border-color: var(--destaque); }
+
+/* --- Cabeçalho de cada tela --- */
+.sonda-cabecalho { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; width: 100%; margin-bottom: 4px; }
+.sonda-cabecalho-textos { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.sonda-titulo-da-tela { font-family: var(--f-titulo); font-size: 30px; font-weight: 700; line-height: 1.15; color: var(--texto); }
+.sonda-apoio-da-tela { font-size: 13px; color: var(--suave); }
+.sonda-acoes-do-cabecalho { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* --- Painel de detalhe: colunas com larguras próprias, nome da fonte numa linha só --- */
+.sonda-grade-da-retencao { display: grid; grid-template-columns: 96px 1fr 56px 56px; align-items: center; gap: 8px 12px; width: 100%; }
+.sonda-grade-das-fontes { display: grid; grid-template-columns: 170px 1fr 52px 64px 64px; align-items: center; gap: 8px 12px; width: 100%; }
+.sonda-nome-da-fonte { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

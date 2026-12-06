@@ -16,7 +16,9 @@ from sonda.aplicacao.ver_alcance import SemAlcanceGuardado
 from sonda.apresentacao.configuracao_na_tela import abrir_na_configuracao
 from sonda.apresentacao import estilo
 from sonda.apresentacao.aparencia import PASTA_DE_ASSETS, CAMINHO_DOS_ASSETS, aplicar_aparencia
+from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
 from sonda.apresentacao.detalhe_do_video import montar_detalhe
+from sonda.apresentacao.identidade_do_processo import instalar_id_na_janela
 from sonda.apresentacao.menu_na_tela import (
     GRUPOS_DO_MENU,
     ITENS_DE_BAIXO,
@@ -207,7 +209,7 @@ def _item_do_menu(item: ItemDoMenu, ativo: str, ir_para: Callable[[str], None]) 
         ui.label(item.rotulo)
         if item.com_contador:
             texto = texto_do_contador(contador_de_pendentes(composicao.repositorio_candidatos()))
-            ui.badge(texto).classes(estilo.CONTADOR_DO_MENU).mark("contador-de-candidatos").set_visibility(bool(texto))
+            ui.label(texto).classes(estilo.CONTADOR_DO_MENU).mark("contador-de-candidatos").set_visibility(bool(texto))
 
 
 def _meu_canal(dados: dict) -> Callable[[], None]:
@@ -265,7 +267,9 @@ def _meu_canal(dados: dict) -> Callable[[], None]:
         detalhe_na_tela.refresh()
         dialogo_detalhe.open()
 
-    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+    tela_inicial = None if dados["erro"] or dados["relatorio"] is None else montar_tela(dados["relatorio"], dados["filtro"])
+    apoio, acoes = desenhar_cabecalho("Meu canal", tela_inicial.estado if tela_inicial else "")
+    with acoes:
         botao_atualizar = ui.button("Atualizar", icon="refresh", on_click=confirmacao.open)
         botao_tentar = ui.button("Tentar de novo só o que falhou", on_click=lambda: rodar(_tarefa_tentar_de_novo))
         botao_login = ui.button("Entrar de novo", icon="login", on_click=lambda: rodar(_tarefa_entrar_de_novo))
@@ -318,10 +322,11 @@ def _meu_canal(dados: dict) -> Callable[[], None]:
     @ui.refreshable
     def conteudo() -> None:
         if dados["erro"]:
+            apoio.set_text("")
             ui.label(dados["erro"]).classes(estilo.TEXTO_COM_MARGEM)
             return
         tela = montar_tela(dados["relatorio"], dados["filtro"])
-        ui.label(tela.estado).classes(estilo.SUBTITULO)
+        apoio.set_text(tela.estado)
         with ui.element("div").classes(estilo.GRADE_DE_CARTOES):
             for cartao in tela.cartoes:
                 with ui.element("div").classes(estilo.CARTAO):
@@ -364,5 +369,6 @@ def abrir() -> int:
     janela, inicio = opcoes_da_janela()
     servidor.native.window_args.update(janela)  # tamanho mínimo
     servidor.native.start_args.update(inicio)  # ícone (o WinForms do pywebview o lê daqui)
+    instalar_id_na_janela()  # ícone da Sonda (e não o do Python) na barra de tarefas
     ui.run(native=True, title="Sonda", window_size=estilo.TAMANHO_DA_JANELA, reload=False, show=False)
     return 0
