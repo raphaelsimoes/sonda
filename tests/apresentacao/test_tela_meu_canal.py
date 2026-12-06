@@ -166,7 +166,7 @@ def test_cartoes_de_resumo_somam_e_ponderam_pelas_impressoes() -> None:
     # (75 + 3) cliques / (4657 + 98) impressões, e não a média dos dois CTRs
     assert cartoes["CTR médio"] == ("1,6%", "ponderado pelas impressões")
     assert cartoes["Views"] == ("604", "2 vídeos")
-    assert cartoes["Retenção dos longos"] == ("26%", "média simples dos longos")
+    assert cartoes["Retenção dos longos"] == ("26%", "média ponderada pelas views")
 
 
 def test_cartoes_acompanham_o_filtro() -> None:
@@ -181,15 +181,38 @@ def test_cartoes_acompanham_o_filtro() -> None:
     assert longos["Impressões"][0] == "4.657"
 
 
-def test_retencao_dos_longos_e_media_simples() -> None:
-    outro = VideoDoRelatorio(
-        "o", "Outro longo", timedelta(minutes=10), ResumoAlcance("o", 1000, 10, 0.01),
-        DesempenhoVideo("o", 100, 50, 100.0, 40.0, 0, tipo="VIDEO_ON_DEMAND"), None, None,
+def _longo_com(id_: str, views: int, retencao: float) -> VideoDoRelatorio:
+    return VideoDoRelatorio(
+        id_, f"Longo {id_}", timedelta(minutes=10), ResumoAlcance(id_, 1000, 10, 0.01),
+        DesempenhoVideo(id_, views, 50, 100.0, retencao, 0, tipo="VIDEO_ON_DEMAND"), None, None,
     )
 
-    tela = montar_tela(_relatorio([_longo(), outro]), FiltroDeTipo.TODOS)
 
-    assert _cartoes(tela)["Retenção dos longos"][0] == "33%"  # (26,4 + 40) / 2
+def test_retencao_dos_longos_e_media_ponderada_pelas_views() -> None:
+    tela = montar_tela(_relatorio([_longo(), _longo_com("o", 100, 40.0)]), FiltroDeTipo.TODOS)
+
+    # (26,4 x 493 + 40 x 100) / 593 = 28,7: quem tem mais views pesa mais
+    assert _cartoes(tela)["Retenção dos longos"] == ("29%", "média ponderada pelas views")
+
+
+def test_longo_com_1_view_quase_nao_puxa_a_retencao() -> None:
+    tela = montar_tela(_relatorio([_longo(), _longo_com("p", 1, 1.0)]), FiltroDeTipo.TODOS)
+
+    # a média simples daria 14%; ponderada pelas views fica em 26%
+    assert _cartoes(tela)["Retenção dos longos"][0] == "26%"
+
+
+def test_retencao_dos_longos_ignora_shorts_e_respeita_o_filtro() -> None:
+    relatorio = _relatorio([_longo(), _short()])
+
+    assert _cartoes(montar_tela(relatorio, FiltroDeTipo.TODOS))["Retenção dos longos"][0] == "26%"
+    assert _cartoes(montar_tela(relatorio, FiltroDeTipo.SHORTS))["Retenção dos longos"][0] == "-"
+
+
+def test_retencao_dos_longos_sem_nenhuma_view_mostra_traco() -> None:
+    tela = montar_tela(_relatorio([_longo_com("z", 0, 30.0)]), FiltroDeTipo.TODOS)
+
+    assert _cartoes(tela)["Retenção dos longos"][0] == "-"
 
 
 def test_cartoes_sem_dados_mostram_traco() -> None:
@@ -225,3 +248,17 @@ def test_avisos_de_alerta_sao_so_os_que_pedem_acao() -> None:
     assert "Não consegui buscar os títulos; mostrei o ID de cada vídeo." in tela.alertas
     assert not any("Impressões registradas desde" in a for a in tela.alertas)
     assert any("Impressões registradas desde" in a for a in tela.avisos)
+
+
+def test_poucos_dados_e_alerta_e_o_historico_curto_de_impressoes_e_so_informativo() -> None:
+    video = VideoDoRelatorio(
+        "s", "Um Short", None, ResumoAlcance("s", 98, 3, 3 / 98),
+        DesempenhoVideo("s", 111, 30, 10.0, 38.0, 0, tipo="SHORTS"), None, None,
+    )
+    tela = montar_tela(
+        _relatorio([video], inicio=date(2026, 11, 6), primeiro=date(2026, 11, 25)), FiltroDeTipo.TODOS
+    )
+
+    assert "Menos de 100 impressões no período: o CTR ainda diz pouco." in tela.alertas
+    historico = [a for a in tela.avisos if a.startswith("Impressões registradas desde")]
+    assert len(historico) == 1 and historico[0] not in tela.alertas

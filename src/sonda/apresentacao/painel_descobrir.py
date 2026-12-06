@@ -17,6 +17,7 @@ from sonda.aplicacao.planejar_busca import planejar_busca
 from sonda.apresentacao import estilo
 from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
 from sonda.apresentacao.cabecalhos_na_tela import APOIO_DO_DESCOBRIR
+from sonda.apresentacao.nota_na_tela import desenhar_nota
 from sonda.apresentacao.descobrir_na_tela import (
     JANELA_MESES_PADRAO,
     TODOS_OS_IDIOMAS,
@@ -118,10 +119,11 @@ def painel_descobrir(ao_achar_candidatos: Callable[[], None]) -> None:
             ui.button("Sim, buscar", on_click=buscar)
 
     desenhar_cabecalho("Descobrir", APOIO_DO_DESCOBRIR)
-    ui.label(
+    desenhar_nota(
         "A descoberta busca canais do nicho pelas suas palavras-chave. É a única parte que gasta a cota de "
-        "busca do YouTube (100 por dia). Os canais achados vão para a aba Candidatos."
-    ).classes(estilo.DISCRETO)
+        "busca do YouTube (100 por dia). Os canais achados vão para a aba Candidatos.",
+        alerta=True,
+    )
     with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
         ui.label("Parâmetros da busca").classes(estilo.TITULO_DO_CARTAO)
         with ui.row().classes(estilo.LINHA_DE_CAMPOS):

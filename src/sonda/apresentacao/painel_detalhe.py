@@ -4,6 +4,7 @@ from nicegui import ui
 
 from sonda.apresentacao import estilo
 from sonda.apresentacao.detalhe_do_video import DetalheDoVideo
+from sonda.apresentacao.nota_na_tela import desenhar_nota
 
 
 def desenhar_detalhe(detalhe: DetalheDoVideo) -> None:
@@ -11,7 +12,7 @@ def desenhar_detalhe(detalhe: DetalheDoVideo) -> None:
     ui.label(detalhe.titulo).classes(estilo.PAINEL_TITULO)
     ui.label(detalhe.subtitulo).classes(estilo.DISCRETO)
     if detalhe.aviso_do_tipo:
-        ui.label(detalhe.aviso_do_tipo).classes(estilo.NOTA_DE_ALERTA)
+        desenhar_nota(detalhe.aviso_do_tipo, alerta=True)
     with ui.element("div").classes(estilo.GRADE_DE_NUMEROS):
         for nome, valor in detalhe.numeros:
             with ui.column():
@@ -24,7 +25,7 @@ def desenhar_detalhe(detalhe: DetalheDoVideo) -> None:
 def _retencao(detalhe: DetalheDoVideo) -> None:
     ui.label("Retenção").classes(estilo.TITULO_DE_SECAO)
     if detalhe.aviso_da_retencao:
-        ui.label(detalhe.aviso_da_retencao).classes(estilo.AVISO)
+        desenhar_nota(detalhe.aviso_da_retencao, alerta=True)
         return
     with ui.element("div").classes(estilo.GRADE_DA_RETENCAO):
         for cabecalho in ("Momento", "", "Ainda assistindo", "vs. parecidos"):
@@ -41,7 +42,7 @@ def _retencao(detalhe: DetalheDoVideo) -> None:
 def _fontes(detalhe: DetalheDoVideo) -> None:
     ui.label("Fontes de tráfego").classes(estilo.TITULO_DE_SECAO)
     if detalhe.aviso_das_fontes:
-        ui.label(detalhe.aviso_das_fontes).classes(estilo.AVISO)
+        desenhar_nota(detalhe.aviso_das_fontes, alerta=True)
         return
     with ui.element("div").classes(estilo.GRADE_DAS_FONTES):
         for cabecalho in ("Fonte", "", "Views", "% das views", "Minutos"):

@@ -19,7 +19,7 @@ class FiltroDeTipo(Enum):
 _TIPO_DO_FILTRO = {FiltroDeTipo.LONGOS: "VIDEO_ON_DEMAND", FiltroDeTipo.SHORTS: "SHORTS"}
 _SEM_DESEMPENHO = "Views, duração e retenção ainda não foram baixadas."
 _SEM_TITULOS = "Não consegui buscar os títulos; mostrei o ID de cada vídeo."
-_TEXTOS_DE_ALERTA = {_SEM_DESEMPENHO, _SEM_TITULOS}
+_INICIO_DO_INFORMATIVO = "Impressões registradas desde"
 _TIPO_LONGO = "VIDEO_ON_DEMAND"
 _CODIGO_DO_TIPO = {_TIPO_LONGO: "longo", "SHORTS": "short"}
 _SEM_RESULTADO = {
@@ -105,7 +105,8 @@ def _linha(video: VideoDoRelatorio) -> LinhaDaTela:
 def _cartoes(videos: list[VideoDoRelatorio]) -> list[CartaoDeResumo]:
     alcances = [v.alcance for v in videos if v.alcance]
     desempenhos = [v.desempenho for v in videos if v.desempenho]
-    longos = [d.percentual_medio for d in desempenhos if d.tipo == _TIPO_LONGO]
+    longos = [d for d in desempenhos if d.tipo == _TIPO_LONGO]
+    views_dos_longos = sum(d.views for d in longos)
     impressoes = sum(a.impressoes for a in alcances)
     cliques = sum(a.cliques for a in alcances)
     return [
@@ -122,8 +123,11 @@ def _cartoes(videos: list[VideoDoRelatorio]) -> list[CartaoDeResumo]:
         ),
         CartaoDeResumo(
             "Retenção dos longos",
-            percentual(sum(longos) / len(longos)) if longos else SEM_DADO,
-            "média simples dos longos",
+            # ponderada pelas views: um longo com 1 view não pode puxar a média do canal
+            percentual(sum(d.percentual_medio * d.views for d in longos) / views_dos_longos)
+            if views_dos_longos
+            else SEM_DADO,
+            "média ponderada pelas views",
         ),
     ]
 
@@ -135,8 +139,8 @@ def _mensagem_vazia(relatorio: RelatorioCanal, filtro: FiltroDeTipo) -> str:
 
 
 def _alertas(relatorio: RelatorioCanal) -> list[str]:
-    """Os avisos que pedem ação do usuário; os demais só informam."""
-    return [a for a in _avisos(relatorio) if a in _TEXTOS_DE_ALERTA]
+    """Todo aviso é alerta, menos o histórico curto de impressões, que só informa (como no desenho)."""
+    return [a for a in _avisos(relatorio) if not a.startswith(_INICIO_DO_INFORMATIVO)]
 
 
 def _avisos(relatorio: RelatorioCanal) -> list[str]:
@@ -145,7 +149,7 @@ def _avisos(relatorio: RelatorioCanal) -> list[str]:
     if primeiro is not None and primeiro > relatorio.inicio:
         dias = (relatorio.fim - primeiro).days + 1
         avisos.append(
-            f"Impressões registradas desde {primeiro:%d/%m/%Y} ({dias} dias); "
+            f"{_INICIO_DO_INFORMATIVO} {primeiro:%d/%m/%Y} ({dias} dias); "
             "nos dias anteriores não houve nenhuma."
         )
     if not relatorio.desempenho_baixado:

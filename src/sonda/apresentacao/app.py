@@ -19,6 +19,7 @@ from sonda.apresentacao.aparencia import PASTA_DE_ASSETS, CAMINHO_DOS_ASSETS, ap
 from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
 from sonda.apresentacao.detalhe_do_video import montar_detalhe
 from sonda.apresentacao.identidade_do_processo import instalar_id_na_janela
+from sonda.apresentacao.nota_na_tela import desenhar_nota
 from sonda.apresentacao.menu_na_tela import (
     GRUPOS_DO_MENU,
     ITENS_DE_BAIXO,
@@ -334,7 +335,7 @@ def _meu_canal(dados: dict) -> Callable[[], None]:
                     ui.label(cartao.valor).classes(estilo.CARTAO_VALOR)
                     ui.label(cartao.apoio).classes(estilo.CARTAO_APOIO)
         for aviso in tela.avisos:
-            ui.label(aviso).classes(estilo.NOTA_DE_ALERTA if aviso in tela.alertas else estilo.NOTA)
+            desenhar_nota(aviso, alerta=aviso in tela.alertas)
         if tela.mensagem_vazia:
             ui.label(tela.mensagem_vazia).classes(estilo.TEXTO_COM_MARGEM)
         else:

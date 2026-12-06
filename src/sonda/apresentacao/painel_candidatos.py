@@ -12,6 +12,7 @@ from sonda import composicao
 from sonda.apresentacao import estilo
 from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
 from sonda.apresentacao.cabecalhos_na_tela import apoio_dos_candidatos
+from sonda.apresentacao.nota_na_tela import desenhar_nota
 from sonda.apresentacao.candidatos_na_tela import (
     TEXTO_DE_FILA_VAZIA,
     decidir_varios,
@@ -95,10 +96,10 @@ def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> Callable[[], None
             ui.button("Sim, rejeitar", on_click=rejeitar).props(estilo.PROP_BOTAO_DE_ALERTA)
 
     apoio, _ = desenhar_cabecalho("Candidatos", "")
-    ui.label(
+    desenhar_nota(
         "Canais achados pela descoberta. Marque as linhas e decida: aprovar põe o canal na lista de "
         "acompanhamento, adiar deixa para depois, rejeitar descarta para sempre. Decidir não gasta cota."
-    ).classes(estilo.DISCRETO)
+    )
 
     @ui.refreshable
     def fila() -> None:
@@ -142,7 +143,7 @@ def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> Callable[[], None
         for linha in situacao.resumo:
             ui.label(linha).classes(estilo.TEXTO)
         for linha in situacao.falhas:
-            ui.label(linha).classes(estilo.AVISO)
+            desenhar_nota(linha, alerta=True)
 
     mensagem()
 

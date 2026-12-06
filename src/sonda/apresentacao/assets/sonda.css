@@ -39,6 +39,14 @@ body {
 
 /* --- Estrutura: menu lateral e conteúdo (fatia 2 do redesenho) ---------------------------------- */
 .q-layout, .q-page, .q-page-container { background: var(--fundo); }
+/* Contêineres do Quasar com cor própria (branco no claro, cinza do Quasar no escuro via .q-dark): todos seguem o tema.
+   O prefixo `body` dá mais especificidade que `.q-dark`, para valer nos três temas. */
+body .q-tab-panels, body .q-tab-panel { background: transparent; color: inherit; }
+body .q-card { background: var(--painel); color: var(--texto); }
+body .q-menu { background: var(--painel); color: var(--texto); border: 1px solid var(--linha); }
+body .q-table__card { background: transparent; color: var(--texto); }
+body .q-table__top, body .q-table__bottom, body .q-table th, body .q-table td { border-color: var(--linha); }
+body .q-expansion-item, body .q-expansion-item .q-item { background: transparent; color: var(--texto); }
 .q-drawer { background: var(--lateral); border-color: var(--linha); }
 .sonda-marca { display: flex; flex-direction: row; gap: 12px; padding: 4px 10px 22px; }
 .sonda-logo { width: 38px; height: 38px; border-radius: 9px; }
@@ -91,8 +99,9 @@ body {
 .sonda-cartao-rotulo { font-family: var(--f-rotulo); font-size: 11px; letter-spacing: var(--esp-rotulo); text-transform: var(--caixa-rotulo); color: var(--suave); }
 .sonda-cartao-valor { font-family: var(--f-titulo); font-size: 32px; font-weight: 700; line-height: 1.15; color: var(--texto); }
 .sonda-cartao-apoio { font-size: 12px; color: var(--suave); }
-.sonda-nota { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--linha); background: var(--painel); color: var(--suave); font-size: 13px; }
-.sonda-nota-alerta { border-color: var(--aviso); color: var(--aviso); }
+.sonda-nota { display: flex; flex-wrap: nowrap; gap: 12px; align-items: flex-start; width: 100%; padding: 13px 16px; border-radius: 10px; border: 1px solid var(--linha); background: var(--cartao); color: var(--suave); font-size: 13px; line-height: 1.5; }
+.sonda-nota .q-icon { flex: none; font-size: 20px; margin-top: 1px; color: var(--destaque); }
+.sonda-nota-alerta .q-icon { color: var(--aviso); }
 .sonda-filtro .q-btn { text-transform: none; }
 .sonda-tabela { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; }
 .sonda-tabela th { font-family: var(--f-rotulo); font-size: 11px; letter-spacing: var(--esp-rotulo); text-transform: var(--caixa-rotulo); color: var(--suave); }

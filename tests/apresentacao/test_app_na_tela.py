@@ -419,6 +419,7 @@ async def test_clicar_numa_linha_abre_o_detalhe_do_video_sem_gastar_cota(user: U
     await user.should_see("Impressões")
     await user.should_see("ainda não foi baixada")
     await user.should_see("Fechar")
+    assert user.find(kind=ui.icon, content="warning").elements  # aviso do detalhe é nota de alerta, com ícone
 
 
 class _AjustesFalsos:

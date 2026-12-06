@@ -116,7 +116,7 @@ def test_os_nomes_do_estilo_que_as_telas_usam_existem() -> None:
         "PROP_ENVIO_DE_JSON", "PROP_DIALOGO_LARGO", "PROP_BARRA", "TAMANHO_DO_SPINNER", "TAMANHO_DA_JANELA",
         "PROP_MENU_LATERAL", "MARCA", "LOGO", "MARCA_NOME", "GRUPO_DO_MENU", "ITEM_DO_MENU",
         "ITEM_DO_MENU_ATIVO", "ICONE_DO_MENU", "CONTADOR_DO_MENU", "ESPACO_FLEXIVEL", "CONTEUDO",
-        "GRADE_DE_CARTOES", "CARTAO", "CARTAO_ROTULO", "CARTAO_VALOR", "CARTAO_APOIO", "NOTA",
+        "GRADE_DE_CARTOES", "CARTAO", "CARTAO_ROTULO", "CARTAO_VALOR", "CARTAO_APOIO", "NOTA_INFORMATIVA",
         "NOTA_DE_ALERTA", "FILTRO", "TABELA", "PROP_PAINEL_LATERAL", "PAINEL_LATERAL", "PAINEL_TITULO",
         "GRADE_DE_NUMEROS", "NUMERO_ROTULO", "NUMERO_VALOR", "DESTAQUE_DA_QUEDA", "PROP_CELULA_DO_TIPO",
         "PROP_CELULA_DA_RETENCAO", "BARRA_DE_ACAO", "CONTAGEM_DA_SELECAO",
@@ -141,3 +141,22 @@ def test_toda_classe_sonda_dos_modelos_de_celula_esta_definida_no_css() -> None:
     # a classe da etiqueta por tipo é montada no modelo: cada código da tela precisa de regra no CSS
     for codigo in ("longo", "short", "novo", "adiado"):
         assert f".sonda-etiqueta-{codigo}" in css
+
+
+def test_os_conteineres_do_quasar_seguem_o_tema_nos_tres_temas() -> None:
+    css = (PASTA / "assets" / "sonda.css").read_text(encoding="utf-8")
+
+    # `body ...` vence o `.q-dark` do Quasar (fundo cinza no modo escuro); sem o prefixo o cinza volta
+    for seletor in ("body .q-tab-panels", "body .q-tab-panel", "body .q-card", "body .q-menu", "body .q-table__card"):
+        assert re.search(rf"{re.escape(seletor)}[^{{]*{{[^}}]*background[^}}]*}}", css), seletor
+    for regra in re.findall(r"body \.q-(?:card|menu)\s*{[^}]*}", css):
+        assert "var(--" in regra and not re.search(r"#[0-9a-fA-F]{3,8}\b", regra)
+
+
+def test_a_nota_tem_variante_informativa_e_de_alerta_com_icone_de_cor_propria() -> None:
+    css = (PASTA / "assets" / "sonda.css").read_text(encoding="utf-8")
+
+    assert estilo.NOTA_INFORMATIVA == "sonda-nota"
+    assert estilo.NOTA_DE_ALERTA.split() == ["sonda-nota", "sonda-nota-alerta"]
+    assert re.search(r"\.sonda-nota \.q-icon\s*{[^}]*var\(--destaque\)", css)
+    assert re.search(r"\.sonda-nota-alerta \.q-icon\s*{[^}]*var\(--aviso\)", css)
