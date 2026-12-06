@@ -79,6 +79,23 @@ PROP_CELULA_DA_RETENCAO = (
     "<div class=\"sonda-barra\"><i :style=\"{ width: props.row.retencao_valor + '%' }\"></i></div></div></q-td>"
 )
 
+# --- Nicho e Candidatos (fatia 4) ---
+BARRA_DE_ACAO = "sonda-barra-de-acao items-center"
+CONTAGEM_DA_SELECAO = "sonda-contagem"
+PROP_CELULA_DA_RAZAO = "<q-td :props=\"props\"><span class=\"sonda-razao\">{{ props.value }}</span></q-td>"
+PROP_CELULA_DA_SITUACAO = (
+    "<q-td :props=\"props\"><span :class=\"'sonda-etiqueta sonda-etiqueta-' + props.row.situacao_codigo\">"
+    "{{ props.value }}</span></q-td>"
+)
+PROP_CELULA_DOS_TERMOS = (
+    "<q-td :props=\"props\"><span v-for=\"termo in props.row.termos_lista\" :key=\"termo\" "
+    "class=\"sonda-etiqueta sonda-termo\">{{ termo }}</span></q-td>"
+)
+PROP_CELULA_DO_ENDERECO = (
+    "<q-td :props=\"props\"><q-btn flat dense no-caps label=\"Abrir\" aria-label=\"Abrir o vídeo no navegador\" "
+    "@click.stop=\"$parent.$emit('abrir', props.row.endereco)\" /></q-td>"
+)
+
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"
 TAMANHO_DA_JANELA = (1100, 720)

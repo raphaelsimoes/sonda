@@ -108,3 +108,11 @@ body {
 .sonda-numero-rotulo { font-size: 12px; color: var(--suave); }
 .sonda-numero-valor { font-family: var(--f-titulo); font-size: 20px; font-weight: 700; }
 .sonda-destaque-da-queda { width: 100%; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--aviso); color: var(--aviso); background: color-mix(in srgb, var(--aviso) 10%, transparent); font-size: 13px; }
+
+/* --- Nicho e Candidatos --- */
+.sonda-razao { font-weight: 700; color: var(--texto); }
+.sonda-termo { margin-right: 4px; }
+.sonda-etiqueta-novo { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.sonda-etiqueta-adiado { color: var(--aviso); border-color: color-mix(in srgb, var(--aviso) 45%, transparent); background: color-mix(in srgb, var(--aviso) 14%, transparent); }
+.sonda-barra-de-acao { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; padding: 10px 14px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; }
+.sonda-contagem { font-weight: 600; color: var(--suave); margin-right: auto; }

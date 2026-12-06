@@ -177,31 +177,32 @@ def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None)
         texto_da_leitura.set_text(texto_da_confirmacao(len(canais)))
         confirmacao.open()
 
-    @ui.refreshable
-    def lista_na_tela() -> None:
-        ui.label(montar_tela_nicho(canais, None, FiltroDeTipo.TODOS).resumo_da_lista).classes(estilo.SUBTITULO)
-        refs["tabela"] = None
-        if canais:
-            with ui.expansion("Canais da lista", icon="list").classes(estilo.LARGURA_TOTAL):
+    with ui.expansion("Gerenciar a lista de canais", icon="list", value=not canais).classes(estilo.LARGURA_TOTAL):
+
+        @ui.refreshable
+        def lista_na_tela() -> None:
+            ui.label(montar_tela_nicho(canais, None, FiltroDeTipo.TODOS).resumo_da_lista).classes(estilo.SUBTITULO)
+            refs["tabela"] = None
+            if canais:
                 refs["tabela"] = ui.table(
                     columns=COLUNAS_DA_LISTA,
                     rows=[{"nome": c.nome, "id": c.id} for c in canais],
                     row_key="id",
                     selection="multiple",
                     on_select=lambda _: ajustar_botoes(),
-                ).classes(estilo.LARGURA_TOTAL)
+                ).classes(estilo.TABELA)
 
-    lista_na_tela()
-    campo_ids = ui.input("ID de um ou mais canais (UC...), separados por espaço ou vírgula").classes(
-        estilo.CAMPO_LARGO
-    )
-    campo_ids.mark("ids-novos")
-    ui.label(TEXTO_DO_CUSTO_DE_ADICIONAR).classes(estilo.DISCRETO)
-    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
-        botao_adicionar = ui.button("Adicionar canais", icon="add", on_click=adicionar)
-        botao_remover = ui.button("Remover selecionados", icon="delete", on_click=pedir_remocao).props(
-            estilo.PROP_BOTAO_SECUNDARIO
+        lista_na_tela()
+        campo_ids = ui.input("ID de um ou mais canais (UC...), separados por espaço ou vírgula").classes(
+            estilo.CAMPO_LARGO
         )
+        campo_ids.mark("ids-novos")
+        ui.label(TEXTO_DO_CUSTO_DE_ADICIONAR).classes(estilo.DISCRETO)
+        with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+            botao_adicionar = ui.button("Adicionar canais", icon="add", on_click=adicionar)
+            botao_remover = ui.button("Remover selecionados", icon="delete", on_click=pedir_remocao).props(
+                estilo.PROP_BOTAO_SECUNDARIO
+            )
 
     @ui.refreshable
     def edicao_na_tela() -> None:
@@ -212,7 +213,7 @@ def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None)
 
     edicao_na_tela()
 
-    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+    with ui.row().classes(estilo.BARRA_DE_ACAO):
         botao_ver = ui.button("Ver outliers", icon="insights", on_click=pedir_leitura)
         botao_relatorio = ui.button("Gerar relatório de outliers", icon="description", on_click=gerar_relatorio)
         botao_pasta = ui.button(
@@ -251,14 +252,23 @@ def painel_nicho(abrir_pasta: Callable[[Path], None], dados: dict | None = None)
     @ui.refreshable
     def conteudo() -> None:
         tela = montar_tela_nicho(canais, dados["outliers"], dados["filtro"])
+        with ui.element("div").classes(estilo.GRADE_DE_CARTOES):
+            for cartao in tela.cartoes:
+                with ui.element("div").classes(estilo.CARTAO):
+                    ui.label(cartao.rotulo).classes(estilo.CARTAO_ROTULO)
+                    ui.label(cartao.valor).classes(estilo.CARTAO_VALOR)
+                    ui.label(cartao.apoio).classes(estilo.CARTAO_APOIO)
         if tela.mensagem_vazia:
             ui.label(tela.mensagem_vazia).classes(estilo.TEXTO_COM_MARGEM)
         if dados["outliers"] is not None and (tela.linhas or dados["filtro"] is not FiltroDeTipo.TODOS):
-            ui.toggle([f.value for f in FiltroDeTipo], value=dados["filtro"].value, on_change=mudar_filtro)
+            ui.toggle(
+                [f.value for f in FiltroDeTipo], value=dados["filtro"].value, on_change=mudar_filtro
+            ).classes(estilo.FILTRO)
         if tela.linhas:
-            ui.table(columns=COLUNAS, rows=[vars(l) for l in tela.linhas], row_key="video_id").classes(
-                estilo.LARGURA_TOTAL
-            )
+            tabela = ui.table(columns=COLUNAS, rows=[vars(l) for l in tela.linhas], row_key="video_id")
+            tabela.classes(estilo.TABELA)
+            tabela.add_slot("body-cell-razao", estilo.PROP_CELULA_DA_RAZAO)
+            tabela.add_slot("body-cell-tipo", estilo.PROP_CELULA_DO_TIPO)
 
     def mudar_filtro(evento) -> None:
         dados["filtro"] = FiltroDeTipo(evento.value)

@@ -3,6 +3,7 @@
 Só liga botões aos casos de uso; os textos vêm de `candidatos_na_tela`. Decidir nunca gasta cota.
 """
 
+import webbrowser
 from collections.abc import Callable
 
 from nicegui import run, ui
@@ -13,6 +14,7 @@ from sonda.apresentacao.candidatos_na_tela import (
     TEXTO_DE_FILA_VAZIA,
     decidir_varios,
     linhas_de_candidatos,
+    texto_da_selecao,
 )
 from sonda.apresentacao.tarefa_na_tela import Desfecho, Progresso, SituacaoDaTarefa, Tarefa, executar_tarefa
 from sonda.dominio.candidatos import Decisao
@@ -25,6 +27,16 @@ COLUNAS = [
     {"name": "termos", "label": "Termos", "field": "termos", "align": "left"},
     {"name": "endereco", "label": "Endereço", "field": "endereco", "align": "left"},
 ]
+
+
+PREFIXO_DO_ENDERECO = "https://youtu.be/"
+
+
+def abrir_no_navegador(evento) -> None:
+    """Botão "Abrir" da linha: o endereço vai para o navegador do sistema (só links de vídeo do YouTube)."""
+    endereco = evento.args
+    if isinstance(endereco, str) and endereco.startswith(PREFIXO_DO_ENDERECO):
+        webbrowser.open(endereco)
 
 
 def tarefa_decidir(ids: list[str], decisao: Decisao) -> Tarefa:
@@ -95,16 +107,23 @@ def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> Callable[[], None
         ui.label(f"{len(linhas)} {'candidato' if len(linhas) == 1 else 'candidatos'} a decidir.").classes(
             estilo.SUBTITULO
         )
-        refs["tabela"] = ui.table(
+        tabela = ui.table(
             columns=COLUNAS,
             rows=[vars(linha) for linha in linhas],
             row_key="canal_id",
             selection="multiple",
             on_select=lambda _: ajustar_botoes(),
-        ).classes(estilo.LARGURA_TOTAL)
+        ).classes(estilo.TABELA)
+        tabela.add_slot("body-cell-situacao", estilo.PROP_CELULA_DA_SITUACAO)
+        tabela.add_slot("body-cell-razao", estilo.PROP_CELULA_DA_RAZAO)
+        tabela.add_slot("body-cell-termos", estilo.PROP_CELULA_DOS_TERMOS)
+        tabela.add_slot("body-cell-endereco", estilo.PROP_CELULA_DO_ENDERECO)
+        tabela.on("abrir", abrir_no_navegador)
+        refs["tabela"] = tabela
 
     fila()
-    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+    with ui.row().classes(estilo.BARRA_DE_ACAO):
+        contagem = ui.label(texto_da_selecao(0)).classes(estilo.CONTAGEM_DA_SELECAO).mark("contagem-da-selecao")
         botao_aprovar = ui.button(
             "Aprovar selecionados", icon="check", on_click=lambda: decidir(Decisao.APROVADO)
         )
@@ -127,6 +146,7 @@ def painel_candidatos(ao_mudar_a_lista: Callable[[], None]) -> Callable[[], None
     mensagem()
 
     def ajustar_botoes() -> None:
+        contagem.set_text(texto_da_selecao(len(selecionados())))
         pode = bool(selecionados()) and not situacao.rodando
         for botao in (botao_aprovar, botao_adiar, botao_rejeitar):
             botao.set_enabled(pode)

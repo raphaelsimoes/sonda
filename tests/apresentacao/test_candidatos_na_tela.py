@@ -98,3 +98,35 @@ def test_id_desconhecido_nao_impede_os_outros() -> None:
 
 def test_todas_as_decisoes_da_tela_tem_efeito_explicado() -> None:
     assert set(EFEITO_DE_CADA_DECISAO) == {Decisao.APROVADO, Decisao.REJEITADO, Decisao.ADIADO}
+
+
+def test_linha_traz_termos_em_lista_e_codigo_da_situacao_para_as_etiquetas() -> None:
+    repositorio = _Candidatos([_candidato("A", 4.0), _candidato("B", 9.5, Decisao.ADIADO)])
+
+    linhas = {l.canal_id: l for l in linhas_de_candidatos(repositorio)}
+
+    assert linhas["A"].termos_lista == ["lovecraft", "cthulhu"]
+    assert (linhas["A"].situacao_codigo, linhas["B"].situacao_codigo) == ("novo", "adiado")
+
+
+def test_texto_da_selecao_conta_os_marcados() -> None:
+    from sonda.apresentacao.candidatos_na_tela import texto_da_selecao
+
+    assert texto_da_selecao(0) == "Nenhum selecionado"
+    assert texto_da_selecao(1) == "1 selecionado"
+    assert texto_da_selecao(3) == "3 selecionados"
+
+
+def test_botao_abrir_so_leva_ao_navegador_links_de_video_do_youtube(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from sonda.apresentacao import painel_candidatos
+
+    abertos: list[str] = []
+    monkeypatch.setattr(painel_candidatos.webbrowser, "open", abertos.append)
+
+    painel_candidatos.abrir_no_navegador(SimpleNamespace(args="https://youtu.be/abc"))
+    painel_candidatos.abrir_no_navegador(SimpleNamespace(args="file:///C:/Windows/notepad.exe"))
+    painel_candidatos.abrir_no_navegador(SimpleNamespace(args=None))
+
+    assert abertos == ["https://youtu.be/abc"]

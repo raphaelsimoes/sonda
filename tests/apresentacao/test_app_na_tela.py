@@ -823,6 +823,16 @@ async def test_botoes_de_decisao_ficam_desligados_sem_selecao(user: User, fila: 
         assert not botao.enabled
 
 
+async def test_contador_da_fila_acompanha_a_selecao(user: User, fila: dict) -> None:
+    await user.open("/")
+    await user.should_see("Nenhum selecionado")
+
+    await _marcar(user, 0)
+    await asyncio.sleep(0.8)
+
+    await user.should_see("1 selecionado")
+
+
 async def test_fila_vazia_explica(user: User, fila: dict) -> None:
     fila["candidatos"].itens.clear()
 

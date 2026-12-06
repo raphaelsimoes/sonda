@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from sonda.apresentacao.tela_meu_canal import FiltroDeTipo
+from sonda.apresentacao.tela_meu_canal import CartaoDeResumo, FiltroDeTipo
 from sonda.dominio.formatacao import milhares
 from sonda.dominio.modelos import Canal, Outlier
 from sonda.dominio.tipo_video import TipoVideo
@@ -30,6 +30,7 @@ class LinhaDeOutlier:
     data: str
     canal: str
     titulo: str
+    tipo_codigo: str = "longo"  # longo | short: a etiqueta colorida da tabela
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,7 @@ class TelaNicho:
     canais: list[LinhaDeCanal] = field(default_factory=list)
     linhas: list[LinhaDeOutlier] = field(default_factory=list)
     mensagem_vazia: str | None = None
+    cartoes: list[CartaoDeResumo] = field(default_factory=list)
 
 
 def montar_tela_nicho(
@@ -46,12 +48,17 @@ def montar_tela_nicho(
     """`outliers` None = ainda não calculados (a tela abre sem gastar cota)."""
     lista = [LinhaDeCanal(c.id, c.nome) for c in canais]
     resumo = _resumo_da_lista(len(lista))
+    cartoes = [
+        CartaoDeResumo("Canais na lista", str(len(lista)), "em acompanhamento"),
+        CartaoDeResumo("Outliers achados", "-" if outliers is None else str(len(outliers)), "na última leitura"),
+    ]
     if not lista or outliers is None:
         aviso = None if not lista else "Os outliers ainda não foram calculados. Clique em Ver outliers."
-        return TelaNicho(resumo, lista, [], aviso)
+        return TelaNicho(resumo, lista, [], aviso, cartoes)
     escolhidos = [o for o in outliers if filtro is FiltroDeTipo.TODOS or o.video.tipo == _TIPO_DO_FILTRO[filtro]]
     return TelaNicho(
-        resumo, lista, [_linha(o) for o in escolhidos], None if escolhidos else _mensagem_vazia(outliers, filtro)
+        resumo, lista, [_linha(o) for o in escolhidos],
+        None if escolhidos else _mensagem_vazia(outliers, filtro), cartoes,
     )
 
 
@@ -90,4 +97,5 @@ def _linha(outlier: Outlier) -> LinhaDeOutlier:
         data=f"{video.publicado_em:%d/%m/%Y}",
         canal=video.canal_nome,
         titulo=video.titulo,
+        tipo_codigo="short" if video.tipo is TipoVideo.SHORT else "longo",
     )

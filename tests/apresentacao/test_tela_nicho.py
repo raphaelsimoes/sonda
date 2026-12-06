@@ -71,3 +71,24 @@ def test_confirmacao_diz_o_custo_estimado_e_que_nao_toca_na_busca() -> None:
     assert "64 canais" in texto and "cerca de 576 unidades" in texto
     assert "10.000" in texto and "cota de busca" in texto
     assert "1 canal" in texto_da_confirmacao(1)
+
+
+def test_cartoes_do_nicho_contam_canais_e_outliers() -> None:
+    antes = montar_tela_nicho(CANAIS, None, FiltroDeTipo.TODOS)
+    depois = montar_tela_nicho(CANAIS, [_outlier("a", 5.0), _outlier("b", 3.0, TipoVideo.SHORT)], FiltroDeTipo.LONGOS)
+
+    assert [(c.rotulo, c.valor) for c in antes.cartoes] == [("Canais na lista", "2"), ("Outliers achados", "-")]
+    # o cartão conta o que foi achado, não o que o filtro mostra
+    assert [(c.rotulo, c.valor) for c in depois.cartoes] == [("Canais na lista", "2"), ("Outliers achados", "2")]
+
+
+def test_cartao_de_outliers_sem_nenhum_achado_mostra_zero() -> None:
+    tela = montar_tela_nicho(CANAIS, [], FiltroDeTipo.TODOS)
+
+    assert tela.cartoes[1].valor == "0"
+
+
+def test_linha_de_outlier_traz_o_codigo_do_tipo() -> None:
+    tela = montar_tela_nicho(CANAIS, [_outlier("a", 5.0), _outlier("b", 3.0, TipoVideo.SHORT)], FiltroDeTipo.TODOS)
+
+    assert [l.tipo_codigo for l in tela.linhas] == ["longo", "short"]

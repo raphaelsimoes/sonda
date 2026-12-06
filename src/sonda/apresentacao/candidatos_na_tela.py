@@ -37,12 +37,20 @@ class LinhaDeCandidato:
     endereco: str
     termos: str
     situacao: str  # "Novo" ou "Adiado"
+    termos_lista: list[str] = field(default_factory=list)  # um a um, para as etiquetas
+    situacao_codigo: str = "novo"  # novo | adiado
 
 
 @dataclass(frozen=True)
 class ResultadoDasDecisoes:
     linhas: list[str] = field(default_factory=list)
     desconhecidos: list[str] = field(default_factory=list)
+
+
+def texto_da_selecao(quantos: int) -> str:
+    if quantos == 0:
+        return "Nenhum selecionado"
+    return f"{quantos} selecionado" if quantos == 1 else f"{quantos} selecionados"
 
 
 def linhas_de_candidatos(repositorio: RepositorioCandidatos) -> list[LinhaDeCandidato]:
@@ -55,6 +63,8 @@ def linhas_de_candidatos(repositorio: RepositorioCandidatos) -> list[LinhaDeCand
             endereco=f"https://youtu.be/{c.video_id}",
             termos=", ".join(c.termos),
             situacao="Adiado" if c.decisao is Decisao.ADIADO else "Novo",
+            termos_lista=list(c.termos),
+            situacao_codigo="adiado" if c.decisao is Decisao.ADIADO else "novo",
         )
         for c in candidatos_para_decidir(repositorio)
     ]
