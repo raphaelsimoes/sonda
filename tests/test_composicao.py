@@ -42,4 +42,4 @@ def test_falha_ao_gravar_o_pacote_nao_impede_o_app_de_abrir(
 
 
 def test_pacote_de_certificados_fica_em_dados_que_o_git_ignora() -> None:
-    assert composicao.CAMINHO_PACOTE_DE_CERTIFICADOS.parent == composicao.CAMINHO_BANCO.parent
+    assert composicao.CAMINHO_PACOTE_DE_CERTIFICADOS.parent == composicao.RAIZ_DO_PROJETO / "dados"

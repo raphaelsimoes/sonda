@@ -11,7 +11,7 @@ from sonda.aplicacao.portas import FonteDetalhesDeVideos, RepositorioAlcance
 from sonda.dominio.erros import ErroSonda
 from sonda.dominio.modelos import Video
 from sonda.dominio.periodo_guardado import periodo_dos_dados
-from sonda.dominio.resumo_alcance import ResumoAlcance, resumir_alcance
+from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS, ResumoAlcance, resumir_alcance
 
 
 class SemAlcanceGuardado(ErroSonda):
@@ -38,7 +38,10 @@ class PainelAlcance:
 
 
 def ver_alcance(
-    repositorio: RepositorioAlcance, fonte: FonteDetalhesDeVideos, dias: int
+    repositorio: RepositorioAlcance,
+    fonte: FonteDetalhesDeVideos,
+    dias: int,
+    limite_poucos_dados: int = LIMITE_POUCOS_DADOS,
 ) -> PainelAlcance:
     guardados = repositorio.dias_baixados()
     if not guardados:
@@ -47,7 +50,7 @@ def ver_alcance(
         )
     inicio, fim = periodo_dos_dados(guardados, dias)
     linhas = [l for l in repositorio.carregar() if inicio <= l.dia <= fim]
-    resumos = resumir_alcance(linhas)
+    resumos = resumir_alcance(linhas, limite_poucos_dados)
     titulos, disponiveis = buscar_titulos([r.video_id for r in resumos], fonte)
     videos = [
         VideoComAlcance(titulos.get(r.video_id, titulo_sem_dados(r.video_id, disponiveis)), r)

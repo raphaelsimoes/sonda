@@ -57,6 +57,17 @@ def test_sem_nenhum_dia_baixado_manda_baixar_e_nao_chama_a_api() -> None:
     assert fonte.pedidos == []
 
 
+def test_usa_o_limite_de_poucos_dados_informado() -> None:
+    dia = date(2026, 12, 3)
+    repositorio = _RepositorioFalso([_linha(dia, "a", 150)], [dia])
+
+    padrao = ver_alcance(repositorio, _FonteDeTitulos({"a": "A"}), dias=7)
+    maior = ver_alcance(repositorio, _FonteDeTitulos({"a": "A"}), dias=7, limite_poucos_dados=200)
+
+    assert padrao.videos[0].resumo.poucos_dados is False
+    assert maior.videos[0].resumo.poucos_dados is True
+
+
 def test_a_janela_termina_no_ultimo_dia_guardado_e_tem_o_tamanho_pedido() -> None:
     fim = date(2026, 12, 3)
     repositorio = _RepositorioFalso(

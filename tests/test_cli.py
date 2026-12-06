@@ -25,6 +25,7 @@ from sonda.aplicacao.baixar_desempenho import ResultadoDesempenho
 from sonda.aplicacao.ver_funil import PainelFunil, VideoNoFunil
 from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.aplicacao.atualizar_canal import Falha, ResultadoAtualizacao
+from sonda.aplicacao.completar_canal import ResultadoCompletar
 from sonda.aplicacao.gerar_relatorio_canal import ResultadoRelatorioCanal
 from sonda.aplicacao.baixar_trafego import ResultadoTrafego
 from sonda.aplicacao.ver_trafego import PainelTrafego
@@ -1079,6 +1080,89 @@ def test_configurar_login_sem_o_json_do_cliente_explica_sem_traceback(
     assert "client_secret" in capsys.readouterr().err
 
 
+class _AjustesFalsos:
+    def __init__(self) -> None:
+        self.valores: dict[str, str] = {}
+
+    def ler(self, chave: str) -> str | None:
+        return self.valores.get(chave)
+
+    def gravar(self, chave: str, valor: str) -> None:
+        self.valores[chave] = valor
+
+    def apagar(self, chave: str) -> None:
+        self.valores.pop(chave, None)
+
+
+@pytest.fixture
+def ajustes(monkeypatch: pytest.MonkeyPatch) -> _AjustesFalsos:
+    falsos = _AjustesFalsos()
+    monkeypatch.setattr(composicao, "repositorio_ajustes", lambda: falsos)
+    return falsos
+
+
+def test_configurar_poucos_dados_sem_valor_mostra_o_atual_e_o_padrao(
+    ajustes: _AjustesFalsos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["configurar", "poucos-dados"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "100 impressões" in saida and "padrão" in saida
+
+
+def test_configurar_poucos_dados_com_valor_grava_e_confirma(
+    ajustes: _AjustesFalsos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["configurar", "poucos-dados", "250"]) == 0
+
+    assert "250" in capsys.readouterr().out
+    assert composicao.limite_poucos_dados() == 250
+
+
+def test_configurar_poucos_dados_mostra_o_valor_escolhido_sem_dizer_padrao(
+    ajustes: _AjustesFalsos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["configurar", "poucos-dados", "250"])
+    capsys.readouterr()
+
+    main(["configurar", "poucos-dados"])
+
+    saida = capsys.readouterr().out
+    assert "250 impressões" in saida and "ajustado por você" in saida
+    assert "valor padrão" not in saida
+    assert "--padrao" in saida  # diz como voltar ao de fábrica
+
+
+def test_configurar_poucos_dados_padrao_restaura(
+    ajustes: _AjustesFalsos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["configurar", "poucos-dados", "250"])
+    capsys.readouterr()
+
+    assert main(["configurar", "poucos-dados", "--padrao"]) == 0
+
+    assert composicao.limite_poucos_dados() == 100
+    assert "100" in capsys.readouterr().out
+
+
+def test_configurar_poucos_dados_zero_e_recusado_em_portugues(
+    ajustes: _AjustesFalsos, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["configurar", "poucos-dados", "0"]) == 1
+
+    assert "pelo menos 1" in capsys.readouterr().err
+    assert composicao.limite_poucos_dados() == 100
+
+
+def test_configurar_poucos_dados_valor_e_padrao_juntos_e_recusado(
+    ajustes: _AjustesFalsos,
+) -> None:
+    with pytest.raises(SystemExit) as saida:
+        main(["configurar", "poucos-dados", "250", "--padrao"])
+
+    assert saida.value.code == 2
+
+
 def test_configurar_sem_acao_com_tudo_pronto_mostra_o_estado_e_sai_com_zero(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -1263,14 +1347,21 @@ def _painel(
     )
 
 
+LIMITES_RECEBIDOS: list[int] = []  # o limite de poucos dados que a CLI passou ao caso de uso
+
+
 def _alcance(
     monkeypatch: pytest.MonkeyPatch, resultado: PainelAlcance | Exception
 ) -> list[int]:
     """Troca o caso de uso por um falso; devolve a lista onde fica o `dias` recebido."""
     recebidos: list[int] = []
+    LIMITES_RECEBIDOS.clear()
 
-    def ver(repositorio: object, fonte: object, dias: int) -> PainelAlcance:
+    def ver(
+        repositorio: object, fonte: object, dias: int, limite_poucos_dados: int
+    ) -> PainelAlcance:
         recebidos.append(dias)
+        LIMITES_RECEBIDOS.append(limite_poucos_dados)
         if isinstance(resultado, Exception):
             raise resultado
         return resultado
@@ -1362,6 +1453,19 @@ def test_canal_ver_alcance_marca_poucos_dados_com_nota_de_rodape(
     assert not any("Vídeo grande" in l and "*" in l for l in linhas)
     assert any("Vídeo novo" in l and "*" in l for l in linhas)
     assert any("100 impressões" in l for l in linhas)
+
+
+def test_canal_ver_alcance_passa_o_limite_escolhido_e_o_rodape_o_cita(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(composicao, "limite_poucos_dados", lambda: 250)
+    pouco = VideoComAlcance("Vídeo novo", ResumoAlcance("id", 40, 1, 0.025, limite_poucos_dados=250))
+    _alcance(monkeypatch, _painel([pouco]))
+
+    main(["canal", "ver-alcance"])
+
+    assert LIMITES_RECEBIDOS == [250]
+    assert "Menos de 250 impressões" in capsys.readouterr().out
 
 
 def test_canal_ver_alcance_sem_rodape_quando_nenhum_video_tem_poucos_dados(
@@ -1566,9 +1670,13 @@ def _funil(
     monkeypatch: pytest.MonkeyPatch, resultado: PainelFunil | Exception
 ) -> list[int]:
     recebidos: list[int] = []
+    LIMITES_RECEBIDOS.clear()
 
-    def ver(alcance: object, desempenho: object, fonte: object, dias: int) -> PainelFunil:
+    def ver(
+        alcance: object, desempenho: object, fonte: object, dias: int, limite_poucos_dados: int
+    ) -> PainelFunil:
         recebidos.append(dias)
+        LIMITES_RECEBIDOS.append(limite_poucos_dados)
         if isinstance(resultado, Exception):
             raise resultado
         return resultado
@@ -1666,6 +1774,39 @@ def test_canal_ver_funil_marca_poucos_dados_e_explica(
     saida = capsys.readouterr().out
     assert "2,5%*" in saida
     assert "Menos de 100 impressões" in saida
+
+
+def test_canal_ver_funil_mostra_o_tipo_de_cada_video(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    videos = [
+        _no_funil("Um Short", desempenho=DesempenhoVideo("s", 9, 1, 15.0, 90.0, 0, tipo="SHORTS")),
+        _no_funil("Um longo", desempenho=DesempenhoVideo("l", 8, 1, 150.0, 30.0, 0, tipo="VIDEO_ON_DEMAND")),
+        _no_funil("Sem tipo"),
+    ]
+    _funil(monkeypatch, _painel_funil(videos))
+
+    main(["canal", "ver-funil"])
+
+    linhas = capsys.readouterr().out.splitlines()
+    assert "Tipo" in next(l for l in linhas if "Impressões" in l)
+    assert "Short" in next(l for l in linhas if "Um Short" in l)
+    assert "Longo" in next(l for l in linhas if "Um longo" in l)
+    linha_sem_tipo = next(l for l in linhas if "Sem tipo" in l)
+    assert "Short" not in linha_sem_tipo and "Longo" not in linha_sem_tipo
+
+
+def test_canal_ver_funil_passa_o_limite_escolhido_e_o_rodape_o_cita(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(composicao, "limite_poucos_dados", lambda: 250)
+    pouco = _no_funil(alcance=ResumoAlcance("id", 40, 1, 0.025, limite_poucos_dados=250))
+    _funil(monkeypatch, _painel_funil([pouco]))
+
+    main(["canal", "ver-funil"])
+
+    assert LIMITES_RECEBIDOS == [250]
+    assert "Menos de 250 impressões" in capsys.readouterr().out
 
 
 def test_canal_ver_funil_avisa_quando_os_titulos_falham(
@@ -2112,12 +2253,14 @@ def _relatorio_canal_cli(
     monkeypatch: pytest.MonkeyPatch, resultado: ResultadoRelatorioCanal | Exception
 ) -> list[int]:
     recebidos: list[int] = []
+    LIMITES_RECEBIDOS.clear()
 
     def gerar(
         alcance: object, desempenho: object, retencao: object, trafego: object, fonte: object,
-        gravador: object, dias: int, agora: object,
+        gravador: object, dias: int, agora: object, limite_poucos_dados: int,
     ) -> ResultadoRelatorioCanal:
         recebidos.append(dias)
+        LIMITES_RECEBIDOS.append(limite_poucos_dados)
         if isinstance(resultado, Exception):
             raise resultado
         return resultado
@@ -2133,6 +2276,15 @@ def _relatorio_canal_cli(
     monkeypatch.setattr(composicao, "fonte_de_candidatos", montaria_antecipada)
     monkeypatch.setattr("sonda.apresentacao.cli.gerar_relatorio_canal", gerar)
     return recebidos
+
+
+def test_canal_relatorio_passa_o_limite_escolhido(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(composicao, "limite_poucos_dados", lambda: 250)
+    _relatorio_canal_cli(monkeypatch, ResultadoRelatorioCanal([Path("a.md")], 1, 0))
+
+    main(["canal", "relatorio"])
+
+    assert LIMITES_RECEBIDOS == [250]
 
 
 def test_canal_relatorio_mostra_os_arquivos_e_a_quantidade_de_videos(
@@ -2310,3 +2462,115 @@ def test_canal_atualizar_sem_job_explica_sem_traceback(
 
     assert main(["canal", "atualizar"]) == 1
     assert "canal ativar-ctr" in capsys.readouterr().err
+
+
+def test_canal_atualizar_com_falhas_aponta_o_tentar_de_novo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    falhas = [Falha("retenção", "a", "Erro 500")]
+    _atualizar_cli(monkeypatch, _resultado_da_atualizacao(retencoes=4, falhas=falhas))
+
+    main(["canal", "atualizar"])
+
+    assert "canal tentar-de-novo" in capsys.readouterr().out
+
+
+def test_canal_atualizar_sem_falhas_nao_fala_em_tentar_de_novo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _atualizar_cli(monkeypatch, _resultado_da_atualizacao())
+
+    main(["canal", "atualizar"])
+
+    assert "tentar-de-novo" not in capsys.readouterr().out
+
+
+# --- sonda canal tentar-de-novo -------------------------------------------
+
+
+def _resultado_do_completar(
+    videos: int = 2, completos: int = 3, retencoes: int = 2, fontes: int = 1, fora: int = 0,
+    falhas: list[Falha] | None = None,
+) -> ResultadoCompletar:
+    return ResultadoCompletar(videos, completos, fora, retencoes, fontes, falhas or [])
+
+
+def _completar_cli(
+    monkeypatch: pytest.MonkeyPatch, resultado: ResultadoCompletar | Exception
+) -> list[int]:
+    recebidos: list[int] = []
+
+    def completar(
+        analytics: object, alcance: object, desempenho: object, retencao: object,
+        trafego: object, dias: int, progresso: object,
+    ) -> ResultadoCompletar:
+        recebidos.append(dias)
+        progresso("Baixando retenção e fontes de tráfego de 2 vídeos...")  # type: ignore[operator]
+        if isinstance(resultado, Exception):
+            raise resultado
+        return resultado
+
+    for nome in (
+        "fonte_de_analytics", "repositorio_alcance", "repositorio_desempenho",
+        "repositorio_retencao", "repositorio_trafego",
+    ):
+        monkeypatch.setattr(composicao, nome, lambda: object())
+    monkeypatch.setattr("sonda.apresentacao.cli.completar_canal", completar)
+    return recebidos
+
+
+def test_canal_tentar_de_novo_mostra_andamento_e_resumo(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    recebidos = _completar_cli(monkeypatch, _resultado_do_completar())
+
+    assert main(["canal", "tentar-de-novo"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "Baixando retenção e fontes" in saida
+    assert "Retenção: 2 baixadas" in saida and "Fontes de tráfego: 1 baixada" in saida
+    assert "3 já estavam completos" in saida
+    assert "canal relatorio" in saida
+    assert recebidos == [28]
+
+
+def test_canal_tentar_de_novo_aceita_dias(monkeypatch: pytest.MonkeyPatch) -> None:
+    recebidos = _completar_cli(monkeypatch, _resultado_do_completar())
+
+    assert main(["canal", "tentar-de-novo", "--dias", "7"]) == 0
+    assert recebidos == [7]
+
+
+def test_canal_tentar_de_novo_com_tudo_completo_diz_que_nao_ha_o_que_baixar(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _completar_cli(monkeypatch, _resultado_do_completar(videos=0, completos=5, retencoes=0, fontes=0))
+
+    assert main(["canal", "tentar-de-novo"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "Nada a baixar" in saida and "5" in saida
+    assert "Retenção:" not in saida
+
+
+def test_canal_tentar_de_novo_agrupa_as_falhas_e_sai_com_um(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    falhas = [Falha("retenção", "a", "Erro 500"), Falha("fontes de tráfego", "a", "Erro 500")]
+    _completar_cli(monkeypatch, _resultado_do_completar(retencoes=1, fontes=0, falhas=falhas))
+
+    assert main(["canal", "tentar-de-novo"]) == 1
+
+    saida = capsys.readouterr().out
+    assert "2 itens continuam sem baixar" in saida
+    assert saida.count("Erro 500") == 1
+    assert "tentar-de-novo" in saida  # dá para repetir
+
+
+def test_canal_tentar_de_novo_sem_desempenho_explica_sem_traceback(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _completar_cli(monkeypatch, SemDesempenhoGuardado("Ainda não há desempenho. Rode: ... canal atualizar"))
+
+    assert main(["canal", "tentar-de-novo"]) == 1
+    assert "canal atualizar" in capsys.readouterr().err

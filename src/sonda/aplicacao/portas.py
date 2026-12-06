@@ -74,6 +74,16 @@ class RepositorioPalavras(Protocol):
     def salvar(self, palavras: list[Palavra]) -> None: ...
 
 
+class RepositorioAjustes(Protocol):
+    """Ajustes do usuário em chave e valor (texto); None = nunca ajustado."""
+
+    def ler(self, chave: str) -> str | None: ...
+
+    def gravar(self, chave: str, valor: str) -> None: ...
+
+    def apagar(self, chave: str) -> None: ...
+
+
 class RepositorioLista(Protocol):
     def carregar(self) -> list[Canal]: ...
 

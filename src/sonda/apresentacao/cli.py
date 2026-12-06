@@ -8,7 +8,13 @@ from datetime import UTC, datetime
 
 from sonda import composicao
 from sonda.aplicacao.ativar_relatorio_alcance import ativar_relatorio_de_alcance
-from sonda.aplicacao.atualizar_canal import LIMITE_DE_VIDEOS, ResultadoAtualizacao, atualizar_canal
+from sonda.aplicacao.atualizar_canal import (
+    LIMITE_DE_VIDEOS,
+    Falha,
+    ResultadoAtualizacao,
+    atualizar_canal,
+)
+from sonda.aplicacao.completar_canal import completar_canal
 from sonda.aplicacao.baixar_alcance import baixar_alcance
 from sonda.aplicacao.baixar_desempenho import baixar_desempenho
 from sonda.aplicacao.baixar_retencao import baixar_retencao
@@ -27,7 +33,12 @@ from sonda.dominio.retencao import (
 )
 from sonda.aplicacao.ver_alcance import PainelAlcance, ver_alcance
 from sonda.aplicacao.ver_funil import PainelFunil, ver_funil
-from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS
+from sonda.aplicacao.gerenciar_ajustes import (
+    definir_limite_poucos_dados,
+    restaurar_limite_poucos_dados,
+)
+from sonda.dominio.desempenho import rotulo_do_tipo
+from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS, ResumoAlcance
 from sonda.aplicacao.consultar_relatorios_alcance import consultar_relatorios_de_alcance
 from sonda.aplicacao.calcular_outliers import calcular_outliers
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
@@ -74,6 +85,7 @@ SUBCOMANDOS: dict[str, str] = {
 
 COMO_ADICIONAR = "poetry run python -m sonda lista adicionar UC..."
 COMANDO_LOGIN = "poetry run python -m sonda configurar login"
+COMANDO_TENTAR_DE_NOVO = "poetry run python -m sonda canal tentar-de-novo"
 COMO_DESCOBRIR = "poetry run python -m sonda descobrir"
 COMO_DECIDIR = "poetry run python -m sonda candidatos aprovar|rejeitar|adiar UC... [UC... ...]"
 COMO_ADICIONAR_PALAVRA = 'poetry run python -m sonda palavras adicionar "termo" --idioma pt'
@@ -106,6 +118,8 @@ def _canal(args: argparse.Namespace) -> int:
         return _relatorio_do_canal(args.dias)
     if args.acao == "atualizar":
         return _atualizar(args.dias)
+    if args.acao == "tentar-de-novo":
+        return _tentar_de_novo(args.dias)
     print(
         "Diga o que fazer. Por enquanto: poetry run python -m sonda canal ativar-ctr, "
         "canal ver-ctr, canal baixar-ctr, canal ver-alcance, canal baixar-desempenho "
@@ -120,7 +134,12 @@ LARGURA_DO_TITULO = 44
 
 
 def _ver_alcance(dias: int) -> int:
-    painel = ver_alcance(composicao.repositorio_alcance(), composicao.fonte_de_titulos(), dias)
+    painel = ver_alcance(
+        composicao.repositorio_alcance(),
+        composicao.fonte_de_titulos(),
+        dias,
+        composicao.limite_poucos_dados(),
+    )
     _cabecalho_do_periodo("Alcance", painel, dias)
     if not painel.videos:
         print("Nenhum vídeo teve impressões nesse período.")
@@ -133,8 +152,7 @@ def _ver_alcance(dias: int) -> int:
             f"  {_cortar(video.titulo):<{LARGURA_DO_TITULO}} {milhares(resumo.impressoes):>10} "
             f"{milhares(resumo.cliques):>8} {porcentagem(resumo.ctr):>7}{marca}"
         )
-    if any(video.resumo.poucos_dados for video in painel.videos):
-        print(f"* Menos de {LIMITE_POUCOS_DADOS} impressões no período: o CTR ainda diz pouco.")
+    _nota_de_poucos_dados([video.resumo for video in painel.videos])
     if not painel.titulos_disponiveis:
         print("Não consegui buscar os títulos (Data API); mostrei o ID de cada vídeo.")
     return 0
@@ -167,6 +185,7 @@ def _ver_funil(dias: int) -> int:
         composicao.repositorio_desempenho(),
         composicao.fonte_de_titulos(),
         dias,
+        composicao.limite_poucos_dados(),
     )
     _cabecalho_do_periodo("Funil", painel, dias)
     if not painel.desempenho_baixado:
@@ -178,7 +197,7 @@ def _ver_funil(dias: int) -> int:
         print("Nenhum vídeo teve impressões ou views nesse período.")
         return 0
     print(
-        f"  {'Vídeo':<{LARGURA_DO_TITULO}} {'Impressões':>10} {'CTR':>7} "
+        f"  {'Vídeo':<{LARGURA_DO_TITULO}} {'Tipo':<7} {'Impressões':>10} {'CTR':>7} "
         f"{'Views':>7} {'Duração':>8} {'Retenção':>8} {'Inscritos':>9}"
     )
     for video in painel.videos:
@@ -186,18 +205,25 @@ def _ver_funil(dias: int) -> int:
         marca = "*" if alcance and alcance.poucos_dados else " "
         impressoes = milhares(alcance.impressoes) if alcance else "-"
         ctr = porcentagem(alcance.ctr) if alcance else "-"
+        tipo = rotulo_do_tipo(desempenho.tipo) if desempenho else "-"
         print(
-            f"  {_cortar(video.titulo):<{LARGURA_DO_TITULO}} {impressoes:>10} {ctr:>7}{marca}"
+            f"  {_cortar(video.titulo):<{LARGURA_DO_TITULO}} {tipo:<7} {impressoes:>10} {ctr:>7}{marca}"
             f"{milhares(desempenho.views) if desempenho else '-':>7} "
             f"{duracao_mmss(desempenho.duracao_media) if desempenho else '-':>8} "
             f"{percentual(desempenho.percentual_medio) if desempenho else '-':>8} "
             f"{milhares(desempenho.inscritos_ganhos) if desempenho else '-':>9}"
         )
-    if any(v.alcance and v.alcance.poucos_dados for v in painel.videos):
-        print(f"* Menos de {LIMITE_POUCOS_DADOS} impressões no período: o CTR ainda diz pouco.")
+    _nota_de_poucos_dados([v.alcance for v in painel.videos if v.alcance])
     if not painel.titulos_disponiveis:
         print("Não consegui buscar os títulos (Data API); mostrei o ID de cada vídeo.")
     return 0
+
+
+def _nota_de_poucos_dados(resumos: list[ResumoAlcance]) -> None:
+    com_poucos_dados = [r for r in resumos if r.poucos_dados]
+    if com_poucos_dados:
+        limite = com_poucos_dados[0].limite_poucos_dados
+        print(f"* Menos de {limite} impressões no período: o CTR ainda diz pouco.")
 
 
 def _baixar_desempenho(dias: int) -> int:
@@ -298,6 +324,7 @@ def _relatorio_do_canal(dias: int) -> int:
         composicao.gravador_do_relatorio_do_canal(),
         dias,
         composicao.agora().astimezone(),
+        composicao.limite_poucos_dados(),
     )
     videos = "1 vídeo" if resultado.videos == 1 else f"{resultado.videos} vídeos"
     print(f"Relatório do canal gerado ({videos}).")
@@ -353,11 +380,53 @@ def _resumo_da_atualizacao(resultado: ResultadoAtualizacao) -> None:
             f"{resultado.videos_fora_do_limite} ficaram de fora."
         )
     if resultado.falhas:
-        print(f"{len(resultado.falhas)} itens não foram baixados:")
-        for mensagem in dict.fromkeys(falha.mensagem for falha in resultado.falhas):
-            quais = sorted({f"{f.etapa} de {f.video_id}" for f in resultado.falhas if f.mensagem == mensagem})
-            print(f"  - {mensagem} ({', '.join(quais)})")
+        _imprimir_falhas(resultado.falhas, "não foram baixados")
+        print(f"Para tentar de novo só o que falhou: {COMANDO_TENTAR_DE_NOVO}")
     print("Para gerar o relatório: poetry run python -m sonda canal relatorio")
+
+
+def _imprimir_falhas(falhas: list[Falha], situacao: str) -> None:
+    print(f"{len(falhas)} itens {situacao}:")
+    for mensagem in dict.fromkeys(falha.mensagem for falha in falhas):
+        quais = sorted({f"{f.etapa} de {f.video_id}" for f in falhas if f.mensagem == mensagem})
+        print(f"  - {mensagem} ({', '.join(quais)})")
+
+
+def _tentar_de_novo(dias: int) -> int:
+    print(f"Tentando de novo só o que falta ({dias} dias)...")
+    resultado = completar_canal(
+        composicao.fonte_de_analytics(),
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.repositorio_retencao(),
+        composicao.repositorio_trafego(),
+        dias,
+        print,
+    )
+    if resultado.videos == 0:
+        print(
+            f"Nada a baixar: os {resultado.ja_completos} vídeos mais vistos já tinham retenção e fontes."
+        )
+    else:
+        baixadas = "1 baixada" if resultado.retencoes == 1 else f"{resultado.retencoes} baixadas"
+        print("Pronto.")
+        print(f"  Retenção: {baixadas}.")
+        baixada = "1 baixada" if resultado.fontes == 1 else f"{resultado.fontes} baixadas"
+        print(f"  Fontes de tráfego: {baixada}.")
+        if resultado.ja_completos:
+            ja = resultado.ja_completos
+            print(f"  {ja} já estava completo." if ja == 1 else f"  {ja} já estavam completos.")
+    if resultado.videos_fora_do_limite:
+        print(
+            f"Só os {LIMITE_DE_VIDEOS} mais vistos entram na retenção e nas fontes; "
+            f"{resultado.videos_fora_do_limite} ficaram de fora."
+        )
+    if resultado.falhas:
+        _imprimir_falhas(resultado.falhas, "continuam sem baixar")
+        print(f"Para tentar outra vez: {COMANDO_TENTAR_DE_NOVO}")
+        return 1
+    print("Para gerar o relatório: poetry run python -m sonda canal relatorio")
+    return 0
 
 
 LARGURA_DA_FONTE = 34
@@ -468,12 +537,32 @@ def _data_hora(momento: datetime) -> str:
 
 
 def _configurar(args: argparse.Namespace) -> int:
+    if args.acao == "poucos-dados":
+        return _configurar_poucos_dados(args.valor, args.padrao)
     if args.acao != "login":
         return _mostrar_estado_da_configuracao()
     print("Vou abrir o navegador para o login do canal. Entre com a conta do canal.")
     print('Se o Google disser "app não verificado": clique em Avançado e depois em Acessar Sonda.')
     composicao.fazer_login()
     print("Login feito. No modo de teste do Google ele vale por 7 dias; depois, repita este comando.")
+    return 0
+
+
+def _configurar_poucos_dados(valor: int | None, padrao: bool) -> int:
+    ajustes = composicao.repositorio_ajustes()
+    if padrao:
+        restaurar_limite_poucos_dados(ajustes)
+    elif valor is not None:
+        definir_limite_poucos_dados(ajustes, valor)
+    limite = composicao.limite_poucos_dados()
+    origem = "valor padrão" if limite == LIMITE_POUCOS_DADOS else "ajustado por você"
+    print(f"Poucos dados: abaixo de {limite} impressões ({origem}).")
+    print("O CTR de um vídeo com menos impressões que isso leva um asterisco (*): ainda diz pouco.")
+    if limite != LIMITE_POUCOS_DADOS:
+        print(
+            f"Para voltar ao valor de fábrica ({LIMITE_POUCOS_DADOS}): "
+            "poetry run python -m sonda configurar poucos-dados --padrao"
+        )
     return 0
 
 
@@ -949,6 +1038,13 @@ def criar_parser() -> argparse.ArgumentParser:
     atualizar_parser = acoes_canal.add_parser(
         "atualizar", help=ajuda_atualizar, description=ajuda_atualizar
     )
+    ajuda_tentar_de_novo = (
+        "Tenta de novo só o que faltou: baixa a retenção e as fontes de tráfego dos vídeos mais "
+        "vistos que ainda não têm (não baixa alcance nem desempenho)."
+    )
+    tentar_de_novo_parser = acoes_canal.add_parser(
+        "tentar-de-novo", help=ajuda_tentar_de_novo, description=ajuda_tentar_de_novo
+    )
     ajuda_relatorio_canal = (
         "Gera o relatório do canal (.md e .csv) com funil, retenção e fontes de tráfego, lendo o "
         "que já foi baixado (só 1 unidade de cota da Data API para títulos e durações)."
@@ -988,6 +1084,7 @@ def criar_parser() -> argparse.ArgumentParser:
         ver_fontes_parser,
         relatorio_canal_parser,
         atualizar_parser,
+        tentar_de_novo_parser,
     ):
         parser_do_periodo.add_argument(
             "--dias",
@@ -1000,6 +1097,21 @@ def criar_parser() -> argparse.ArgumentParser:
     acoes_configurar = configurar.add_subparsers(dest="acao", metavar="acao")
     ajuda_login = "Abre o navegador para o login do canal e guarda o token."
     acoes_configurar.add_parser("login", help=ajuda_login, description=ajuda_login)
+    ajuda_poucos_dados = (
+        "Mostra ou muda a partir de quantas impressões o CTR deixa de levar o aviso de "
+        "'poucos dados' (padrão de fábrica: 100)."
+    )
+    poucos_dados = acoes_configurar.add_parser(
+        "poucos-dados", help=ajuda_poucos_dados, description=ajuda_poucos_dados
+    )
+    escolha = poucos_dados.add_mutually_exclusive_group()
+    escolha.add_argument(
+        "valor", nargs="?", type=int, default=None,
+        help="Novo limite, em impressões (sem valor, só mostra o atual).",
+    )
+    escolha.add_argument(
+        "--padrao", action="store_true", help="Volta ao valor de fábrica."
+    )
     _configurar_lista(subparsers.choices["lista"])
     _configurar_palavras(subparsers.choices["palavras"])
     _configurar_candidatos(subparsers.choices["candidatos"])

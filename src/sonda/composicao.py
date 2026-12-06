@@ -19,6 +19,7 @@ from sonda.aplicacao.portas import (
     GravadorRelatorioDoCanal,
     GravadorRelatorios,
     RegistroConsumo,
+    RepositorioAjustes,
     RepositorioAlcance,
     RepositorioCandidatos,
     RepositorioDesempenho,
@@ -32,7 +33,9 @@ from sonda.infraestrutura.candidatos_sqlite import RepositorioCandidatosSqlite
 from sonda.infraestrutura.config import Configuracao, carregar_configuracao
 from sonda.infraestrutura.consumo_sqlite import RegistroConsumoSqlite
 from sonda.infraestrutura.desempenho_sqlite import RepositorioDesempenhoSqlite
+from sonda.aplicacao.gerenciar_ajustes import limite_poucos_dados as _limite_poucos_dados
 from sonda.dominio.estado_configuracao import EstadoConfiguracao
+from sonda.infraestrutura.ajustes_sqlite import RepositorioAjustesSqlite
 from sonda.infraestrutura.estado_configuracao import ler_estado_da_configuracao
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
@@ -140,6 +143,15 @@ def fonte_de_canais() -> FonteCanais:
 
 def _fonte_data_api() -> FonteDataApi:
     return FonteDataApi(TransporteGoogle.com_chave(ler_chave(CAMINHO_CHAVE)))
+
+
+def repositorio_ajustes() -> RepositorioAjustes:
+    return RepositorioAjustesSqlite(CAMINHO_BANCO)
+
+
+def limite_poucos_dados() -> int:
+    """Impressões abaixo das quais o CTR ainda diz pouco (padrão de fábrica ou ajuste do usuário)."""
+    return _limite_poucos_dados(repositorio_ajustes())
 
 
 def estado_da_configuracao() -> EstadoConfiguracao:

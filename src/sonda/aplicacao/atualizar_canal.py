@@ -5,7 +5,7 @@ retenção e as fontes de tráfego. Tudo no mesmo período. Um vídeo que falha 
 a falha fica registrada. Falta de login, de job ou de rede interrompe, com a mensagem de sempre.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass
 
 from sonda.aplicacao.baixar_alcance import ResultadoDownload, baixar_alcance
@@ -66,28 +66,60 @@ def atualizar_canal(
     do_periodo = desempenho.carregar(inicio, fim) or []
     mais_vistos = sorted(do_periodo, key=lambda v: -v.views)
     escolhidos = [v.video_id for v in mais_vistos[:limite]]
-    falhas: list[Falha] = []
-    retencoes = fontes = 0
-    if escolhidos:
-        progresso(f"Baixando retenção e fontes de tráfego de {len(escolhidos)} vídeos...")
-    for posicao, video_id in enumerate(escolhidos, start=1):
-        progresso(f"  {posicao}/{len(escolhidos)} {video_id}")
-        try:
-            baixar_retencao(alcance, desempenho, analytics, retencao, dias, video_id)
-            retencoes += 1
-        except ErroSonda as erro:
-            falhas.append(Falha("retenção", video_id, str(erro)))
-        try:
-            baixar_trafego(alcance, desempenho, analytics, trafego, dias, video_id)
-            fontes += 1
-        except ErroSonda as erro:
-            falhas.append(Falha("fontes de tráfego", video_id, str(erro)))
+    por_video = baixar_retencao_e_fontes(
+        escolhidos, alcance, desempenho, analytics, retencao, trafego, dias, progresso
+    )
     return ResultadoAtualizacao(
         alcance=baixado,
         desempenho=resultado_desempenho,
         videos=len(escolhidos),
         videos_fora_do_limite=max(len(mais_vistos) - limite, 0),
-        retencoes=retencoes,
-        fontes=fontes,
-        falhas=falhas,
+        retencoes=por_video.retencoes,
+        fontes=por_video.fontes,
+        falhas=por_video.falhas,
     )
+
+
+@dataclass(frozen=True)
+class ResultadoPorVideo:
+    retencoes: int
+    fontes: int
+    falhas: list[Falha]
+
+
+def baixar_retencao_e_fontes(
+    escolhidos: list[str],
+    alcance: RepositorioAlcance,
+    desempenho: RepositorioDesempenho,
+    analytics: FonteAnalytics,
+    retencao: RepositorioRetencao,
+    trafego: RepositorioTrafego,
+    dias: int,
+    progresso: Progresso,
+    faltam_retencao: Collection[str] | None = None,
+    faltam_fontes: Collection[str] | None = None,
+) -> ResultadoPorVideo:
+    """Baixa retenção e fontes de cada vídeo escolhido; `None` em `faltam_*` significa todos.
+
+    Uma falha em um item (`ErroSonda`) fica registrada e não impede os demais.
+    """
+    falhas: list[Falha] = []
+    retencoes = fontes = 0
+    if escolhidos:
+        quantos = "1 vídeo" if len(escolhidos) == 1 else f"{len(escolhidos)} vídeos"
+        progresso(f"Baixando retenção e fontes de tráfego de {quantos}...")
+    for posicao, video_id in enumerate(escolhidos, start=1):
+        progresso(f"  {posicao}/{len(escolhidos)} {video_id}")
+        if faltam_retencao is None or video_id in faltam_retencao:
+            try:
+                baixar_retencao(alcance, desempenho, analytics, retencao, dias, video_id)
+                retencoes += 1
+            except ErroSonda as erro:
+                falhas.append(Falha("retenção", video_id, str(erro)))
+        if faltam_fontes is None or video_id in faltam_fontes:
+            try:
+                baixar_trafego(alcance, desempenho, analytics, trafego, dias, video_id)
+                fontes += 1
+            except ErroSonda as erro:
+                falhas.append(Falha("fontes de tráfego", video_id, str(erro)))
+    return ResultadoPorVideo(retencoes, fontes, falhas)

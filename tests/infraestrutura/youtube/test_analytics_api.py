@@ -65,11 +65,38 @@ def test_pede_as_metricas_por_video_do_periodo_ordenadas_por_views() -> None:
             "endDate": "2026-12-03",
             "metrics": "views,estimatedMinutesWatched,averageViewDuration,"
             "averageViewPercentage,subscribersGained",
-            "dimensions": "video",
+            "dimensions": "video,creatorContentType",
             "sort": "-views",
             "maxResults": 200,
         }
     ]
+
+
+def test_le_o_tipo_de_conteudo_de_cada_video() -> None:
+    cabecalhos = [*CABECALHOS[:1], {"name": "creatorContentType"}, *CABECALHOS[1:]]
+    resposta = {
+        "columnHeaders": cabecalhos,
+        "rows": [
+            ["abc", "VIDEO_ON_DEMAND", 120, 300, 150.5, 42.25, 3],
+            ["def", "SHORTS", 8, 10, 15.0, 90.0, 0],
+        ],
+    }
+
+    videos = AnalyticsApi(ServicoFalso(resposta)).desempenho_por_video(
+        date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert [(v.video_id, v.tipo) for v in videos] == [("abc", "VIDEO_ON_DEMAND"), ("def", "SHORTS")]
+
+
+def test_resposta_sem_a_coluna_de_tipo_deixa_o_tipo_desconhecido() -> None:
+    resposta = {"columnHeaders": CABECALHOS, "rows": [["abc", 120, 300, 150.5, 42.25, 3]]}
+
+    (video,) = AnalyticsApi(ServicoFalso(resposta)).desempenho_por_video(
+        date(2026, 11, 6), date(2026, 12, 3)
+    )
+
+    assert video.tipo is None
 
 
 def test_le_cada_linha_pelo_nome_da_coluna() -> None:

@@ -57,6 +57,20 @@ def test_video_sem_impressoes_tem_ctr_zero_e_nao_divide_por_zero() -> None:
     assert (resumo.impressoes, resumo.cliques, resumo.ctr) == (0, 0, 0.0)
 
 
+def test_o_limite_de_poucos_dados_pode_ser_outro() -> None:
+    [resumo] = resumir_alcance([_linha(1, "a", 150, 0.0)], limite_poucos_dados=200)
+
+    assert resumo.limite_poucos_dados == 200
+    assert resumo.poucos_dados is True  # 150 < 200
+
+
+def test_sem_informar_o_limite_vale_o_padrao() -> None:
+    [resumo] = resumir_alcance([_linha(1, "a", 150, 0.0)])
+
+    assert resumo.limite_poucos_dados == LIMITE_POUCOS_DADOS
+    assert resumo.poucos_dados is False
+
+
 def test_poucos_dados_abaixo_do_limite_de_impressoes() -> None:
     abaixo = ResumoAlcance("a", LIMITE_POUCOS_DADOS - 1, 0, 0.0)
     no_limite = ResumoAlcance("b", LIMITE_POUCOS_DADOS, 0, 0.0)

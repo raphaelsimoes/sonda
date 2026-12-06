@@ -112,6 +112,15 @@ def test_junta_titulo_duracao_funil_retencao_e_fontes_de_cada_video() -> None:
     assert (relatorio.gerado_em, relatorio.inicio, relatorio.fim) == (AGORA, INICIO, FIM)
 
 
+def test_usa_o_limite_de_poucos_dados_informado() -> None:
+    relatorio = montar_relatorio_canal(
+        _Alcance([_imp("a", 150)]), _Desempenho([_des("a", 3)]), _PorVideo(), _PorVideo(),
+        _Titulos({"a": _video("a", "A")}), 28, AGORA, limite_poucos_dados=200,
+    )
+
+    assert relatorio.videos[0].alcance.poucos_dados is True  # type: ignore[union-attr]
+
+
 def test_ordena_por_views_e_traz_video_so_com_impressoes_no_fim() -> None:
     relatorio = _montar(
         _Alcance([_imp("a", 500), _imp("b", 10), _imp("c", 1)]),

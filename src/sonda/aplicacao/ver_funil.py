@@ -11,7 +11,7 @@ from sonda.aplicacao.portas import FonteDetalhesDeVideos, RepositorioAlcance, Re
 from sonda.aplicacao.ver_alcance import SemAlcanceGuardado, buscar_titulos, titulo_sem_dados
 from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.periodo_guardado import periodo_dos_dados
-from sonda.dominio.resumo_alcance import ResumoAlcance, resumir_alcance
+from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS, ResumoAlcance, resumir_alcance
 
 
 @dataclass(frozen=True)
@@ -40,6 +40,7 @@ def ver_funil(
     desempenho: RepositorioDesempenho,
     fonte_de_titulos: FonteDetalhesDeVideos,
     dias: int,
+    limite_poucos_dados: int = LIMITE_POUCOS_DADOS,
 ) -> PainelFunil:
     guardados = alcance.dias_baixados()
     if not guardados:
@@ -48,7 +49,7 @@ def ver_funil(
         )
     inicio, fim = periodo_dos_dados(guardados, dias)
     linhas = [l for l in alcance.carregar() if inicio <= l.dia <= fim]
-    resumos = {r.video_id: r for r in resumir_alcance(linhas)}
+    resumos = {r.video_id: r for r in resumir_alcance(linhas, limite_poucos_dados)}
     baixado = desempenho.carregar(inicio, fim)
     desempenhos = {d.video_id: d for d in baixado or []}
 

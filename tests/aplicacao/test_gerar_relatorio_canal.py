@@ -100,6 +100,18 @@ def test_conta_pendencia_so_de_video_que_teve_views() -> None:
     assert resultado.pendencias == 2  # retenção e fontes do vídeo a; b está sem views
 
 
+def test_repassa_o_limite_de_poucos_dados_ao_relatorio() -> None:
+    gravador = _Gravador()
+
+    gerar_relatorio_canal(
+        _Alcance(DIAS), _Desempenho(True), _PorVideo({}), _PorVideo({}), _SemTitulos(), gravador,
+        28, AGORA, limite_poucos_dados=500,
+    )
+
+    assert gravador.recebido is not None
+    assert all(v.alcance.limite_poucos_dados == 500 for v in gravador.recebido.videos if v.alcance)
+
+
 def test_sem_alcance_guardado_nao_grava_nada() -> None:
     gravador = _Gravador()
 

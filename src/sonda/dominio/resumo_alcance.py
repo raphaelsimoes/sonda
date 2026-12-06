@@ -16,13 +16,16 @@ class ResumoAlcance:
     impressoes: int
     cliques: int
     ctr: float  # fração de 0 a 1, ponderada pelas impressões
+    limite_poucos_dados: int = LIMITE_POUCOS_DADOS  # o usuário pode mudar (gerenciar_ajustes)
 
     @property
     def poucos_dados(self) -> bool:
-        return self.impressoes < LIMITE_POUCOS_DADOS
+        return self.impressoes < self.limite_poucos_dados
 
 
-def resumir_alcance(linhas: Iterable[AlcanceDiario]) -> list[ResumoAlcance]:
+def resumir_alcance(
+    linhas: Iterable[AlcanceDiario], limite_poucos_dados: int = LIMITE_POUCOS_DADOS
+) -> list[ResumoAlcance]:
     """Soma por vídeo; o CTR do período é cliques ÷ impressões, não a média dos CTRs diários."""
     impressoes: dict[str, int] = defaultdict(int)
     cliques: dict[str, int] = defaultdict(int)
@@ -36,6 +39,7 @@ def resumir_alcance(linhas: Iterable[AlcanceDiario]) -> list[ResumoAlcance]:
             impressoes=total,
             cliques=cliques[video_id],
             ctr=cliques[video_id] / total if total else 0.0,
+            limite_poucos_dados=limite_poucos_dados,
         )
         for video_id, total in impressoes.items()
     ]

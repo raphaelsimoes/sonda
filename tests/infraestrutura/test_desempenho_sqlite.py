@@ -1,3 +1,5 @@
+import sqlite3
+from contextlib import closing
 from datetime import date
 from pathlib import Path
 
@@ -25,6 +27,40 @@ def test_guarda_e_devolve_os_videos_do_periodo(tmp_path: Path) -> None:
     repositorio.guardar(INICIO, FIM, videos)
 
     assert sorted(repositorio.carregar(INICIO, FIM) or [], key=lambda v: v.video_id) == videos
+
+
+def test_guarda_e_devolve_o_tipo_do_video(tmp_path: Path) -> None:
+    repositorio = RepositorioDesempenhoSqlite(tmp_path / "sonda.db")
+    short = DesempenhoVideo("s", 9, 1, 15.0, 90.0, 0, tipo="SHORTS")
+
+    repositorio.guardar(INICIO, FIM, [short, _video("a")])
+
+    carregado = {v.video_id: v for v in repositorio.carregar(INICIO, FIM) or []}
+    assert carregado["s"].tipo == "SHORTS"
+    assert carregado["a"].tipo is None
+
+
+def test_banco_antigo_sem_a_coluna_de_tipo_e_migrado_sem_perder_dados(tmp_path: Path) -> None:
+    caminho = tmp_path / "sonda.db"
+    with closing(sqlite3.connect(caminho)) as conexao, conexao:
+        conexao.execute("CREATE TABLE desempenho_periodo_baixado (inicio TEXT, fim TEXT, PRIMARY KEY (inicio, fim))")
+        conexao.execute(
+            "CREATE TABLE desempenho_video_periodo (inicio TEXT NOT NULL, fim TEXT NOT NULL, "
+            "video_id TEXT NOT NULL, views INTEGER NOT NULL, minutos_assistidos INTEGER NOT NULL, "
+            "duracao_media REAL NOT NULL, percentual_medio REAL NOT NULL, "
+            "inscritos_ganhos INTEGER NOT NULL, PRIMARY KEY (inicio, fim, video_id))"
+        )
+        conexao.execute("INSERT INTO desempenho_periodo_baixado VALUES (?, ?)", (INICIO.isoformat(), FIM.isoformat()))
+        conexao.execute(
+            "INSERT INTO desempenho_video_periodo VALUES (?, ?, 'a', 10, 20, 61.5, 43.25, 2)",
+            (INICIO.isoformat(), FIM.isoformat()),
+        )
+
+    repositorio = RepositorioDesempenhoSqlite(caminho)
+
+    assert repositorio.carregar(INICIO, FIM) == [_video("a")]  # tipo desconhecido, dados intactos
+    repositorio.guardar(INICIO, FIM, [DesempenhoVideo("a", 10, 20, 61.5, 43.25, 2, tipo="SHORTS")])
+    assert (repositorio.carregar(INICIO, FIM) or [])[0].tipo == "SHORTS"
 
 
 def test_periodo_baixado_sem_nenhum_video_devolve_lista_vazia_e_nao_none(tmp_path: Path) -> None:

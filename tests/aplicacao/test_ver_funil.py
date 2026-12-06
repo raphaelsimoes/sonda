@@ -84,6 +84,17 @@ def test_junta_alcance_e_desempenho_do_mesmo_video() -> None:
     assert video.desempenho == _des("a", 30)
 
 
+def test_usa_o_limite_de_poucos_dados_informado() -> None:
+    padrao = ver_funil(_Alcance([_imp("a", 150)]), _desempenho(_des("a", 3)), _Titulos({}), dias=28)
+    maior = ver_funil(
+        _Alcance([_imp("a", 150)]), _desempenho(_des("a", 3)), _Titulos({}), dias=28,
+        limite_poucos_dados=200,
+    )
+
+    assert padrao.videos[0].alcance.poucos_dados is False  # type: ignore[union-attr]
+    assert maior.videos[0].alcance.poucos_dados is True  # type: ignore[union-attr]
+
+
 def test_busca_o_desempenho_do_mesmo_periodo_do_alcance() -> None:
     desempenho = _desempenho()
 

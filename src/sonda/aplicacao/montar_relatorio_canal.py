@@ -18,7 +18,7 @@ from sonda.aplicacao.ver_alcance import SemAlcanceGuardado, buscar_videos, titul
 from sonda.aplicacao.ver_funil import ordem_do_funil
 from sonda.dominio.periodo_guardado import periodo_dos_dados
 from sonda.dominio.relatorio_canal import RelatorioCanal, VideoDoRelatorio
-from sonda.dominio.resumo_alcance import resumir_alcance
+from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS, resumir_alcance
 
 
 def montar_relatorio_canal(
@@ -29,6 +29,7 @@ def montar_relatorio_canal(
     fonte_de_titulos: FonteDetalhesDeVideos,
     dias: int,
     agora: datetime,
+    limite_poucos_dados: int = LIMITE_POUCOS_DADOS,
 ) -> RelatorioCanal:
     guardados = alcance.dias_baixados()
     if not guardados:
@@ -37,7 +38,7 @@ def montar_relatorio_canal(
         )
     inicio, fim = periodo_dos_dados(guardados, dias)
     linhas = [l for l in alcance.carregar() if inicio <= l.dia <= fim]
-    resumos = {r.video_id: r for r in resumir_alcance(linhas)}
+    resumos = {r.video_id: r for r in resumir_alcance(linhas, limite_poucos_dados)}
     baixado = desempenho.carregar(inicio, fim)
     desempenhos = {d.video_id: d for d in baixado or []}
 

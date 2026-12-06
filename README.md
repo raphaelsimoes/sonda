@@ -2,7 +2,7 @@
 
 Ferramenta do Gabinete do Indizível que sonda o canal e o nicho: mostra como cada vídeo do canal está indo e acha vídeos *outliers* (muito acima da média do próprio canal) em português e inglês, para ajudar a escolher o formato do próximo vídeo. Primeira versão do futuro app genérico para qualquer nicho (antes chamado Faro).
 
-Estado (29/11/2026): **`outliers` e `lista` funcionam com dados reais da Data API**; `palavras`, `candidatos` e `descobrir` estão prontos e testados com fontes falsas, o `descobrir` já fez uma busca real (29/11/2026), e o Console confirmou o custo de 1 unidade por busca; `relatorio` (de outliers, em `.md` e `.csv`) e `palavras sugerir` (bola de neve) estão prontos e testados com fontes falsas; `canal` ainda não. 343 testes, desenvolvidos por TDD. Ver `docs/REQUISITOS.md`.
+Estado (06/12/2026): **Fase 1 (linha de comando) fechada.** Funcionam com dados reais: `outliers`, `lista`, `descobrir`, `candidatos`, `palavras`, `relatorio` (de outliers) e todo o módulo `canal` (alcance e CTR, funil, retenção, fontes de tráfego, `atualizar`, `tentar-de-novo` e `relatorio` do canal), além de `configurar` (estado, login e o limite de "poucos dados"). 746 testes, desenvolvidos por TDD. A Fase 2 (app com botões) é o próximo passo. Ver `docs/REQUISITOS.md`.
 
 ## Módulos
 - **Meu canal:** YouTube Analytics API com login OAuth.
@@ -99,6 +99,44 @@ Gerar o relatório de outliers (um `.md` para ler e um `.csv` para o Excel, com 
 
 ```powershell
 poetry run python -m sonda relatorio
+```
+
+### Meu canal (Analytics API)
+Antes de tudo, veja o que já está pronto (chave, client OAuth e login; não mostra nenhum segredo):
+
+```powershell
+poetry run python -m sonda configurar
+```
+```powershell
+poetry run python -m sonda configurar login
+```
+O login vale 7 dias (app em modo de teste do Google); quando vencer, o app avisa e basta repetir `configurar login`.
+
+Rotina de sempre: atualizar tudo de uma vez (alcance só dos dias novos, desempenho e, para os 10 vídeos mais vistos, retenção e fontes de tráfego) e gerar o relatório para levar ao Claude do canal:
+
+```powershell
+poetry run python -m sonda canal atualizar
+```
+```powershell
+poetry run python -m sonda canal relatorio
+```
+Se alguma coisa falhar na atualização, tente de novo só o que faltou (não baixa nada que já está guardado):
+
+```powershell
+poetry run python -m sonda canal tentar-de-novo
+```
+Para ler o que já está guardado, sem gastar cota da Analytics API: `canal ver-funil`, `canal ver-retencao`, `canal ver-fontes` e `canal ver-alcance` (todos aceitam `--dias N`; os dois do meio aceitam `--video ID`). O funil mostra o tipo de cada vídeo (Longo ou Short): não compare a retenção de um com a do outro. Os comandos `canal ativar-ctr`, `ver-ctr`, `baixar-ctr`, `baixar-desempenho`, `baixar-retencao` e `baixar-fontes` fazem cada etapa isolada.
+
+A partir de quantas impressões o CTR deixa de levar o aviso de "poucos dados" (padrão de fábrica: 100):
+
+```powershell
+poetry run python -m sonda configurar poucos-dados
+```
+```powershell
+poetry run python -m sonda configurar poucos-dados 250
+```
+```powershell
+poetry run python -m sonda configurar poucos-dados --padrao
 ```
 
 O `outliers` sem `--canal` lê a lista de acompanhamento (guardada em `dados/sonda.db`, SQLite, fora do Git; o usuário não abre o arquivo, só usa o comando `lista`); com `--canal UC...` (pode repetir), lê só os canais indicados. A chave da Data API fica em `config/segredos/chave_data_api.txt` (fora do Git).

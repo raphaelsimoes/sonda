@@ -14,6 +14,7 @@ from sonda.aplicacao.portas import (
     RepositorioTrafego,
 )
 from sonda.dominio.relatorio_canal import RelatorioCanal
+from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS
 
 
 @dataclass(frozen=True)
@@ -32,9 +33,10 @@ def gerar_relatorio_canal(
     gravador: GravadorRelatorioDoCanal,
     dias: int,
     agora: datetime,
+    limite_poucos_dados: int = LIMITE_POUCOS_DADOS,
 ) -> ResultadoRelatorioCanal:
     relatorio = montar_relatorio_canal(
-        alcance, desempenho, retencao, trafego, fonte_de_titulos, dias, agora
+        alcance, desempenho, retencao, trafego, fonte_de_titulos, dias, agora, limite_poucos_dados
     )
     caminhos = gravador.gravar_canal(relatorio)
     return ResultadoRelatorioCanal(caminhos, len(relatorio.videos), _pendencias(relatorio))

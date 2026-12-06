@@ -28,9 +28,13 @@ CREATE TABLE IF NOT EXISTS desempenho_video_periodo (
     duracao_media      REAL NOT NULL,
     percentual_medio   REAL NOT NULL,
     inscritos_ganhos   INTEGER NOT NULL,
+    tipo               TEXT,
     PRIMARY KEY (inicio, fim, video_id)
 )
 """
+_COLUNAS = (
+    "video_id, views, minutos_assistidos, duracao_media, percentual_medio, inscritos_ganhos, tipo"
+)
 
 
 class RepositorioDesempenhoSqlite:
@@ -46,10 +50,11 @@ class RepositorioDesempenhoSqlite:
                 "DELETE FROM desempenho_video_periodo WHERE inicio = ? AND fim = ?", periodo
             )
             conexao.executemany(
-                "INSERT INTO desempenho_video_periodo VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                f"INSERT INTO desempenho_video_periodo (inicio, fim, {_COLUNAS}) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 [
                     (*periodo, v.video_id, v.views, v.minutos_assistidos, v.duracao_media,
-                     v.percentual_medio, v.inscritos_ganhos)
+                     v.percentual_medio, v.inscritos_ganhos, v.tipo)
                     for v in videos
                 ],
             )
@@ -64,8 +69,7 @@ class RepositorioDesempenhoSqlite:
             if baixado is None:
                 return None
             linhas = conexao.execute(
-                "SELECT video_id, views, minutos_assistidos, duracao_media, percentual_medio, "
-                "inscritos_ganhos FROM desempenho_video_periodo "
+                f"SELECT {_COLUNAS} FROM desempenho_video_periodo "
                 "WHERE inicio = ? AND fim = ? ORDER BY views DESC, video_id",
                 periodo,
             ).fetchall()
@@ -75,4 +79,12 @@ class RepositorioDesempenhoSqlite:
     def _transacao(self) -> Iterator[sqlite3.Connection]:
         with transacao(self._caminho, _CRIAR_PERIODOS) as conexao:
             conexao.execute(_CRIAR_LINHAS)
+            _acrescentar_tipo_se_faltar(conexao)
             yield conexao
+
+
+def _acrescentar_tipo_se_faltar(conexao: sqlite3.Connection) -> None:
+    """Bancos criados antes de a Sonda guardar o tipo do vídeo ganham a coluna, sem perder dados."""
+    colunas = {linha[1] for linha in conexao.execute("PRAGMA table_info(desempenho_video_periodo)")}
+    if "tipo" not in colunas:
+        conexao.execute("ALTER TABLE desempenho_video_periodo ADD COLUMN tipo TEXT")

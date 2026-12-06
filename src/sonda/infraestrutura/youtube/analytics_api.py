@@ -51,7 +51,7 @@ class AnalyticsApi:
                 startDate=inicio.isoformat(),
                 endDate=fim.isoformat(),
                 metrics=",".join(METRICAS),
-                dimensions="video",
+                dimensions="video,creatorContentType",
                 sort="-views",
                 maxResults=LIMITE_DE_VIDEOS_POR_CONSULTA,
             )
@@ -139,6 +139,7 @@ def _ler_linha(linha: list[Any], posicao: dict[str, int]) -> DesempenhoVideo:
         duracao_media=float(linha[posicao["averageViewDuration"]]),
         percentual_medio=float(linha[posicao["averageViewPercentage"]]),
         inscritos_ganhos=int(linha[posicao["subscribersGained"]]),
+        tipo=str(linha[posicao["creatorContentType"]]) if "creatorContentType" in posicao else None,
     )
 
 
