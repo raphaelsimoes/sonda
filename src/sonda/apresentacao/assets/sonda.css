@@ -116,3 +116,9 @@ body {
 .sonda-etiqueta-adiado { color: var(--aviso); border-color: color-mix(in srgb, var(--aviso) 45%, transparent); background: color-mix(in srgb, var(--aviso) 14%, transparent); }
 .sonda-barra-de-acao { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; padding: 10px 14px; background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; }
 .sonda-contagem { font-weight: 600; color: var(--suave); margin-right: auto; }
+
+/* --- Palavras-chave e Descobrir --- */
+.sonda-cartao-de-secao { display: flex; flex-direction: column; gap: 12px; width: 100%; }
+.sonda-titulo-do-cartao { font-family: var(--f-titulo); font-size: 18px; font-weight: 700; color: var(--texto); }
+.sonda-linha-de-campos { display: flex; flex-wrap: wrap; gap: 14px; width: 100%; }
+.sonda-campo-medio { width: 200px; }

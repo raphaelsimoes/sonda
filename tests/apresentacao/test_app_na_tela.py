@@ -1041,6 +1041,14 @@ async def test_aba_descobrir_mostra_o_plano_sem_gastar_nada(user: User, busca: d
     assert busca["descobrir"].chamadas == []
 
 
+async def test_plano_de_hoje_mostra_os_numeros_separados(user: User, busca: dict) -> None:
+    await user.open("/")
+
+    for texto in ("Plano de hoje", "Palavras", "Janelas", "Buscas", "Restam hoje"):
+        await user.should_see(texto)
+    assert len(user.find(kind=ui.linear_progress).elements) >= 1
+
+
 async def test_descobrir_pede_confirmacao_repetindo_o_custo_antes_de_buscar(user: User, busca: dict) -> None:
     await user.open("/")
 

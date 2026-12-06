@@ -119,13 +119,22 @@ def painel_descobrir(ao_achar_candidatos: Callable[[], None]) -> None:
         "A descoberta busca canais do nicho pelas suas palavras-chave. É a única parte que gasta a cota de "
         "busca do YouTube (100 por dia). Os canais achados vão para a aba Candidatos."
     ).classes(estilo.DISCRETO)
-    periodo = ui.number("Período, em meses", value=ULTIMOS_MESES_PADRAO, precision=0).classes(estilo.CAMPO_LARGO)
-    periodo.mark("periodo-em-meses")
-    janela = ui.number("Tamanho de cada janela, em meses", value=JANELA_MESES_PADRAO, precision=0).classes(
-        estilo.CAMPO_LARGO
-    )
-    minimo = ui.number("Mínimo de termos em que o canal apareceu", value=1, precision=0).classes(estilo.CAMPO_LARGO)
-    idioma = ui.toggle([TODOS_OS_IDIOMAS, *[i.value for i in Idioma]], value=TODOS_OS_IDIOMAS)
+    with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+        ui.label("Parâmetros da busca").classes(estilo.TITULO_DO_CARTAO)
+        with ui.row().classes(estilo.LINHA_DE_CAMPOS):
+            periodo = ui.number("Período, em meses", value=ULTIMOS_MESES_PADRAO, precision=0).classes(
+                estilo.CAMPO_MEDIO
+            )
+            periodo.mark("periodo-em-meses")
+            janela = ui.number(
+                "Tamanho de cada janela, em meses", value=JANELA_MESES_PADRAO, precision=0
+            ).classes(estilo.CAMPO_MEDIO)
+            minimo = ui.number("Mínimo de termos em que o canal apareceu", value=1, precision=0).classes(
+                estilo.CAMPO_MEDIO
+            )
+        idioma = ui.toggle([TODOS_OS_IDIOMAS, *[i.value for i in Idioma]], value=TODOS_OS_IDIOMAS).classes(
+            estilo.FILTRO
+        )
 
     @ui.refreshable
     def plano_na_tela() -> None:
@@ -136,14 +145,24 @@ def painel_descobrir(ao_achar_candidatos: Callable[[], None]) -> None:
             return
         plano = plano_para(opcoes)
         estado["cabe"] = plano.cabe
-        if plano.texto:
-            ui.label(plano.texto).classes(estilo.TEXTO)
-        if plano.bloqueio:
-            ui.label(plano.bloqueio).classes(estilo.ERRO)
+        with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+            ui.label("Plano de hoje").classes(estilo.TITULO_DO_CARTAO)
+            if plano.numeros:
+                with ui.element("div").classes(estilo.GRADE_DE_CARTOES):
+                    for nome, valor in plano.numeros:
+                        with ui.column():
+                            ui.label(nome).classes(estilo.NUMERO_ROTULO)
+                            ui.label(valor).classes(estilo.NUMERO_VALOR)
+                ui.linear_progress(value=plano.fracao_do_saldo, show_value=False).props(estilo.PROP_BARRA)
+            if plano.texto:
+                ui.label(plano.texto).classes(estilo.DISCRETO)
+            if plano.bloqueio:
+                ui.label(plano.bloqueio).classes(estilo.ERRO)
 
     plano_na_tela()
-    botao = ui.button("Descobrir candidatos", icon="travel_explore", on_click=pedir_confirmacao)
-    carregando = ui.spinner(size=estilo.TAMANHO_DO_SPINNER)
+    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+        botao = ui.button("Descobrir candidatos", icon="travel_explore", on_click=pedir_confirmacao)
+        carregando = ui.spinner(size=estilo.TAMANHO_DO_SPINNER)
 
     @ui.refreshable
     def resultado_na_tela() -> None:

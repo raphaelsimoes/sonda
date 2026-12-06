@@ -121,6 +121,7 @@ def test_os_nomes_do_estilo_que_as_telas_usam_existem() -> None:
         "GRADE_DE_NUMEROS", "NUMERO_ROTULO", "NUMERO_VALOR", "DESTAQUE_DA_QUEDA", "PROP_CELULA_DO_TIPO",
         "PROP_CELULA_DA_RETENCAO", "BARRA_DE_ACAO", "CONTAGEM_DA_SELECAO",
         "PROP_CELULA_DA_RAZAO", "PROP_CELULA_DA_SITUACAO", "PROP_CELULA_DOS_TERMOS", "PROP_CELULA_DO_ENDERECO",
+        "CARTAO_DE_SECAO", "TITULO_DO_CARTAO", "LINHA_DE_CAMPOS", "CAMPO_MEDIO",
     ):
         assert hasattr(estilo, nome), nome
 

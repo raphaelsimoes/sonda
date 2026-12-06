@@ -150,53 +150,56 @@ def painel_palavras(
                 row_key="chave",
                 selection="multiple",
                 on_select=lambda _: ajustar_botoes(),
-            ).classes(estilo.LARGURA_TOTAL)
+            ).classes(estilo.TABELA)
 
     lista()
-    campo_termo = ui.input("Nova palavra ou expressão").classes(estilo.CAMPO_LARGO)
-    campo_termo.mark("termo-novo")
-    ui.toggle([i.value for i in Idioma], value=refs["idioma"], on_change=lambda e: refs.update(idioma=e.value))
-    with ui.row().classes(estilo.LINHA_CENTRALIZADA):
-        ui.button("Adicionar palavra", icon="add", on_click=adicionar)
-        botao_remover = ui.button("Remover palavras selecionadas", icon="delete", on_click=remover).props(
-            estilo.PROP_BOTAO_SECUNDARIO
-        )
+    with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+        ui.label("Adicionar palavra").classes(estilo.TITULO_DO_CARTAO)
+        campo_termo = ui.input("Nova palavra ou expressão").classes(estilo.CAMPO_LARGO)
+        campo_termo.mark("termo-novo")
+        ui.toggle([i.value for i in Idioma], value=refs["idioma"], on_change=lambda e: refs.update(idioma=e.value))
+        with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+            ui.button("Adicionar palavra", icon="add", on_click=adicionar)
+            botao_remover = ui.button("Remover palavras selecionadas", icon="delete", on_click=remover).props(
+                estilo.PROP_BOTAO_SECUNDARIO
+            )
 
     ui.label("Sugestões").classes(estilo.TITULO_DE_SECAO)
-    ui.label(TEXTO_DAS_SUGESTOES).classes(estilo.DISCRETO)
-    botao_sugerir = ui.button("Sugerir palavras", icon="lightbulb", on_click=pedir_sugestoes)
-    ui.label(TEXTO_DO_TEMA).classes(estilo.DISCRETO)
-    campo_tema = ui.textarea("Sobre o que é o seu canal? (1 a 3 frases)").classes(estilo.CAMPO_LARGO)
-    campo_tema.mark("sobre-o-canal")
-    botao_tema = ui.button("Sugerir termos do meu canal", icon="auto_awesome", on_click=sugerir_do_tema)
+    with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+        ui.label(TEXTO_DAS_SUGESTOES).classes(estilo.DISCRETO)
+        botao_sugerir = ui.button("Sugerir palavras", icon="lightbulb", on_click=pedir_sugestoes)
+        ui.label(TEXTO_DO_TEMA).classes(estilo.DISCRETO)
+        campo_tema = ui.textarea("Sobre o que é o seu canal? (1 a 3 frases)").classes(estilo.CAMPO_LARGO)
+        campo_tema.mark("sobre-o-canal")
+        botao_tema = ui.button("Sugerir termos do meu canal", icon="auto_awesome", on_click=sugerir_do_tema)
 
-    @ui.refreshable
-    def leitura_na_tela() -> None:
-        if leitura.rodando:
-            for linha in leitura.andamento[-4:]:
-                ui.label(linha).classes(estilo.DISCRETO)
-        if leitura.erro:
-            ui.label(leitura.erro).classes(estilo.ERRO)
+        @ui.refreshable
+        def leitura_na_tela() -> None:
+            if leitura.rodando:
+                for linha in leitura.andamento[-4:]:
+                    ui.label(linha).classes(estilo.DISCRETO)
+            if leitura.erro:
+                ui.label(leitura.erro).classes(estilo.ERRO)
 
-    @ui.refreshable
-    def sugestoes_na_tela() -> None:
-        refs["tabela_sugestoes"] = None
-        linhas = linhas_de_sugestoes(refs["sugestoes"])
-        if not linhas:
-            if dados_do_nicho["outliers"] is not None:
-                ui.label("Nenhuma sugestão nova nos títulos dos outliers lidos.").classes(estilo.TEXTO)
-            return
-        refs["tabela_sugestoes"] = ui.table(
-            columns=COLUNAS_DAS_SUGESTOES,
-            rows=[vars(linha) for linha in linhas],
-            row_key="numero",
-            selection="multiple",
-            on_select=lambda _: ajustar_botoes(),
-        ).classes(estilo.LARGURA_TOTAL)
+        @ui.refreshable
+        def sugestoes_na_tela() -> None:
+            refs["tabela_sugestoes"] = None
+            linhas = linhas_de_sugestoes(refs["sugestoes"])
+            if not linhas:
+                if dados_do_nicho["outliers"] is not None:
+                    ui.label("Nenhuma sugestão nova nos títulos dos outliers lidos.").classes(estilo.TEXTO)
+                return
+            refs["tabela_sugestoes"] = ui.table(
+                columns=COLUNAS_DAS_SUGESTOES,
+                rows=[vars(linha) for linha in linhas],
+                row_key="numero",
+                selection="multiple",
+                on_select=lambda _: ajustar_botoes(),
+            ).classes(estilo.TABELA)
 
-    leitura_na_tela()
-    sugestoes_na_tela()
-    botao_cadastrar = ui.button("Cadastrar sugestões marcadas", icon="playlist_add", on_click=cadastrar_marcadas)
+        leitura_na_tela()
+        sugestoes_na_tela()
+        botao_cadastrar = ui.button("Cadastrar sugestões marcadas", icon="playlist_add", on_click=cadastrar_marcadas)
 
     @ui.refreshable
     def mensagem() -> None:

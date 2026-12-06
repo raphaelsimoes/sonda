@@ -96,6 +96,12 @@ PROP_CELULA_DO_ENDERECO = (
     "@click.stop=\"$parent.$emit('abrir', props.row.endereco)\" /></q-td>"
 )
 
+# --- Palavras-chave e Descobrir (fatia 5) ---
+CARTAO_DE_SECAO = "sonda-cartao sonda-cartao-de-secao"
+TITULO_DO_CARTAO = "sonda-titulo-do-cartao"
+LINHA_DE_CAMPOS = "sonda-linha-de-campos items-center"
+CAMPO_MEDIO = "sonda-campo-medio"
+
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"
 TAMANHO_DA_JANELA = (1100, 720)

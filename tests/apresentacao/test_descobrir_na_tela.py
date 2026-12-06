@@ -98,3 +98,31 @@ def test_resultado_sem_novidades_diz_isso_no_singular_e_no_plural() -> None:
     assert linhas_do_resultado(ResultadoDescoberta(1, [], [])) == ["Pronto: 1 busca feita.", "Nenhum candidato novo."]
     um = linhas_do_resultado(ResultadoDescoberta(2, [_candidato("A", 1.0)], []))
     assert um[1] == "1 candidato novo ou atualizado. Decida na aba Candidatos."
+
+
+def test_plano_expoe_os_numeros_separados_e_a_fracao_do_saldo() -> None:
+    plano = montar_plano(OpcoesDaBusca(24, 3, None, 1), PALAVRAS, 90, 100, 0.10, HOJE)
+
+    assert plano.numeros == [("Palavras", "3"), ("Janelas", "8"), ("Buscas", "24"), ("Restam hoje", "90")]
+    assert plano.fracao_do_saldo == 24 / 90
+
+
+def test_fracao_do_saldo_trava_em_um_quando_nao_cabe_ou_nao_ha_saldo() -> None:
+    estoura = montar_plano(OpcoesDaBusca(36, 1, None, 1), PALAVRAS, 90, 100, 0.10, HOJE)
+    sem_saldo = montar_plano(OpcoesDaBusca(24, 3, None, 1), PALAVRAS, 0, 100, 0.10, HOJE)
+
+    assert estoura.fracao_do_saldo == 1.0
+    assert sem_saldo.fracao_do_saldo == 1.0
+
+
+def test_plano_sem_palavras_tem_numeros_zerados() -> None:
+    plano = montar_plano(OpcoesDaBusca(24, 3, None, 1), [], 90, 100, 0.10, HOJE)
+
+    assert plano.numeros[0] == ("Palavras", "0") and plano.numeros[2] == ("Buscas", "0")
+    assert plano.fracao_do_saldo == 0.0
+
+
+def test_plano_de_erro_nao_tem_numeros() -> None:
+    from sonda.apresentacao.descobrir_na_tela import PlanoDaTela
+
+    assert PlanoDaTela(0, "", "Falhou").numeros == []

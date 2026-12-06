@@ -32,10 +32,34 @@ class PlanoDaTela:
     buscas: int
     texto: str
     bloqueio: str | None
+    palavras: int | None = None  # None: plano de erro, sem números para mostrar
+    janelas: int = 0
+    disponiveis: int = 0
 
     @property
     def cabe(self) -> bool:
         return self.bloqueio is None
+
+    @property
+    def numeros(self) -> list[tuple[str, str]]:
+        """Os números do plano, separados, para os cartões da tela (a frase fica como apoio)."""
+        if self.palavras is None:
+            return []
+        return [
+            ("Palavras", str(self.palavras)),
+            ("Janelas", str(self.janelas)),
+            ("Buscas", str(self.buscas)),
+            ("Restam hoje", str(self.disponiveis)),
+        ]
+
+    @property
+    def fracao_do_saldo(self) -> float:
+        """Quanto do saldo de hoje o plano gasta, de 0 a 1 (trava em 1 se não cabe ou não há saldo)."""
+        if not self.palavras or self.buscas == 0:
+            return 0.0
+        if self.disponiveis <= 0:
+            return 1.0
+        return min(1.0, self.buscas / self.disponiveis)
 
 
 def opcoes_da_tela(
@@ -76,7 +100,7 @@ def montar_plano(
         )
     else:
         bloqueio = None
-    return PlanoDaTela(plano.buscas, texto, bloqueio)
+    return PlanoDaTela(plano.buscas, texto, bloqueio, len(usadas), len(janelas), disponiveis)
 
 
 def texto_da_confirmacao(plano: PlanoDaTela) -> str:
