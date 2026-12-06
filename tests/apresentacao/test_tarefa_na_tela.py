@@ -208,3 +208,61 @@ def test_a_confirmacao_diz_o_custo_antes_de_gastar() -> None:
     assert "Analytics API" in TEXTO_DA_CONFIRMACAO
     assert "cota" in TEXTO_DA_CONFIRMACAO
     assert "busca" in TEXTO_DA_CONFIRMACAO  # não toca na cota de busca
+
+
+# --- resumo do relatório -----------------------------------------------------
+
+
+def _relatorio_gerado(videos: int = 8, pendencias: int = 0):
+    from pathlib import Path
+
+    from sonda.aplicacao.gerar_relatorio_canal import ResultadoRelatorioCanal
+
+    pasta = Path("C:/sonda/relatorios")
+    return ResultadoRelatorioCanal(
+        [pasta / "2026-12-06_1042_canal.md", pasta / "2026-12-06_1042_canal.csv"], videos, pendencias
+    )
+
+
+def test_desfecho_do_relatorio_diz_quantos_videos_e_quais_arquivos() -> None:
+    from pathlib import Path
+
+    from sonda.apresentacao.tarefa_na_tela import desfecho_do_relatorio
+
+    desfecho = desfecho_do_relatorio(_relatorio_gerado())
+
+    assert desfecho.resumo == [
+        "Relatório do canal gerado (8 vídeos).",
+        "2026-12-06_1042_canal.md",
+        "2026-12-06_1042_canal.csv",
+    ]
+    assert desfecho.pasta == Path("C:/sonda/relatorios")
+    assert desfecho.falhas == []
+
+
+def test_desfecho_do_relatorio_no_singular() -> None:
+    from sonda.apresentacao.tarefa_na_tela import desfecho_do_relatorio
+
+    assert desfecho_do_relatorio(_relatorio_gerado(videos=1)).resumo[0] == "Relatório do canal gerado (1 vídeo)."
+
+
+def test_desfecho_do_relatorio_avisa_do_que_falta_e_aponta_os_botoes() -> None:
+    from sonda.apresentacao.tarefa_na_tela import desfecho_do_relatorio
+
+    um = desfecho_do_relatorio(_relatorio_gerado(pendencias=1)).resumo[-1]
+    varios = desfecho_do_relatorio(_relatorio_gerado(pendencias=6)).resumo[-1]
+
+    assert um == "Falta 1 dado no relatório (retenção, fontes ou desempenho ainda não baixados). Use Atualizar ou Tentar de novo."
+    assert varios.startswith("Faltam 6 dados no relatório")
+
+
+def test_a_situacao_guarda_a_pasta_do_relatorio_e_limpa_na_proxima_execucao() -> None:
+    from pathlib import Path
+
+    situacao = SituacaoDaTarefa()
+
+    executar_tarefa(lambda progresso: Desfecho(["ok"], [], Path("C:/x")), situacao)
+    assert situacao.pasta == Path("C:/x")
+
+    executar_tarefa(lambda progresso: Desfecho(["ok"], []), situacao)
+    assert situacao.pasta is None

@@ -6,10 +6,12 @@ português (nunca traceback) e o botão sempre volta a ficar liberado.
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from sonda import composicao
 from sonda.aplicacao.atualizar_canal import LIMITE_DE_VIDEOS, Falha, ResultadoAtualizacao
 from sonda.aplicacao.completar_canal import ResultadoCompletar
+from sonda.aplicacao.gerar_relatorio_canal import ResultadoRelatorioCanal
 from sonda.dominio.erros import ErroSonda
 
 Progresso = Callable[[str], None]
@@ -25,6 +27,7 @@ TEXTO_DA_CONFIRMACAO = (
 class Desfecho:
     resumo: list[str]
     falhas: list[str]
+    pasta: Path | None = None  # onde ficaram os arquivos gerados, para o botão "Abrir pasta"
 
 
 @dataclass
@@ -33,6 +36,7 @@ class SituacaoDaTarefa:
     andamento: list[str] = field(default_factory=list)
     resumo: list[str] = field(default_factory=list)
     falhas: list[str] = field(default_factory=list)
+    pasta: Path | None = None
     erro: str | None = None
     precisa_de_login: bool = False
 
@@ -50,10 +54,11 @@ def executar_tarefa(tarefa: Tarefa, situacao: SituacaoDaTarefa) -> None:
         return
     situacao.rodando = True
     situacao.andamento, situacao.resumo, situacao.falhas = [], [], []
+    situacao.pasta = None
     situacao.erro, situacao.precisa_de_login = None, False
     try:
         desfecho = tarefa(lambda mensagem: situacao.andamento.append(mensagem.strip()))
-        situacao.resumo, situacao.falhas = desfecho.resumo, desfecho.falhas
+        situacao.resumo, situacao.falhas, situacao.pasta = desfecho.resumo, desfecho.falhas, desfecho.pasta
     except Exception as erro:  # a janela nunca mostra traceback
         situacao.erro = _texto_do_erro(erro)
         situacao.precisa_de_login = composicao.precisa_refazer_login(erro)
@@ -102,6 +107,19 @@ def desfecho_do_tentar_de_novo(resultado: ResultadoCompletar) -> Desfecho:
             resumo.append(f"{ja} já estava completo." if ja == 1 else f"{ja} já estavam completos.")
     resumo += _aviso_do_limite(resultado.videos_fora_do_limite)
     return Desfecho(resumo, _falhas_agrupadas(resultado.falhas))
+
+
+def desfecho_do_relatorio(resultado: ResultadoRelatorioCanal) -> Desfecho:
+    resumo = [f"Relatório do canal gerado ({_videos(resultado.videos)})."]
+    resumo += [caminho.name for caminho in resultado.caminhos]
+    if resultado.pendencias:
+        falta = "Falta 1 dado" if resultado.pendencias == 1 else f"Faltam {resultado.pendencias} dados"
+        resumo.append(
+            f"{falta} no relatório (retenção, fontes ou desempenho ainda não baixados). "
+            "Use Atualizar ou Tentar de novo."
+        )
+    pasta = resultado.caminhos[0].parent if resultado.caminhos else None
+    return Desfecho(resumo, [], pasta)
 
 
 def _linha_do_alcance(novos: int, ja_guardados: int) -> str:

@@ -125,3 +125,45 @@ async def test_sem_dados_guardados_a_tela_manda_clicar_em_atualizar(
     await user.open("/")
 
     await user.should_see("Clique em Atualizar para baixar.")
+
+
+async def test_gerar_relatorio_mostra_os_arquivos_e_o_botao_abrir_pasta(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from pathlib import Path
+
+    pasta = Path("C:/sonda/relatorios")
+    monkeypatch.setattr(
+        app, "_tarefa_gerar_relatorio",
+        lambda progresso: Desfecho(
+            ["Relatório do canal gerado (8 vídeos).", "2026-12-06_1042_canal.md"], [], pasta
+        ),
+    )
+    abertas: list[Path] = []
+    monkeypatch.setattr(app, "abrir_pasta", abertas.append)
+    await user.open("/")
+    await user.should_not_see("Abrir pasta dos relatórios")
+
+    user.find(kind=ui.button, content="Gerar relatório").click()
+    await asyncio.sleep(1.5)
+
+    await user.should_see("Relatório do canal gerado (8 vídeos).")
+    await user.should_see("2026-12-06_1042_canal.md")
+    user.find(kind=ui.button, content="Abrir pasta dos relatórios").click()
+    assert abertas == [pasta]
+
+
+async def test_gerar_relatorio_sem_dados_explica_em_vez_de_quebrar(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def tarefa(progresso) -> Desfecho:
+        raise ErroSonda("Ainda não há dados de alcance guardados.")
+
+    monkeypatch.setattr(app, "_tarefa_gerar_relatorio", tarefa)
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Gerar relatório").click()
+    await asyncio.sleep(1.5)
+
+    await user.should_see("Ainda não há dados de alcance guardados.")
+    await user.should_not_see("Abrir pasta dos relatórios")

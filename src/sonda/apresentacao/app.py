@@ -1,10 +1,14 @@
 """Janela do app (Fase 2): NiceGUI em modo nativo. Só liga a tela aos casos de uso da Fase 1."""
 
+import os
+from pathlib import Path
+
 from nicegui import run, ui
 
 from sonda import composicao
 from sonda.aplicacao.atualizar_canal import atualizar_canal
 from sonda.aplicacao.completar_canal import completar_canal
+from sonda.aplicacao.gerar_relatorio_canal import gerar_relatorio_canal
 from sonda.aplicacao.montar_relatorio_canal import montar_relatorio_canal
 from sonda.aplicacao.ver_alcance import SemAlcanceGuardado
 from sonda.apresentacao.tarefa_na_tela import (
@@ -13,6 +17,7 @@ from sonda.apresentacao.tarefa_na_tela import (
     Progresso,
     SituacaoDaTarefa,
     desfecho_da_atualizacao,
+    desfecho_do_relatorio,
     desfecho_do_tentar_de_novo,
     executar_tarefa,
 )
@@ -82,6 +87,26 @@ def _tarefa_tentar_de_novo(progresso: Progresso) -> Desfecho:
     return desfecho_do_tentar_de_novo(resultado)
 
 
+def _tarefa_gerar_relatorio(progresso: Progresso) -> Desfecho:
+    resultado = gerar_relatorio_canal(
+        composicao.repositorio_alcance(),
+        composicao.repositorio_desempenho(),
+        composicao.repositorio_retencao(),
+        composicao.repositorio_trafego(),
+        composicao.fonte_de_titulos(),
+        composicao.gravador_do_relatorio_do_canal(),
+        DIAS_DO_PERIODO,
+        composicao.agora().astimezone(),
+        composicao.limite_poucos_dados(),
+    )
+    return desfecho_do_relatorio(resultado)
+
+
+def abrir_pasta(pasta: Path) -> None:
+    """Abre a pasta no Explorador de Arquivos (o app só roda no Windows)."""
+    os.startfile(pasta)
+
+
 def _tarefa_entrar_de_novo(progresso: Progresso) -> Desfecho:
     progresso("Abrindo o navegador: entre na conta do Google do canal e autorize.")
     composicao.fazer_login()
@@ -90,6 +115,7 @@ def _tarefa_entrar_de_novo(progresso: Progresso) -> Desfecho:
 
 def _pagina() -> None:
     situacao = SituacaoDaTarefa()
+    saida = SituacaoDaTarefa()  # o relatório tem a própria situação: não apaga o resumo da atualização
     dados: dict = {"relatorio": None, "erro": None, "filtro": FiltroDeTipo.TODOS}
 
     def recarregar() -> None:
@@ -106,6 +132,10 @@ def _pagina() -> None:
         await run.io_bound(recarregar)
         conteudo.refresh()
         situacao_na_tela()
+
+    async def gerar_relatorio() -> None:
+        await run.io_bound(executar_tarefa, _tarefa_gerar_relatorio, saida)
+        saida_na_tela.refresh()
 
     async def confirmar_atualizacao() -> None:
         confirmacao.close()
@@ -125,6 +155,10 @@ def _pagina() -> None:
         botao_tentar = ui.button("Tentar de novo só o que falhou", on_click=lambda: rodar(_tarefa_tentar_de_novo))
         botao_login = ui.button("Entrar de novo", icon="login", on_click=lambda: rodar(_tarefa_entrar_de_novo))
         botao_login.props("color=negative")
+        botao_relatorio = ui.button("Gerar relatório", icon="description", on_click=gerar_relatorio)
+        botao_pasta = ui.button(
+            "Abrir pasta dos relatórios", icon="folder_open", on_click=lambda: abrir_pasta(saida.pasta)
+        ).props("flat")
         carregando = ui.spinner(size="md")
 
     @ui.refreshable
@@ -143,17 +177,26 @@ def _pagina() -> None:
             for linha in situacao.falhas:
                 ui.label(f"· {linha}").classes("text-caption text-warning")
 
+    @ui.refreshable
+    def saida_na_tela() -> None:
+        if saida.erro:
+            ui.label(saida.erro).classes("text-body1 text-negative")
+        for linha in saida.resumo:
+            ui.label(linha).classes("text-body2")
+
     def ajustar_botoes() -> None:
-        botao_atualizar.set_enabled(not situacao.rodando)
-        botao_tentar.set_enabled(not situacao.rodando)
+        ocupado = situacao.rodando or saida.rodando
+        for botao in (botao_atualizar, botao_tentar, botao_login, botao_relatorio):
+            botao.set_enabled(not ocupado)
         botao_tentar.set_visibility(situacao.pode_tentar_de_novo)
         botao_login.set_visibility(situacao.precisa_de_login)
-        botao_login.set_enabled(not situacao.rodando)
-        carregando.set_visibility(situacao.rodando)
+        botao_pasta.set_visibility(saida.pasta is not None)
+        carregando.set_visibility(ocupado)
         if situacao.rodando:
             situacao_na_tela.refresh()
 
     situacao_na_tela()
+    saida_na_tela()
     ui.timer(0.5, ajustar_botoes)
     ajustar_botoes()
 
