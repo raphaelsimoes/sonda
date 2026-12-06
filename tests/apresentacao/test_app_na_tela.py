@@ -1113,3 +1113,73 @@ async def test_configuracao_quebrada_nao_derruba_a_janela_e_bloqueia_o_descobrir
     await user.should_see("O arquivo de configuração está com erro.")
     (botao,) = user.find(kind=ui.button, content="Descobrir candidatos").elements
     assert not botao.enabled
+
+
+# --- Termos iniciais pelo tema do canal (aba Palavras-chave) --------------------------------
+
+
+def _relatorio_com_titulos(titulos: list[str], titulos_disponiveis: bool = True) -> RelatorioCanal:
+    videos = [
+        VideoDoRelatorio(
+            f"v{i}", titulo, timedelta(minutes=10), ResumoAlcance(f"v{i}", 500, 5, 0.01),
+            DesempenhoVideo(f"v{i}", 20, 5, 30.0, 40.0, 0, tipo="VIDEO_ON_DEMAND"), None, None,
+        )
+        for i, titulo in enumerate(titulos)
+    ]
+    return RelatorioCanal(
+        datetime(2026, 12, 6, 10, 42, tzinfo=UTC), date(2026, 11, 7), date(2026, 12, 4), videos,
+        titulos_disponiveis, True, date(2026, 11, 7),
+    )
+
+
+async def test_termos_iniciais_pela_descricao_do_canal(user: User, palavras: _PalavrasFalsas) -> None:
+    await user.open("/")
+
+    user.find(marker="sobre-o-canal").type("Canal sobre horror cósmico e contos de Lovecraft.")
+    user.find(kind=ui.button, content="Sugerir termos do meu canal").click()
+    await asyncio.sleep(0.8)
+
+    linhas = _tabela(user, "numero").rows
+    assert any("horror" in l["termo"] for l in linhas)
+    assert all(l["titulos"] == "da sua descrição" for l in linhas)
+    assert not any(l["termo"] == "lovecraft" for l in linhas)  # já cadastrada
+
+
+async def test_termos_iniciais_pelos_titulos_repetidos_dos_proprios_videos(
+    user: User, palavras: _PalavrasFalsas, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        app, "carregar_relatorio",
+        lambda: _relatorio_com_titulos(["Ranking dos contos", "Ranking dos mitos", "Outro assunto"]),
+    )
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Sugerir termos do meu canal").click()
+    await asyncio.sleep(0.8)
+
+    ranking = [l for l in _tabela(user, "numero").rows if l["termo"] == "ranking"]
+    assert ranking and ranking[0]["titulos"] == "2 títulos"
+
+
+async def test_sem_titulos_nem_descricao_explica_o_que_fazer(user: User, palavras: _PalavrasFalsas) -> None:
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Sugerir termos do meu canal").click()
+    await asyncio.sleep(0.5)
+
+    await user.should_see("Sem sinal suficiente para sugerir.")
+
+
+async def test_titulos_que_sao_so_ids_nao_viram_sugestao(
+    user: User, palavras: _PalavrasFalsas, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        app, "carregar_relatorio",
+        lambda: _relatorio_com_titulos(["abc123 xyz", "abc123 xyz"], titulos_disponiveis=False),
+    )
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Sugerir termos do meu canal").click()
+    await asyncio.sleep(0.5)
+
+    await user.should_see("Sem sinal suficiente para sugerir.")

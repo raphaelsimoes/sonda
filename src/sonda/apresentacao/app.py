@@ -33,7 +33,7 @@ from sonda.apresentacao.tarefa_na_tela import (
     desfecho_do_tentar_de_novo,
     executar_tarefa,
 )
-from sonda.apresentacao.tela_meu_canal import FiltroDeTipo, montar_tela
+from sonda.apresentacao.tela_meu_canal import titulos_dos_videos, FiltroDeTipo, montar_tela
 from sonda.dominio.erros import ErroSonda
 from sonda.dominio.relatorio_canal import RelatorioCanal
 
@@ -129,18 +129,23 @@ def _pagina() -> None:
         aba_descobrir = ui.tab("Descobrir")
         aba_configuracao = ui.tab("Configuração")
         aba_ajustes = ui.tab("Ajustes")
+    dados_do_canal: dict = {"relatorio": None, "erro": None, "filtro": FiltroDeTipo.TODOS}
     # Enquanto falta algo na configuração, o app abre direto nela.
     inicial = aba_configuracao if abrir_na_configuracao(composicao.estado_da_configuracao()) else aba_canal
     with ui.tab_panels(abas, value=inicial).classes(estilo.LARGURA_TOTAL):
         with ui.tab_panel(aba_canal):
-            recarregar_canal = _meu_canal()
+            recarregar_canal = _meu_canal(dados_do_canal)
         with ui.tab_panel(aba_nicho):
             dados_do_nicho = estado_do_nicho()
             recarregar_nicho = painel_nicho(lambda pasta: abrir_pasta(pasta), dados_do_nicho)
         with ui.tab_panel(aba_candidatos):
             recarregar_candidatos = painel_candidatos(ao_mudar_a_lista=recarregar_nicho)
         with ui.tab_panel(aba_palavras):
-            painel_palavras(dados_do_nicho, ao_ler_outliers=recarregar_nicho)
+            painel_palavras(
+                dados_do_nicho,
+                ao_ler_outliers=recarregar_nicho,
+                titulos_do_canal=lambda: titulos_dos_videos(dados_do_canal["relatorio"]),
+            )
         with ui.tab_panel(aba_descobrir):
             painel_descobrir(ao_achar_candidatos=recarregar_candidatos)
         with ui.tab_panel(aba_configuracao):
@@ -149,11 +154,10 @@ def _pagina() -> None:
             painel_ajustes(ao_mudar=recarregar_canal)
 
 
-def _meu_canal() -> Callable[[], None]:
+def _meu_canal(dados: dict) -> Callable[[], None]:
     """Desenha a aba e devolve a função que recarrega a tabela (usada quando um ajuste muda)."""
     situacao = SituacaoDaTarefa()
     saida = SituacaoDaTarefa()  # o relatório tem a própria situação: não apaga o resumo da atualização
-    dados: dict = {"relatorio": None, "erro": None, "filtro": FiltroDeTipo.TODOS}
 
     def recarregar() -> None:
         try:

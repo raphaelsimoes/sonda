@@ -4,8 +4,9 @@ Mesma regra da CLI (`palavras adicionar|remover|sugerir`). Cadastrar e remover n
 ler os canais para sugerir (a leitura dos outliers) gasta, e a janela confirma o custo antes.
 """
 
+import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from sonda.aplicacao.gerenciar_palavras import (
     PalavraForaDaLista,
@@ -28,6 +29,18 @@ TEXTO_DAS_SUGESTOES = (
     f"Sugestões: palavras que aparecem em {MINIMO_DE_TITULOS} ou mais títulos dos outliers longos da lista "
     "de acompanhamento (até 10). [pt?] = idioma incerto, confira antes de cadastrar."
 )
+
+
+TEXTO_DO_TEMA = (
+    "Termos iniciais: sugestões pelo tema do seu canal, a partir dos títulos dos seus vídeos (os que se "
+    "repetem) e do que você escrever aqui sobre o canal. Nada entra sozinho. O outro idioma você adiciona à mão."
+)
+TEXTO_SEM_SINAL = (
+    "Sem sinal suficiente para sugerir. Responda \"Sobre o que é o seu canal?\" com 1 a 3 frases ou "
+    "deixe o canal carregar os títulos (aba Meu canal)."
+)
+_FRASES = re.compile(r"[.!?\n]+")
+DA_DESCRICAO = 0  # `titulos` zerado marca a sugestão que veio da descrição, não de títulos
 
 
 @dataclass(frozen=True)
@@ -90,10 +103,29 @@ def sugestoes_dos_outliers(outliers: Sequence[Outlier], repositorio: Repositorio
     return sugerir_termos(titulos, cadastradas, MINIMO_DE_TITULOS, MAXIMO_DE_SUGESTOES)
 
 
+def sugestoes_do_tema_do_canal(
+    titulos_proprios: Sequence[str], descricao: str, repositorio: RepositorioPalavras
+) -> list[Sugestao]:
+    """Termos iniciais pelo tema do canal, por regras (sem IA e sem API).
+
+    Os títulos dos vídeos do próprio canal entram como na bola de neve (termo em 2 títulos ou mais).
+    O que o usuário escreveu sobre o canal serve de semente: cada frase conta e basta 1 aparição.
+    """
+    cadastradas = [palavra.termo for palavra in repositorio.carregar()]
+    dos_titulos = sugerir_termos(titulos_proprios, cadastradas, MINIMO_DE_TITULOS, MAXIMO_DE_SUGESTOES)
+    frases = [frase.strip() for frase in _FRASES.split(descricao) if frase.strip()]
+    da_descricao = [
+        replace(s, titulos=DA_DESCRICAO)
+        for s in sugerir_termos(frases, cadastradas, 1, MAXIMO_DE_SUGESTOES)
+    ]
+    vistos = {s.termo.casefold() for s in dos_titulos}
+    return [*dos_titulos, *(s for s in da_descricao if s.termo.casefold() not in vistos)]
+
+
 def linhas_de_sugestoes(sugestoes: Sequence[Sugestao]) -> list[LinhaDeSugestao]:
     return [
         LinhaDeSugestao(
-            numero, s.termo, str(s.idioma) if s.idioma else "pt?", "1 título" if s.titulos == 1 else f"{s.titulos} títulos"
+            numero, s.termo, str(s.idioma) if s.idioma else "pt?", _aparicoes(s.titulos)
         )
         for numero, s in enumerate(sugestoes, start=1)
     ]
@@ -109,6 +141,12 @@ def cadastrar_sugestoes_da_tela(
     if resultado.invalidos:
         linhas.append(f"Ignorados (não são números da lista): {', '.join(str(n) for n in resultado.invalidos)}")
     return linhas
+
+
+def _aparicoes(titulos: int) -> str:
+    if titulos == DA_DESCRICAO:
+        return "da sua descrição"
+    return "1 título" if titulos == 1 else f"{titulos} títulos"
 
 
 def _descrever(palavra: Palavra) -> str:

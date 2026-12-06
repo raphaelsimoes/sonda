@@ -15,12 +15,15 @@ from sonda.apresentacao import estilo
 from sonda.apresentacao.painel_nicho import tarefa_ver_outliers
 from sonda.apresentacao.palavras_na_tela import (
     TEXTO_DAS_SUGESTOES,
+    TEXTO_DO_TEMA,
+    TEXTO_SEM_SINAL,
     adicionar_da_tela,
     cadastrar_sugestoes_da_tela,
     linhas_de_palavras,
     linhas_de_sugestoes,
     remover_da_tela,
     resumo_das_palavras,
+    sugestoes_do_tema_do_canal,
     sugestoes_dos_outliers,
 )
 from sonda.apresentacao.tarefa_na_tela import Desfecho, Progresso, SituacaoDaTarefa, Tarefa, executar_tarefa
@@ -40,10 +43,19 @@ COLUNAS_DAS_SUGESTOES = [
 SEM_CANAIS = "A lista de acompanhamento está vazia: adicione canais na aba Nicho para poder sugerir palavras."
 
 
-def painel_palavras(dados_do_nicho: dict, ao_ler_outliers: Callable[[], None]) -> None:
-    """Desenha a aba; `dados_do_nicho` é o estado de outliers compartilhado com a aba Nicho."""
+def painel_palavras(
+    dados_do_nicho: dict, ao_ler_outliers: Callable[[], None], titulos_do_canal: Callable[[], list[str]]
+) -> None:
+    """Desenha a aba.
+
+    `dados_do_nicho` é o estado de outliers compartilhado com a aba Nicho; `titulos_do_canal` entrega os
+    títulos dos vídeos já carregados na aba Meu canal (sem nova chamada à API).
+    """
     edicao, leitura = SituacaoDaTarefa(), SituacaoDaTarefa()
     refs: dict = {"tabela": None, "tabela_sugestoes": None, "sugestoes": [], "idioma": Idioma.PT.value}
+
+    def _cadastradas() -> set[str]:
+        return {p.termo for p in composicao.repositorio_palavras().carregar()}
 
     def chaves_marcadas() -> list[str]:
         tabela = refs["tabela"]
@@ -98,12 +110,23 @@ def painel_palavras(dados_do_nicho: dict, ao_ler_outliers: Callable[[], None]) -
             mostrar_sugestoes()
         ajustar_botoes()
 
+    def sugerir_do_tema() -> None:
+        leitura.erro, leitura.resumo = None, []
+        refs["sugestoes"] = sugestoes_do_tema_do_canal(
+            titulos_do_canal(), campo_tema.value or "", composicao.repositorio_palavras()
+        )
+        if not refs["sugestoes"]:
+            leitura.erro = TEXTO_SEM_SINAL
+        leitura_na_tela.refresh()
+        sugestoes_na_tela.refresh()
+        ajustar_botoes()
+
     def cadastrar_marcadas() -> None:
         edicao.erro = None
         edicao.resumo = cadastrar_sugestoes_da_tela(
             refs["sugestoes"], numeros_marcados(), composicao.repositorio_palavras()
         )
-        refs["sugestoes"] = sugestoes_dos_outliers(dados_do_nicho["outliers"] or [], composicao.repositorio_palavras())
+        refs["sugestoes"] = [s for s in refs["sugestoes"] if s.termo not in _cadastradas()]
         lista.refresh()
         sugestoes_na_tela.refresh()
         mensagem.refresh()
@@ -142,6 +165,10 @@ def painel_palavras(dados_do_nicho: dict, ao_ler_outliers: Callable[[], None]) -
     ui.label("Sugestões").classes(estilo.TITULO_DE_SECAO)
     ui.label(TEXTO_DAS_SUGESTOES).classes(estilo.DISCRETO)
     botao_sugerir = ui.button("Sugerir palavras", icon="lightbulb", on_click=pedir_sugestoes)
+    ui.label(TEXTO_DO_TEMA).classes(estilo.DISCRETO)
+    campo_tema = ui.textarea("Sobre o que é o seu canal? (1 a 3 frases)").classes(estilo.CAMPO_LARGO)
+    campo_tema.mark("sobre-o-canal")
+    botao_tema = ui.button("Sugerir termos do meu canal", icon="auto_awesome", on_click=sugerir_do_tema)
 
     @ui.refreshable
     def leitura_na_tela() -> None:
@@ -184,6 +211,7 @@ def painel_palavras(dados_do_nicho: dict, ao_ler_outliers: Callable[[], None]) -
         livre = not leitura.rodando
         botao_remover.set_enabled(bool(chaves_marcadas()))
         botao_sugerir.set_enabled(livre)
+        botao_tema.set_enabled(livre)
         botao_cadastrar.set_enabled(bool(numeros_marcados()) and livre)
         if leitura.rodando:
             leitura_na_tela.refresh()

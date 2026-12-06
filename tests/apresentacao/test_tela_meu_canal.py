@@ -140,3 +140,14 @@ def test_cada_linha_carrega_o_id_do_video_para_abrir_o_detalhe() -> None:
     tela = montar_tela(_relatorio([_longo(), _short(), _so_alcance()]), FiltroDeTipo.TODOS)
 
     assert [l.video_id for l in tela.linhas] == ["a", "s", "b"]
+
+
+def test_titulos_dos_videos_servem_a_outras_abas_so_quando_os_titulos_existem() -> None:
+    from sonda.apresentacao.tela_meu_canal import titulos_dos_videos
+
+    com = _relatorio([_longo(), _short()])
+    sem = _relatorio([_longo()], titulos=False)
+
+    assert titulos_dos_videos(com) == ["Lovecraft inventou o horror?", "Um Short"]
+    assert titulos_dos_videos(sem) == []  # sem títulos o que há são IDs, que não servem de termo
+    assert titulos_dos_videos(None) == []

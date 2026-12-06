@@ -55,6 +55,13 @@ def montar_tela(relatorio: RelatorioCanal, filtro: FiltroDeTipo) -> TelaMeuCanal
     )
 
 
+def titulos_dos_videos(relatorio: RelatorioCanal | None) -> list[str]:
+    """Os títulos dos vídeos do canal, para outras abas; vazio se ainda não há relatório ou títulos."""
+    if relatorio is None or not relatorio.titulos_disponiveis:
+        return []
+    return [video.titulo for video in relatorio.videos]
+
+
 def _passa_no_filtro(video: VideoDoRelatorio, filtro: FiltroDeTipo) -> bool:
     if filtro is FiltroDeTipo.TODOS:
         return True

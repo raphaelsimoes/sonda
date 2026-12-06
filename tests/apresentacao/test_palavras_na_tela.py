@@ -6,6 +6,8 @@ from sonda.apresentacao.palavras_na_tela import (
     remover_da_tela,
     resumo_das_palavras,
     sugestoes_dos_outliers,
+    sugestoes_do_tema_do_canal,
+    TEXTO_SEM_SINAL,
 )
 from datetime import UTC, datetime
 
@@ -114,3 +116,39 @@ def test_sugestoes_vem_dos_titulos_dos_outliers_longos_sem_repetir_as_cadastrada
 
     termos = [s.termo for s in sugestoes]
     assert "ranking" in termos and "lovecraft" not in termos
+
+
+def test_tema_do_canal_usa_titulos_proprios_repetidos_e_a_descricao_como_semente() -> None:
+    titulos = ["Ranking dos contos de Lovecraft", "Ranking dos mitos de Cthulhu", "Um vídeo qualquer"]
+    texto = "Canal sobre horror cósmico e o universo de Lovecraft. Contos adaptados do inglês."
+    repositorio = _Repositorio([Palavra("lovecraft", Idioma.PT)])
+
+    sugestoes = sugestoes_do_tema_do_canal(titulos, texto, repositorio)
+
+    termos = [s.termo for s in sugestoes]
+    assert "ranking" in termos  # veio de 2 títulos próprios
+    assert any("horror" in t for t in termos)  # veio da descrição
+    assert not any(t == "lovecraft" for t in termos)  # já cadastrada
+    do_titulo = next(s for s in sugestoes if s.termo == "ranking")
+    da_descricao = next(s for s in sugestoes if "horror" in s.termo)
+    assert do_titulo.titulos == 2 and da_descricao.titulos == 0  # 0 = veio da descrição
+
+
+def test_tema_do_canal_sem_titulos_nem_descricao_nao_inventa_nada() -> None:
+    assert sugestoes_do_tema_do_canal([], "   ", _Repositorio()) == []
+    assert "Sobre o que é o seu canal" in TEXTO_SEM_SINAL
+
+
+def test_termo_vindo_da_descricao_aparece_como_tal_na_tabela() -> None:
+    linhas = linhas_de_sugestoes([Sugestao("horror cósmico", 0, None), Sugestao("ranking", 2, Idioma.PT)])
+
+    assert [l.titulos for l in linhas] == ["da sua descrição", "2 títulos"]
+
+
+def test_titulo_repetido_entre_titulos_e_descricao_nao_duplica() -> None:
+    titulos = ["Horror cósmico explicado", "Horror cósmico no cinema"]
+
+    sugestoes = sugestoes_do_tema_do_canal(titulos, "Canal de horror cósmico.", _Repositorio())
+
+    termos = [s.termo.casefold() for s in sugestoes]
+    assert len(termos) == len(set(termos))
