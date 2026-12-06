@@ -1,15 +1,22 @@
-"""A aba "Ajustes" da janela: por ora, o limite de "poucos dados" do CTR.
+"""A aba "Ajustes" da janela: aparência, backup do banco e o limite de "poucos dados" do CTR.
 
 Só liga campo e botões ao caso de uso; os textos e a validação vêm de `ajustes_na_tela`.
 """
 
 from collections.abc import Callable
+from pathlib import Path
 
 from nicegui import ui
 
 from sonda import composicao
 from sonda.aplicacao.gerenciar_ajustes import limite_poucos_dados
 from sonda.apresentacao import estilo
+from sonda.apresentacao.backup_na_tela import (
+    EXPLICACAO_DO_BACKUP,
+    ResultadoDoBackup,
+    descrever_ultimo,
+    fazer_backup_da_tela,
+)
 from sonda.apresentacao.cabecalho_da_tela import desenhar_cabecalho
 from sonda.apresentacao.cabecalhos_na_tela import APOIO_DOS_AJUSTES
 from sonda.apresentacao.aparencia import aparencia_do_usuario
@@ -36,10 +43,15 @@ def _texto_do_campo(valor: float | None) -> str:
     return str(int(valor)) if float(valor).is_integer() else str(valor)
 
 
-def painel_ajustes(ao_mudar: Callable[[], None], ao_trocar_aparencia: Callable[[], None]) -> None:
+def painel_ajustes(
+    ao_mudar: Callable[[], None],
+    ao_trocar_aparencia: Callable[[], None],
+    abrir_pasta: Callable[[Path], None],
+) -> None:
     """Desenha a aba; `ao_mudar` avisa o resto do app que um ajuste mudou (ex.: recarregar a tabela).
 
     `ao_trocar_aparencia` refaz a página para o tema ou a cor novos valerem na hora.
+    `abrir_pasta` abre a pasta dos backups no Explorador de Arquivos.
     """
     resultado: dict[str, ResultadoDoAjuste | None] = {"ultimo": None}
 
@@ -92,6 +104,36 @@ def painel_ajustes(ao_mudar: Callable[[], None], ao_trocar_aparencia: Callable[[
                 estilo.PROP_BOTAO_SECUNDARIO
             )
         aviso_da_aparencia = ui.label().classes(estilo.ERRO)
+
+    backup: dict[str, ResultadoDoBackup | None] = {"ultimo_resultado": None}
+
+    def fazer_o_backup() -> None:
+        backup["ultimo_resultado"] = fazer_backup_da_tela(composicao.copiador_do_banco(), composicao.agora())
+        situacao_do_backup.refresh()
+
+    def abrir_a_pasta_dos_backups() -> None:
+        resultado = backup["ultimo_resultado"]
+        if resultado is not None and resultado.pasta is not None:
+            abrir_pasta(resultado.pasta)
+
+    with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
+        ui.label("Backup").classes(estilo.TITULO_DO_CARTAO)
+        ui.label(EXPLICACAO_DO_BACKUP).classes(estilo.TEXTO)
+
+        @ui.refreshable
+        def situacao_do_backup() -> None:
+            resultado = backup["ultimo_resultado"]
+            ultimo = composicao.copiador_do_banco().ultimo() if resultado is None else resultado.ultimo
+            ui.label(descrever_ultimo(ultimo)).classes(estilo.SUBTITULO)
+            if resultado is not None:
+                ui.label(resultado.mensagem).classes(estilo.ERRO if resultado.erro else estilo.SUCESSO_COM_MARGEM)
+                if resultado.pasta is not None:
+                    ui.button("Abrir pasta dos backups", icon="folder_open", on_click=abrir_a_pasta_dos_backups).props(
+                        estilo.PROP_BOTAO_SECUNDARIO
+                    )
+
+        situacao_do_backup()
+        ui.button("Fazer backup agora", icon="backup", on_click=fazer_o_backup)
 
     with ui.element("div").classes(estilo.CARTAO_DE_SECAO):
         ui.label("Poucos dados").classes(estilo.TITULO_DO_CARTAO)

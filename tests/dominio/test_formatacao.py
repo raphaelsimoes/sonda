@@ -22,3 +22,13 @@ def test_duracao_em_minutos_e_segundos(segundos: float, esperado: str) -> None:
 def test_percentual_de_0_a_100_sem_casas() -> None:
     assert percentual(43.4) == "43%"
     assert percentual(25.6) == "26%"
+
+
+def test_tamanho_de_arquivo_em_portugues() -> None:
+    from sonda.dominio.formatacao import tamanho_de_arquivo
+
+    assert tamanho_de_arquivo(0) == "0 B"
+    assert tamanho_de_arquivo(900) == "900 B"
+    assert tamanho_de_arquivo(389_120) == "380 KB"
+    assert tamanho_de_arquivo(1_572_864) == "1,5 MB"
+    assert tamanho_de_arquivo(3 * 1024 * 1024) == "3 MB"

@@ -2636,3 +2636,47 @@ def test_app_abre_a_janela_e_devolve_o_codigo_de_saida(monkeypatch: pytest.Monke
 
 def test_app_esta_na_lista_de_subcomandos() -> None:
     assert "app" in SUBCOMANDOS
+
+
+# --- sonda configurar backup -------------------------------------------------------------
+
+
+class _CopiadorDoBancoFalso:
+    def __init__(self, erro: Exception | None = None) -> None:
+        self.erro = erro
+
+    def fazer(self, nome_base: str):
+        from sonda.dominio.backup import InfoDoBackup
+
+        if self.erro:
+            raise self.erro
+        return InfoDoBackup(Path(f"C:/dados/backups/{nome_base}.db"), AGORA_FIXA, 389_120)
+
+    def ultimo(self):
+        return None
+
+
+def test_configurar_backup_faz_a_copia_e_mostra_onde_e_o_tamanho(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ambiente_falso.setattr(composicao, "copiador_do_banco", lambda: _CopiadorDoBancoFalso())
+    ambiente_falso.setattr(composicao, "agora", lambda: AGORA_FIXA)
+
+    assert main(["configurar", "backup"]) == 0
+
+    saida = capsys.readouterr().out
+    assert "Backup salvo em:" in saida and "sonda_" in saida and ".db" in saida
+    assert "380 KB" in saida
+
+
+def test_configurar_backup_com_erro_de_disco_explica_sem_traceback(
+    ambiente_falso: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    ambiente_falso.setattr(
+        composicao, "copiador_do_banco", lambda: _CopiadorDoBancoFalso(OSError(28, "Não há espaço no disco"))
+    )
+    ambiente_falso.setattr(composicao, "agora", lambda: AGORA_FIXA)
+
+    assert main(["configurar", "backup"]) == 1
+
+    assert "Não consegui fazer o backup: Não há espaço no disco" in capsys.readouterr().err

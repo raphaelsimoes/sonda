@@ -27,6 +27,7 @@ from sonda.aplicacao.portas import (
     RepositorioCandidatos,
     RepositorioDesempenho,
     RepositorioLista,
+    CopiadorDoBanco,
     RepositorioLeituraOutliers,
     RepositorioPalavras,
     RepositorioRetencao,
@@ -42,6 +43,7 @@ from sonda.dominio.estado_configuracao import EstadoConfiguracao
 from sonda.infraestrutura.ajustes_sqlite import RepositorioAjustesSqlite
 from sonda.infraestrutura.estado_configuracao import ler_estado_da_configuracao
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
+from sonda.infraestrutura.backup_sqlite import BackupDoBancoSqlite
 from sonda.infraestrutura.leitura_outliers_sqlite import RepositorioLeituraOutliersSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
 from sonda.infraestrutura.relatorios.gravador import GravadorRelatoriosArquivos
@@ -72,6 +74,7 @@ CAMINHO_CONFIG = RAIZ_DO_PROJETO / "config" / "sonda.toml"
 CAMINHO_BANCO = RAIZ_DO_PROJETO / "dados" / "sonda.db"
 CAMINHO_PACOTE_DE_CERTIFICADOS = RAIZ_DO_PROJETO / "dados" / "certificados_do_sistema.pem"
 PASTA_RELATORIOS = RAIZ_DO_PROJETO / "relatorios"
+PASTA_BACKUPS = RAIZ_DO_PROJETO / "dados" / "backups"
 PASTA_SEGREDOS = RAIZ_DO_PROJETO / "config" / "segredos"
 CAMINHO_CHAVE = PASTA_SEGREDOS / "chave_data_api.txt"
 CAMINHO_TOKEN = PASTA_SEGREDOS / "token_analytics.json"
@@ -131,6 +134,10 @@ def repositorio_lista() -> RepositorioLista:
 
 def repositorio_candidatos() -> RepositorioCandidatos:
     return RepositorioCandidatosSqlite(CAMINHO_BANCO)
+
+
+def copiador_do_banco() -> CopiadorDoBanco:
+    return BackupDoBancoSqlite(CAMINHO_BANCO, PASTA_BACKUPS)
 
 
 def repositorio_leitura_outliers() -> RepositorioLeituraOutliers:

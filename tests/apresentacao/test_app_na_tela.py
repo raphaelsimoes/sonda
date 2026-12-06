@@ -3,6 +3,7 @@
 import asyncio
 import re
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from nicegui import ui
@@ -1504,6 +1505,88 @@ async def test_a_ajuda_da_ia_usa_a_leitura_guardada(user: User, nicho: dict, pal
     assert _caixa(user, "outliers").enabled and _caixa(user, "outliers").value
     assert "## Outliers do nicho (primeiros 1 de 1;" in _previa(user)
     assert nicho["fonte"].chamadas == []
+
+
+# --- Ajustes: cartão Backup ----------------------------------------------------------------
+
+
+class _CopiadorFalso:
+    def __init__(self, erro: Exception | None = None, guardado=None) -> None:
+        self.erro, self.guardado, self.pedidos = erro, guardado, []
+
+    def fazer(self, nome_base: str):
+        from pathlib import Path
+
+        from sonda.dominio.backup import InfoDoBackup
+
+        self.pedidos.append(nome_base)
+        if self.erro:
+            raise self.erro
+        self.guardado = InfoDoBackup(
+            Path(f"C:/sonda/dados/backups/{nome_base}.db"), datetime(2026, 12, 6, 14, 10).astimezone(), 389_120
+        )
+        return self.guardado
+
+    def ultimo(self):
+        return self.guardado
+
+
+async def test_o_cartao_backup_comeca_sem_backup_e_nao_copia_ao_abrir(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copiador = _CopiadorFalso()
+    monkeypatch.setattr(composicao, "copiador_do_banco", lambda: copiador)
+
+    await user.open("/")
+
+    await user.should_see("Nenhum backup ainda.")
+    await user.should_see("Fazer backup agora")
+    await user.should_not_see("Abrir pasta dos backups")
+    assert copiador.pedidos == []
+
+
+async def test_fazer_backup_mostra_caminho_ultimo_e_abre_a_pasta(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    copiador, abertas = _CopiadorFalso(), []
+    monkeypatch.setattr(composicao, "copiador_do_banco", lambda: copiador)
+    monkeypatch.setattr(app, "abrir_pasta", abertas.append)
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Fazer backup agora").click()
+    await asyncio.sleep(0.5)
+
+    assert len(copiador.pedidos) == 1
+    await user.should_see("Backup salvo em: " + str(Path("C:/sonda/dados/backups/sonda_")))
+    await user.should_see("Último backup: 06/12/2026, 14:10 (380 KB)")
+    user.find(kind=ui.button, content="Abrir pasta dos backups").click()
+    assert abertas == [Path("C:/sonda/dados/backups")]
+
+
+async def test_o_ultimo_backup_ja_aparece_ao_abrir_os_ajustes(user: User, monkeypatch: pytest.MonkeyPatch) -> None:
+    from pathlib import Path
+
+    from sonda.dominio.backup import InfoDoBackup
+
+    antigo = InfoDoBackup(Path("C:/x/sonda_a.db"), datetime(2026, 12, 5, 9, 30).astimezone(), 2048)
+    monkeypatch.setattr(composicao, "copiador_do_banco", lambda: _CopiadorFalso(guardado=antigo))
+
+    await user.open("/")
+
+    await user.should_see("Último backup: 05/12/2026, 09:30 (2 KB)")
+
+
+async def test_erro_de_disco_no_backup_vira_mensagem_em_portugues(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(composicao, "copiador_do_banco", lambda: _CopiadorFalso(OSError(28, "Não há espaço no disco")))
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Fazer backup agora").click()
+    await asyncio.sleep(0.5)
+
+    await user.should_see("Não consegui fazer o backup: Não há espaço no disco.")
+    await user.should_not_see("Backup salvo em")
 
 
 class _Resposta:

@@ -23,7 +23,7 @@ from sonda.aplicacao.gerar_relatorio_canal import gerar_relatorio_canal
 from sonda.aplicacao.ver_trafego import ver_trafego
 from sonda.dominio.fontes_de_trafego import rotulo_da_fonte
 from sonda.aplicacao.ver_retencao import ver_retencao
-from sonda.dominio.formatacao import duracao_mmss, milhares, percentual, porcentagem
+from sonda.dominio.formatacao import duracao_mmss, milhares, percentual, porcentagem, tamanho_de_arquivo
 from sonda.dominio.retencao import (
     CurvaDeRetencao,
     audiencia_em,
@@ -42,6 +42,7 @@ from sonda.dominio.resumo_alcance import LIMITE_POUCOS_DADOS, ResumoAlcance
 from sonda.aplicacao.consultar_relatorios_alcance import consultar_relatorios_de_alcance
 from sonda.aplicacao.controlar_cota_busca import buscas_disponiveis
 from sonda.aplicacao.descobrir_candidatos import ResultadoDescoberta, descobrir_candidatos
+from sonda.aplicacao.fazer_backup import fazer_backup
 from sonda.aplicacao.gerar_relatorio import gerar_relatorio_outliers, ler_outliers
 from sonda.aplicacao.gerenciar_candidatos import (
     CandidatoDesconhecido,
@@ -545,12 +546,21 @@ def _data_hora(momento: datetime) -> str:
 def _configurar(args: argparse.Namespace) -> int:
     if args.acao == "poucos-dados":
         return _configurar_poucos_dados(args.valor, args.padrao)
+    if args.acao == "backup":
+        return _configurar_backup()
     if args.acao != "login":
         return _mostrar_estado_da_configuracao()
     print("Vou abrir o navegador para o login do canal. Entre com a conta do canal.")
     print('Se o Google disser "app não verificado": clique em Avançado e depois em Acessar Sonda.')
     composicao.fazer_login()
     print("Login feito. No modo de teste do Google ele vale por 7 dias; depois, repita este comando.")
+    return 0
+
+
+def _configurar_backup() -> int:
+    info = fazer_backup(composicao.copiador_do_banco(), composicao.agora())
+    print(f"Backup salvo em: {info.caminho} ({tamanho_de_arquivo(info.tamanho)})")
+    print("Só o banco foi copiado (nunca config/segredos). Nenhum backup é apagado sozinho.")
     return 0
 
 
@@ -1130,6 +1140,8 @@ def criar_parser() -> argparse.ArgumentParser:
     escolha.add_argument(
         "--padrao", action="store_true", help="Volta ao valor de fábrica."
     )
+    ajuda_backup = "Copia o banco (dados/sonda.db) para dados/backups/, sem sobrescrever nenhum backup."
+    acoes_configurar.add_parser("backup", help=ajuda_backup, description=ajuda_backup)
     _configurar_lista(subparsers.choices["lista"])
     _configurar_palavras(subparsers.choices["palavras"])
     _configurar_candidatos(subparsers.choices["candidatos"])

@@ -18,3 +18,15 @@ def percentual(valor: float) -> str:
 def duracao_mmss(segundos: float) -> str:
     total = round(segundos)
     return f"{total // 60}:{total % 60:02d}"
+
+
+def tamanho_de_arquivo(bytes_: int) -> str:
+    """900 B, 380 KB, 1,5 MB: uma casa só quando não é exato (vírgula, como no resto da tela)."""
+    if bytes_ < 1024:
+        return f"{bytes_} B"
+    for unidade, base in (("KB", 1024), ("MB", 1024**2), ("GB", 1024**3)):
+        if bytes_ < base * 1024 or unidade == "GB":
+            valor = round(bytes_ / base, 1)
+            texto = f"{valor:.0f}" if valor == int(valor) else f"{valor:.1f}".replace(".", ",")
+            return f"{texto} {unidade}"
+    raise AssertionError("inalcançável")

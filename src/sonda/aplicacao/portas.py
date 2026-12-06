@@ -10,6 +10,7 @@ from typing import Protocol
 
 from sonda.dominio.alcance import AlcanceDiario
 from sonda.dominio.aparicoes import Achado
+from sonda.dominio.backup import InfoDoBackup
 from sonda.dominio.candidatos import Candidato
 from sonda.dominio.desempenho import DesempenhoVideo
 from sonda.dominio.fontes_de_trafego import TrafegoDoVideo
@@ -78,6 +79,14 @@ class RepositorioLeituraOutliers(Protocol):
     def carregar(self) -> RelatorioOutliers | None: ...
 
     def salvar(self, leitura: RelatorioOutliers) -> None: ...
+
+
+class CopiadorDoBanco(Protocol):
+    """Backup do banco: só o banco, nunca apaga nem sobrescreve backup."""
+
+    def fazer(self, nome_base: str) -> InfoDoBackup: ...
+
+    def ultimo(self) -> InfoDoBackup | None: ...
 
 
 class RepositorioPalavras(Protocol):

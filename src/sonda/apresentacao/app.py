@@ -203,7 +203,11 @@ def _pagina() -> None:
             with ui.tab_panel("Configuração"):
                 painel_configuracao()
             with ui.tab_panel("Ajustes"):
-                painel_ajustes(ao_mudar=recarregar_canal, ao_trocar_aparencia=lambda: _recarregar_na_tela("Ajustes"))
+                painel_ajustes(
+                    ao_mudar=recarregar_canal,
+                    ao_trocar_aparencia=lambda: _recarregar_na_tela("Ajustes"),
+                    abrir_pasta=lambda pasta: abrir_pasta(pasta),
+                )
 
 
 def _item_do_menu(item: ItemDoMenu, ativo: str, ir_para: Callable[[str], None]) -> None:
