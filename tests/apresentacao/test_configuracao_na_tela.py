@@ -57,3 +57,47 @@ def test_o_guia_do_cloud_console_manda_ficar_em_modo_de_teste() -> None:
     assert "Usuários de teste" in guia
     assert "modo de teste" in guia and "7 dias" in guia
     assert "Publicar app" in guia  # a armadilha que já pegamos
+
+
+def test_login_com_data_conhecida_diz_por_volta_de_que_dia_vence() -> None:
+    from datetime import date
+
+    from sonda.dominio.validade_do_login import SituacaoDoLogin, StatusDoLogin
+
+    status = StatusDoLogin(SituacaoDoLogin.SEM_AVISO, None, date(2026, 12, 10))
+
+    login = passos_da_configuracao(TUDO, status)[2]
+
+    assert login.pronto
+    assert login.detalhe == "Feito. No modo de teste do Google ele vale 7 dias; deve vencer por volta de 10/12."
+
+
+def test_login_perto_de_vencer_tambem_mostra_o_dia() -> None:
+    from datetime import date
+
+    from sonda.dominio.validade_do_login import SituacaoDoLogin, StatusDoLogin
+
+    status = StatusDoLogin(SituacaoDoLogin.VENCE_EM_BREVE, 1, date(2026, 12, 7))
+
+    assert "deve vencer por volta de 07/12" in passos_da_configuracao(TUDO, status)[2].detalhe
+
+
+def test_login_que_deve_ter_vencido_pede_para_entrar_de_novo() -> None:
+    from datetime import date
+
+    from sonda.dominio.validade_do_login import SituacaoDoLogin, StatusDoLogin
+
+    status = StatusDoLogin(SituacaoDoLogin.VENCIDO, None, date(2026, 12, 1))
+
+    login = passos_da_configuracao(TUDO, status)[2]
+
+    assert login.pronto  # o arquivo existe; só a estimativa diz que venceu
+    assert login.detalhe == "Feito, mas deve ter vencido (vale 7 dias). Clique em Entrar com o Google de novo."
+
+
+def test_login_com_data_desconhecida_mantem_o_texto_de_antes() -> None:
+    from sonda.dominio.validade_do_login import SituacaoDoLogin, StatusDoLogin
+
+    status = StatusDoLogin(SituacaoDoLogin.DESCONHECIDO)
+
+    assert passos_da_configuracao(TUDO, status)[2].detalhe == passos_da_configuracao(TUDO)[2].detalhe

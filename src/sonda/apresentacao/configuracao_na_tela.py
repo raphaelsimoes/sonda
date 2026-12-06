@@ -6,6 +6,7 @@ Sem NiceGUI, para ser testado sem janela. Nada aqui manda o usuário ao terminal
 from dataclasses import dataclass
 
 from sonda.dominio.estado_configuracao import EstadoConfiguracao
+from sonda.dominio.validade_do_login import SituacaoDoLogin, StatusDoLogin
 
 GUIA_DO_CLOUD_CONSOLE = [
     "No Google Cloud Console (console.cloud.google.com), crie um projeto e, em APIs e serviços > "
@@ -30,7 +31,9 @@ class PassoDaConfiguracao:
     detalhe: str
 
 
-def passos_da_configuracao(estado: EstadoConfiguracao) -> list[PassoDaConfiguracao]:
+def passos_da_configuracao(
+    estado: EstadoConfiguracao, login: StatusDoLogin | None = None
+) -> list[PassoDaConfiguracao]:
     return [
         PassoDaConfiguracao(
             "Chave da Data API",
@@ -41,11 +44,22 @@ def passos_da_configuracao(estado: EstadoConfiguracao) -> list[PassoDaConfigurac
         PassoDaConfiguracao(
             "Login do canal",
             estado.login,
-            "Feito. No modo de teste do Google ele vale 7 dias; depois é só entrar de novo."
+            _detalhe_do_login(login)
             if estado.login
             else "Clique em Entrar com o Google e autorize o app no navegador.",
         ),
     ]
+
+
+def _detalhe_do_login(status: StatusDoLogin | None) -> str:
+    if status is not None and status.situacao is SituacaoDoLogin.VENCIDO:
+        return "Feito, mas deve ter vencido (vale 7 dias). Clique em Entrar com o Google de novo."
+    if status is not None and status.vence_por_volta_de is not None:
+        return (
+            "Feito. No modo de teste do Google ele vale 7 dias; "
+            f"deve vencer por volta de {status.vence_por_volta_de:%d/%m}."
+        )
+    return "Feito. No modo de teste do Google ele vale 7 dias; depois é só entrar de novo."
 
 
 def _detalhe_do_client(clientes: int) -> str:

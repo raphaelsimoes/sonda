@@ -83,3 +83,53 @@ def test_erro_de_configuracao_diz_qual_peca_falta() -> None:
     assert composicao.erro_de_configuracao(ClienteAusente("sem client")) == "cliente"
     assert composicao.erro_de_configuracao(ChaveAusente("sem chave")) == "chave"
     assert composicao.erro_de_configuracao(OSError("rede")) is None
+
+
+def test_login_bem_sucedido_registra_a_data_nos_ajustes(monkeypatch: pytest.MonkeyPatch) -> None:
+    from datetime import UTC, datetime
+
+    from sonda.aplicacao.validade_do_login import CHAVE_LOGIN_FEITO_EM
+
+    agora = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+    monkeypatch.setattr(composicao, "localizar_cliente", lambda pasta: pasta)
+    monkeypatch.setattr(composicao, "_fazer_login", lambda cliente, token: None)
+    monkeypatch.setattr(composicao, "agora", lambda: agora)
+
+    composicao.fazer_login()
+
+    assert datetime.fromisoformat(composicao.repositorio_ajustes().ler(CHAVE_LOGIN_FEITO_EM)) == agora
+
+
+def test_login_que_falha_nao_registra_data(monkeypatch: pytest.MonkeyPatch) -> None:
+    from sonda.aplicacao.validade_do_login import CHAVE_LOGIN_FEITO_EM
+
+    def falhar(cliente, token):
+        raise RuntimeError("o navegador foi fechado")
+
+    monkeypatch.setattr(composicao, "localizar_cliente", lambda pasta: pasta)
+    monkeypatch.setattr(composicao, "_fazer_login", falhar)
+
+    with pytest.raises(RuntimeError):
+        composicao.fazer_login()
+
+    assert composicao.repositorio_ajustes().ler(CHAVE_LOGIN_FEITO_EM) is None
+
+
+def test_status_do_login_usa_a_data_do_arquivo_do_token_quando_nao_ha_registro(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import os
+    from datetime import UTC, datetime, timedelta
+
+    from sonda.dominio.validade_do_login import SituacaoDoLogin
+
+    agora = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
+    monkeypatch.setattr(composicao, "agora", lambda: agora)
+    assert composicao.status_do_login().situacao is SituacaoDoLogin.DESCONHECIDO  # sem token
+
+    composicao.CAMINHO_TOKEN.parent.mkdir(parents=True)
+    composicao.CAMINHO_TOKEN.write_text("{}")
+    feito = (agora - timedelta(days=6, hours=5)).timestamp()
+    os.utime(composicao.CAMINHO_TOKEN, (feito, feito))
+
+    assert composicao.status_do_login().situacao is SituacaoDoLogin.VENCE_EM_BREVE

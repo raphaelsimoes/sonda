@@ -1589,6 +1589,87 @@ async def test_erro_de_disco_no_backup_vira_mensagem_em_portugues(
     await user.should_not_see("Backup salvo em")
 
 
+# --- Faixa de aviso: o login deve vencer ---------------------------------------------------
+
+
+def _status_do_login(monkeypatch: pytest.MonkeyPatch, situacao, dias=None):
+    from sonda.dominio.validade_do_login import StatusDoLogin
+
+    status = {"atual": StatusDoLogin(situacao, dias, date(2026, 12, 8))}
+    monkeypatch.setattr(composicao, "status_do_login", lambda: status["atual"])
+    return status
+
+
+async def test_sem_aviso_nao_ha_faixa_do_login(user: User, monkeypatch: pytest.MonkeyPatch) -> None:
+    from sonda.dominio.validade_do_login import SituacaoDoLogin
+
+    _status_do_login(monkeypatch, SituacaoDoLogin.SEM_AVISO)
+
+    await user.open("/")
+
+    await user.should_not_see("Seu login deve")
+    await user.should_not_see(marker="faixa-do-login")
+
+
+@pytest.mark.parametrize("tela", ["Meu canal", "Nicho", "Candidatos", "Palavras-chave", "Descobrir", "Ajuda da IA", "Configuração", "Ajustes"])
+async def test_a_faixa_do_login_aparece_em_todas_as_telas(
+    user: User, monkeypatch: pytest.MonkeyPatch, tela: str
+) -> None:
+    from sonda.dominio.validade_do_login import SituacaoDoLogin
+
+    _status_do_login(monkeypatch, SituacaoDoLogin.VENCE_EM_BREVE, 2)
+    await user.open("/")
+    user.find(marker=marcador_do_menu(tela)).click()
+
+    await user.should_see("Seu login deve vencer em 2 dias.")
+    await user.should_see("Entrar de novo")
+
+
+async def test_login_vencido_pelo_calculo_diz_que_deve_ter_vencido(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sonda.dominio.validade_do_login import SituacaoDoLogin
+
+    _status_do_login(monkeypatch, SituacaoDoLogin.VENCIDO)
+
+    await user.open("/")
+
+    await user.should_see("Seu login deve ter vencido.")
+
+
+async def test_entrar_de_novo_pela_faixa_faz_o_login_e_a_faixa_some(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sonda.dominio.validade_do_login import SituacaoDoLogin, StatusDoLogin
+
+    status = _status_do_login(monkeypatch, SituacaoDoLogin.VENCE_EM_BREVE, 1)
+    logins: list[str] = []
+
+    def entrar() -> None:
+        logins.append("login")
+        status["atual"] = StatusDoLogin(SituacaoDoLogin.SEM_AVISO, None, date(2026, 12, 13))
+
+    monkeypatch.setattr(composicao, "fazer_login", entrar)
+    await user.open("/")
+    user.find(marker="entrar-de-novo-da-faixa").click()
+    await asyncio.sleep(1.0)
+
+    assert logins == ["login"]
+    await user.should_not_see("Seu login deve vencer")
+
+
+async def test_a_configuracao_diz_por_volta_de_que_dia_o_login_vence(
+    user: User, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sonda.dominio.validade_do_login import SituacaoDoLogin
+
+    _status_do_login(monkeypatch, SituacaoDoLogin.SEM_AVISO)
+    await user.open("/")
+    user.find(marker=marcador_do_menu("Configuração")).click()
+
+    await user.should_see("deve vencer por volta de 08/12")
+
+
 class _Resposta:
     """Algo que se pode `await`, como o retorno do ui.run_javascript."""
 

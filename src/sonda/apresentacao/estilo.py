@@ -121,6 +121,9 @@ PREVIA_DO_PACOTE = "sonda-previa"
 CONTAGEM_DA_PREVIA = "sonda-contagem-da-previa"
 CONTAGEM_EM_ALERTA = "sonda-contagem-da-previa sonda-contagem-em-alerta"
 
+# --- Faixa de aviso do login (no topo de todas as telas) ---
+FAIXA_DO_LOGIN = "sonda-nota sonda-nota-alerta sonda-faixa-do-login"
+
 # --- Tamanhos ---------------------------------------------------------------------
 TAMANHO_DO_SPINNER = "md"
 TAMANHO_DA_JANELA = (1100, 720)

@@ -33,6 +33,7 @@ from sonda.apresentacao.menu_na_tela import (
 )
 from sonda.apresentacao.painel_ajuda_da_ia import painel_ajuda_da_ia
 from sonda.apresentacao.painel_ajustes import painel_ajustes
+from sonda.apresentacao.painel_faixa_do_login import painel_faixa_do_login
 from sonda.apresentacao.painel_candidatos import painel_candidatos
 from sonda.apresentacao.painel_configuracao import painel_configuracao
 from sonda.apresentacao.painel_descobrir import painel_descobrir
@@ -180,6 +181,7 @@ def _pagina() -> None:
         menu.refresh()  # o contador de pendentes
 
     with ui.column().classes(estilo.CONTEUDO):
+        painel_faixa_do_login(ao_entrar=lambda: recarregar_canal())
         with ui.tab_panels(None, value=ativo["tela"]).classes(estilo.LARGURA_TOTAL) as paineis:
             with ui.tab_panel("Meu canal"):
                 recarregar_canal = _meu_canal(dados_do_canal)

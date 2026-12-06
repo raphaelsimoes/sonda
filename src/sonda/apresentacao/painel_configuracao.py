@@ -109,7 +109,7 @@ def painel_configuracao() -> None:
     @ui.refreshable
     def marca(indice: int) -> None:
         """A marca de concluído (ou pendente) e o que falta no passo; o passo 4 não tem estado a marcar."""
-        passo = passos_da_configuracao(composicao.estado_da_configuracao())[indice]
+        passo = passos_da_configuracao(composicao.estado_da_configuracao(), composicao.status_do_login())[indice]
         with ui.row().classes(estilo.LINHA_CENTRALIZADA):
             ui.icon("check_circle" if passo.pronto else "radio_button_unchecked").props(
                 estilo.PROP_ICONE_PRONTO if passo.pronto else estilo.PROP_ICONE_PENDENTE

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from sonda.aplicacao.controlar_cota_busca import FonteBuscaContada
 from sonda.aplicacao.fonte_sob_demanda import FonteDetalhesSobDemanda
+from sonda.aplicacao.validade_do_login import consultar_status_do_login, registrar_login
 from sonda.aplicacao.portas import (
     ConferidorDeChave,
     FonteBusca,
@@ -43,6 +44,7 @@ from sonda.dominio.estado_configuracao import EstadoConfiguracao
 from sonda.infraestrutura.ajustes_sqlite import RepositorioAjustesSqlite
 from sonda.infraestrutura.estado_configuracao import ler_estado_da_configuracao
 from sonda.infraestrutura.lista_sqlite import RepositorioListaSqlite
+from sonda.dominio.validade_do_login import StatusDoLogin
 from sonda.infraestrutura.backup_sqlite import BackupDoBancoSqlite
 from sonda.infraestrutura.leitura_outliers_sqlite import RepositorioLeituraOutliersSqlite
 from sonda.infraestrutura.palavras_sqlite import RepositorioPalavrasSqlite
@@ -212,6 +214,19 @@ def estado_da_configuracao() -> EstadoConfiguracao:
 def fazer_login() -> None:
     """Login do canal no navegador (Analytics API); grava o token em config/segredos/."""
     _fazer_login(localizar_cliente(PASTA_SEGREDOS), CAMINHO_TOKEN)
+    registrar_login(repositorio_ajustes(), agora())  # só chega aqui se o login deu certo
+
+
+def status_do_login() -> StatusDoLogin:
+    """Estimativa de vencimento do login (7 dias): pelo registro nos ajustes ou pela data do token."""
+    return consultar_status_do_login(repositorio_ajustes(), _data_do_token(), agora())
+
+
+def _data_do_token() -> datetime | None:
+    try:
+        return datetime.fromtimestamp(CAMINHO_TOKEN.stat().st_mtime).astimezone()
+    except OSError:
+        return None
 
 
 def gerenciador_de_jobs() -> GerenciadorJobs:
