@@ -4,6 +4,10 @@ Nada aqui chama IA nem a API do YouTube: só usa o que já está carregado (Meu 
 (palavras-chave). Os textos e a montagem vêm de `ajuda_da_ia_na_tela`.
 """
 
+import webbrowser
+from collections.abc import Callable
+from pathlib import Path
+
 from nicegui import ui
 
 from sonda import composicao
@@ -13,9 +17,12 @@ from sonda.apresentacao.ajuda_da_ia_na_tela import (
     OUTLIERS_MAXIMO,
     OUTLIERS_PADRAO,
     OUTRA_PERGUNTA,
+    SITES_DE_IA,
     PERGUNTAS_PRONTAS,
     TEXTO_COPIA_FALHOU,
     TEXTO_COPIADO,
+    ResultadoDoSalvamento,
+    abrir_site_da_ia,
     DadosDaIA,
     PedidoDaIA,
     javascript_para_copiar,
@@ -23,6 +30,7 @@ from sonda.apresentacao.ajuda_da_ia_na_tela import (
     montar_pacote,
     normalizar_quantos_outliers,
     opcoes_dos_blocos,
+    salvar_da_tela,
     texto_da_contagem,
     texto_do_tamanho,
 )
@@ -33,9 +41,12 @@ from sonda.apresentacao.nota_na_tela import desenhar_nota
 PRAZO_DA_COPIA = 3.0  # segundos para o navegador da janela responder
 
 
-def painel_ajuda_da_ia(dados_do_canal: dict, dados_do_nicho: dict) -> None:
+TEXTO_DOS_ATALHOS = "Depois de copiar, abra a IA que você usa (só abre o site; o app não envia nada):"
+
+
+def painel_ajuda_da_ia(dados_do_canal: dict, dados_do_nicho: dict, abrir_pasta: Callable[[Path], None]) -> None:
     """Desenha a aba. Lê os dados já carregados a cada mudança; nunca busca nada."""
-    estado: dict = {"marcados": set(), "assinatura": None, "previa": None, "texto": "", "n": OUTLIERS_PADRAO}
+    estado: dict = {"salvamento": None, "marcados": set(), "assinatura": None, "previa": None, "texto": "", "n": OUTLIERS_PADRAO}
 
     def ler_dados() -> DadosDaIA:
         return DadosDaIA(
@@ -73,6 +84,16 @@ def painel_ajuda_da_ia(dados_do_canal: dict, dados_do_nicho: dict) -> None:
             ui.run_javascript(javascript_para_selecionar(estado["previa"].id))
         aviso.set_text(TEXTO_COPIA_FALHOU)
 
+    def salvar() -> None:
+        estado["salvamento"] = salvar_da_tela(
+            estado["texto"], composicao.agora().astimezone(), composicao.gravador_do_pacote_da_ia()
+        )
+        salvamento.refresh()
+
+    def abrir_a_pasta(resultado: ResultadoDoSalvamento) -> None:
+        if resultado.pasta is not None:
+            abrir_pasta(resultado.pasta)
+
     def acompanhar_os_dados() -> None:
         """Os dados mudam em outras abas (Atualizar, Ver outliers, palavras): refaz as opções quando mudarem."""
         dados = ler_dados()
@@ -89,6 +110,9 @@ def painel_ajuda_da_ia(dados_do_canal: dict, dados_do_nicho: dict) -> None:
     apoio_ignorado, acoes = desenhar_cabecalho("Ajuda da IA", APOIO_DA_AJUDA_DA_IA)
     with acoes:
         ui.button("Copiar pacote", icon="content_copy", on_click=copiar).mark("copiar-pacote")
+        ui.button("Salvar como .md", icon="save", on_click=salvar).props(estilo.PROP_BOTAO_SECUNDARIO).mark(
+            "salvar-pacote"
+        )
     desenhar_nota(NOTA_DA_AJUDA)
 
     with ui.element("div").classes(estilo.GRADE_DE_DUAS_COLUNAS):
@@ -140,6 +164,29 @@ def painel_ajuda_da_ia(dados_do_canal: dict, dados_do_nicho: dict) -> None:
 
                 previa()
                 aviso = ui.label().classes(estilo.TEXTO).mark("aviso-da-copia")
+
+                @ui.refreshable
+                def salvamento() -> None:
+                    resultado = estado["salvamento"]
+                    if resultado is None:
+                        return
+                    ui.label(resultado.mensagem).classes(estilo.ERRO if resultado.erro else estilo.TEXTO).mark(
+                        "resultado-do-salvamento"
+                    )
+                    if resultado.pasta is not None:
+                        ui.button(
+                            "Abrir pasta dos relatórios", icon="folder_open",
+                            on_click=lambda: abrir_a_pasta(resultado),
+                        ).props(estilo.PROP_BOTAO_SECUNDARIO)
+
+                salvamento()
+                ui.label(TEXTO_DOS_ATALHOS).classes(estilo.DISCRETO)
+                with ui.row().classes(estilo.LINHA_CENTRALIZADA):
+                    for nome in SITES_DE_IA:
+                        ui.button(
+                            nome, icon="open_in_new",
+                            on_click=lambda _, site=nome: abrir_site_da_ia(site, lambda url: webbrowser.open(url)),
+                        ).props(estilo.PROP_BOTAO_SECUNDARIO).mark(f"site-{nome.lower()}")
 
     acompanhar_os_dados()
     ui.timer(0.5, acompanhar_os_dados)

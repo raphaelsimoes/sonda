@@ -17,6 +17,7 @@ from sonda.aplicacao.portas import (
     FonteTrafego,
     FonteVideos,
     GerenciadorJobs,
+    GravadorDoPacoteDaIA,
     GravadorRelatorioDoCanal,
     GravadorRelatorios,
     GuardaDeSegredos,
@@ -139,6 +140,10 @@ def registro_consumo() -> RegistroConsumo:
 
 
 def gravador_de_relatorios() -> GravadorRelatorios:
+    return GravadorRelatoriosArquivos(PASTA_RELATORIOS)
+
+
+def gravador_do_pacote_da_ia() -> GravadorDoPacoteDaIA:
     return GravadorRelatoriosArquivos(PASTA_RELATORIOS)
 
 

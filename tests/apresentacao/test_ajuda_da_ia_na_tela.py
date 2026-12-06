@@ -3,6 +3,9 @@ from datetime import UTC, date, datetime, timedelta
 from sonda.apresentacao.ajuda_da_ia_na_tela import (
     LIMITE_DE_CARACTERES,
     NOTA_DA_AJUDA,
+    SITES_DE_IA,
+    abrir_site_da_ia,
+    salvar_da_tela,
     TEXTO_COPIADO,
     TEXTO_COPIA_FALHOU,
     OUTLIERS_MAXIMO,
@@ -366,3 +369,55 @@ def test_o_javascript_de_selecionar_mira_o_elemento_da_previa() -> None:
     js = javascript_para_selecionar(42)
 
     assert "getElementById('c42')" in js and "selectNodeContents" in js
+
+
+# --- salvar como .md e atalhos para os sites ----------------------------------------------
+
+
+class _Gravador:
+    def __init__(self, erro: OSError | None = None) -> None:
+        self.erro = erro
+        self.gravados: list[tuple[str, str]] = []
+
+    def gravar_pacote_ia(self, texto: str, nome_base: str):
+        from pathlib import Path
+
+        if self.erro:
+            raise self.erro
+        self.gravados.append((texto, nome_base))
+        return Path("C:/projeto/relatorios") / f"{nome_base}.md"
+
+
+def test_salvar_grava_o_texto_da_previa_com_o_nome_do_padrao_e_mostra_o_caminho() -> None:
+    gravador = _Gravador()
+
+    resultado = salvar_da_tela("# Pedido\n", datetime(2026, 12, 6, 10, 42), gravador)
+
+    assert gravador.gravados == [("# Pedido\n", "2026-12-06_1042_pacote_ia")]
+    assert not resultado.erro and resultado.pasta is not None
+    assert resultado.mensagem.startswith("Salvo em: ") and "2026-12-06_1042_pacote_ia.md" in resultado.mensagem
+
+
+def test_erro_ao_salvar_vira_mensagem_em_portugues_e_nao_tem_pasta() -> None:
+    resultado = salvar_da_tela("x", datetime(2026, 12, 6, 10, 42), _Gravador(PermissionError(13, "Permissão negada")))
+
+    assert resultado.erro and resultado.pasta is None
+    assert resultado.mensagem == "Não consegui salvar o pacote na pasta de relatórios: Permissão negada."
+
+
+def test_os_atalhos_sao_so_os_tres_sites_e_nada_mais() -> None:
+    assert SITES_DE_IA == {
+        "Claude": "https://claude.ai",
+        "ChatGPT": "https://chatgpt.com",
+        "Gemini": "https://gemini.google.com",
+    }
+
+
+def test_abrir_site_da_ia_so_abre_os_enderecos_da_lista() -> None:
+    abertos: list[str] = []
+
+    assert abrir_site_da_ia("ChatGPT", abertos.append) is True
+    assert abrir_site_da_ia("Outro", abertos.append) is False
+    assert abrir_site_da_ia("claude", abertos.append) is False  # nome exato, não busca aproximada
+
+    assert abertos == ["https://chatgpt.com"]

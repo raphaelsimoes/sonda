@@ -1,6 +1,7 @@
 """O fluxo dos botões da janela, simulado pelo "usuário" do NiceGUI, com os casos de uso falsos."""
 
 import asyncio
+import re
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -1491,3 +1492,65 @@ async def test_se_a_copia_falhar_seleciona_o_texto_e_manda_usar_ctrl_c(
 
     assert any("selectNodeContents" in c for c in codigos)
     await user.should_see("use Ctrl+C para copiar")
+
+
+class _GravadorDoPacote:
+    def __init__(self, tmp_path, erro: OSError | None = None) -> None:
+        self.pasta, self.erro, self.gravados = tmp_path, erro, []
+
+    def gravar_pacote_ia(self, texto: str, nome_base: str):
+        if self.erro:
+            raise self.erro
+        caminho = self.pasta / f"{nome_base}.md"
+        caminho.write_text(texto, encoding="utf-8")
+        self.gravados.append(caminho)
+        return caminho
+
+
+async def test_salvar_pacote_grava_o_md_mostra_o_caminho_e_abre_a_pasta(
+    user: User, palavras: _PalavrasFalsas, nicho: dict, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    gravador = _GravadorDoPacote(tmp_path)
+    monkeypatch.setattr(composicao, "gravador_do_pacote_da_ia", lambda: gravador)
+    abertas: list = []
+    monkeypatch.setattr(app, "abrir_pasta", abertas.append)
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Salvar como .md").click()
+    await asyncio.sleep(0.3)
+
+    (caminho,) = gravador.gravados
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{4}_pacote_ia\.md", caminho.name)  # hora local: depende do fuso
+    assert caminho.read_text(encoding="utf-8") == _previa(user)  # o arquivo é exatamente a prévia
+    await user.should_see(f"Salvo em: {caminho}")
+    user.find(kind=ui.button, content="Abrir pasta dos relatórios").click()
+    assert abertas == [tmp_path]
+
+
+async def test_erro_ao_salvar_mostra_mensagem_em_portugues_sem_botao_de_pasta(
+    user: User, palavras: _PalavrasFalsas, nicho: dict, monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    gravador = _GravadorDoPacote(tmp_path, PermissionError(13, "Permissão negada"))
+    monkeypatch.setattr(composicao, "gravador_do_pacote_da_ia", lambda: gravador)
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Salvar como .md").click()
+    await asyncio.sleep(0.3)
+
+    await user.should_see("Não consegui salvar o pacote na pasta de relatórios: Permissão negada.")
+    await user.should_not_see("Abrir pasta dos relatórios")
+
+
+async def test_atalhos_abrem_so_os_tres_sites_no_navegador_do_sistema(
+    user: User, palavras: _PalavrasFalsas, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import webbrowser
+
+    abertos: list[str] = []
+    monkeypatch.setattr(webbrowser, "open", abertos.append)
+    await user.open("/")
+
+    for nome in ("Claude", "ChatGPT", "Gemini"):
+        user.find(kind=ui.button, content=nome).click()
+
+    assert abertos == ["https://claude.ai", "https://chatgpt.com", "https://gemini.google.com"]

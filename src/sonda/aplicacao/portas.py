@@ -48,6 +48,10 @@ class GravadorRelatorioDoCanal(Protocol):
     def gravar_canal(self, relatorio: RelatorioCanal) -> list[Path]: ...
 
 
+class GravadorDoPacoteDaIA(Protocol):
+    def gravar_pacote_ia(self, texto: str, nome_base: str) -> Path: ...
+
+
 class RegistroConsumo(Protocol):
     """Quantas buscas já foram gastas em cada dia da cota (horário do Pacífico)."""
 

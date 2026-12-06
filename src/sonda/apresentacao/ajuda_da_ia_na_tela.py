@@ -6,12 +6,17 @@ genérico: o texto fixo não cita nenhum nicho.
 """
 
 import json
-from collections.abc import Sequence
+import webbrowser
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
+from pathlib import Path
 
+from sonda.aplicacao.portas import GravadorDoPacoteDaIA
+from sonda.aplicacao.salvar_pacote_ia import salvar_pacote_ia
 from sonda.dominio.desempenho import rotulo_do_tipo
+from sonda.dominio.erros import ErroSonda
 from sonda.dominio.formatacao import duracao_mmss, milhares, percentual, porcentagem
 from sonda.dominio.fontes_de_trafego import rotulo_da_fonte
 from sonda.dominio.modelos import Outlier
@@ -53,6 +58,12 @@ TEXTO_COPIADO = "Copiado! Cole na IA que você usa."
 TEXTO_COPIA_FALHOU = (
     "Não consegui copiar sozinho. O texto da prévia está selecionado: use Ctrl+C para copiar."
 )
+# Só links: o app abre o site no navegador do sistema; nada de chave, API ou login.
+SITES_DE_IA = {
+    "Claude": "https://claude.ai",
+    "ChatGPT": "https://chatgpt.com",
+    "Gemini": "https://gemini.google.com",
+}
 _NOMES_DOS_IDIOMAS = {Idioma.PT: "Português", Idioma.EN: "Inglês"}
 _CABECALHO_DO_FUNIL = (
     "| Vídeo | Tipo | Impressões | CTR | Views | Duração média | Retenção média | Inscritos |",
@@ -134,6 +145,30 @@ def javascript_para_selecionar(id_do_elemento: int) -> str:
         "faixa.selectNodeContents(el); const selecao = window.getSelection(); "
         "selecao.removeAllRanges(); selecao.addRange(faixa);"
     )
+
+
+@dataclass(frozen=True)
+class ResultadoDoSalvamento:
+    mensagem: str
+    erro: bool = False
+    pasta: Path | None = None  # onde ficou, para o botão de abrir a pasta
+
+
+def salvar_da_tela(texto: str, agora: datetime, gravador: GravadorDoPacoteDaIA) -> ResultadoDoSalvamento:
+    try:
+        caminho = salvar_pacote_ia(gravador, texto, nome_do_arquivo(agora))
+    except ErroSonda as erro:
+        return ResultadoDoSalvamento(str(erro), erro=True)
+    return ResultadoDoSalvamento(f"Salvo em: {caminho}", pasta=caminho.parent)
+
+
+def abrir_site_da_ia(nome: str, abrir: Callable[[str], object] = webbrowser.open) -> bool:
+    """Abre só um dos sites da lista, pelo nome exato; qualquer outro valor é ignorado."""
+    endereco = SITES_DE_IA.get(nome)
+    if endereco is None:
+        return False
+    abrir(endereco)
+    return True
 
 
 def normalizar_quantos_outliers(valor: float | None) -> int:

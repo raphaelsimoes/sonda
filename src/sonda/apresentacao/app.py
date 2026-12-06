@@ -199,7 +199,7 @@ def _pagina() -> None:
             with ui.tab_panel("Descobrir"):
                 painel_descobrir(ao_achar_candidatos=candidatos_mudaram)
             with ui.tab_panel("Ajuda da IA"):
-                painel_ajuda_da_ia(dados_do_canal, dados_do_nicho)
+                painel_ajuda_da_ia(dados_do_canal, dados_do_nicho, abrir_pasta=lambda pasta: abrir_pasta(pasta))
             with ui.tab_panel("Configuração"):
                 painel_configuracao()
             with ui.tab_panel("Ajustes"):
