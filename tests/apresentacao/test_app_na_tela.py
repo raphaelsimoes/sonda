@@ -626,3 +626,96 @@ async def test_erro_ao_ler_os_canais_vira_mensagem_e_libera_o_botao(
     await user.should_see("A cota da Data API acabou por hoje.")
     (botao,) = [b for b in user.find(kind=ui.button, content="Ver outliers").elements]
     assert botao.enabled
+
+
+# --- Aba Nicho, 2ª parte: adicionar e remover canais -------------------------------------
+
+
+class _ListaGravavel(_ListaFalsa):
+    def salvar(self, canais: list[Canal]) -> None:
+        self.canais = list(canais)
+
+
+class _FonteDeCanaisFalsa:
+    def __init__(self) -> None:
+        self.chamadas: list[str] = []
+
+    def canal(self, canal_id: str) -> Canal:
+        from sonda.dominio.erros import CanalNaoEncontrado
+
+        self.chamadas.append(canal_id)
+        if canal_id != "UC2":
+            raise CanalNaoEncontrado(f"Não achei o canal {canal_id}.")
+        return Canal("UC2", "Canal Dois")
+
+
+@pytest.fixture
+def lista_do_nicho(monkeypatch: pytest.MonkeyPatch) -> dict:
+    lista, fonte = _ListaGravavel([Canal("UC1", "Canal Um")]), _FonteDeCanaisFalsa()
+    monkeypatch.setattr(composicao, "repositorio_lista", lambda: lista)
+    monkeypatch.setattr(composicao, "fonte_de_canais", lambda: fonte)
+    return {"lista": lista, "fonte": fonte}
+
+
+def _tabela_da_lista(user: User):
+    (tabela,) = [t for t in user.find(ui.table).elements if t.columns and t.columns[0]["name"] == "nome"]
+    return tabela
+
+
+async def test_adicionar_canal_confere_na_api_grava_e_atualiza_a_lista(user: User, lista_do_nicho: dict) -> None:
+    await user.open("/")
+    await user.should_see("1 unidade por canal")
+
+    user.find(marker="ids-novos").type("UC2")
+    user.find(kind=ui.button, content="Adicionar canais").click()
+    await asyncio.sleep(1.0)
+
+    assert [c.id for c in lista_do_nicho["lista"].canais] == ["UC1", "UC2"]
+    await user.should_see("Adicionado: Canal Dois (UC2)")
+    await user.should_see("2 canais na lista de acompanhamento.")
+    assert [l["id"] for l in _tabela_da_lista(user).rows] == ["UC1", "UC2"]
+
+
+async def test_adicionar_canal_inexistente_mostra_o_motivo_e_nao_muda_a_lista(
+    user: User, lista_do_nicho: dict
+) -> None:
+    await user.open("/")
+
+    user.find(marker="ids-novos").type("UCx")
+    user.find(kind=ui.button, content="Adicionar canais").click()
+    await asyncio.sleep(1.0)
+
+    await user.should_see("Não achei o canal UCx.")
+    assert [c.id for c in lista_do_nicho["lista"].canais] == ["UC1"]
+
+
+async def test_adicionar_sem_digitar_nada_pede_o_id_sem_gastar_cota(user: User, lista_do_nicho: dict) -> None:
+    await user.open("/")
+
+    user.find(kind=ui.button, content="Adicionar canais").click()
+    await asyncio.sleep(0.5)
+
+    await user.should_see("Cole o ID do canal (começa com UC).")
+    assert lista_do_nicho["fonte"].chamadas == []
+
+
+async def test_remover_canais_selecionados_pede_confirmacao_e_tira_da_lista(
+    user: User, lista_do_nicho: dict
+) -> None:
+    await user.open("/")
+    tabela = _tabela_da_lista(user)
+    (botao,) = user.find(kind=ui.button, content="Remover selecionados").elements
+    assert not botao.enabled
+
+    tabela.selected = [tabela.rows[0]]
+    await asyncio.sleep(0.8)
+    user.find(kind=ui.button, content="Remover selecionados").click()
+    await user.should_see("Tirar 1 canal da lista?")
+    assert [c.id for c in lista_do_nicho["lista"].canais] == ["UC1"]  # ainda não tirou
+
+    user.find(kind=ui.button, content="Sim, tirar da lista").click()
+    await asyncio.sleep(0.8)
+
+    assert lista_do_nicho["lista"].canais == []
+    await user.should_see("Removido: Canal Um (UC1)")
+    await user.should_see("A lista de acompanhamento está vazia.")
